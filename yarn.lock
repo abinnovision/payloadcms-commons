@@ -41,7 +41,7 @@ __metadata:
     "@internal/test-utils": "workspace:*"
     "@payloadcms/ui": "npm:3.90.2"
     "@swc/core": "npm:^1.16.22"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.1"
     eslint: "npm:^10.15.0"
@@ -75,7 +75,7 @@ __metadata:
     "@payloadcms/db-sqlite": "npm:3.90.2"
     "@payloadcms/richtext-lexical": "npm:3.90.2"
     "@swc/core": "npm:^1.16.22"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@vitest/coverage-v8": "npm:^5.1.1"
     eslint: "npm:^10.15.0"
     payload: "npm:3.90.2"
@@ -99,7 +99,7 @@ __metadata:
     "@arethetypeswrong/core": "npm:^0.18.5"
     "@payloadcms/db-sqlite": "npm:3.90.2"
     "@swc/core": "npm:^1.16.22"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@types/nodemailer": "npm:^8.0.2"
     "@vitest/coverage-v8": "npm:^5.1.1"
     eslint: "npm:^10.15.0"
@@ -132,7 +132,7 @@ __metadata:
     "@payloadcms/db-sqlite": "npm:4.0.0-beta.7"
     "@payloadcms/ui": "npm:4.0.0-beta.7"
     "@swc/core": "npm:^1.16.22"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.1"
     eslint: "npm:^10.15.0"
@@ -194,7 +194,7 @@ __metadata:
     "@hatchet-dev/typescript-sdk": "npm:^1.34.0"
     "@payloadcms/db-sqlite": "npm:3.90.2"
     "@swc/core": "npm:^1.16.22"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@vitest/coverage-v8": "npm:^5.1.1"
     eslint: "npm:^10.15.0"
     payload: "npm:3.90.2"
@@ -222,7 +222,7 @@ __metadata:
     "@payloadcms/richtext-lexical": "npm:3.90.2"
     "@payloadcms/ui": "npm:3.90.2"
     "@swc/core": "npm:^1.16.22"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.1"
     eslint: "npm:^10.15.0"
@@ -260,7 +260,7 @@ __metadata:
     "@payloadcms/db-sqlite": "npm:3.90.2"
     "@payloadcms/richtext-lexical": "npm:3.90.2"
     "@swc/core": "npm:^1.16.22"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.1"
     eslint: "npm:^10.15.0"
@@ -294,7 +294,7 @@ __metadata:
     "@payloadcms/db-sqlite": "npm:4.0.0-beta.2"
     "@payloadcms/ui": "npm:4.0.0-beta.2"
     "@swc/core": "npm:^1.16.22"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.1"
     eslint: "npm:^10.15.0"
@@ -332,7 +332,7 @@ __metadata:
     "@internal/test-utils": "workspace:*"
     "@payloadcms/ui": "npm:3.90.2"
     "@swc/core": "npm:^1.16.22"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.1"
     eslint: "npm:^10.15.0"
@@ -369,7 +369,7 @@ __metadata:
     "@payloadcms/richtext-lexical": "npm:3.90.2"
     "@payloadcms/ui": "npm:3.90.2"
     "@swc/core": "npm:^1.16.22"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.1"
     eslint: "npm:^10.15.0"
@@ -2953,7 +2953,7 @@ __metadata:
     "@payloadcms/live-preview-react": "npm:3.90.2"
     "@payloadcms/next": "npm:3.90.2"
     "@payloadcms/richtext-lexical": "npm:3.90.2"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@types/react": "npm:^19.3.0"
     "@types/react-dom": "npm:^19.3.0"
     eslint: "npm:^10.15.0"
@@ -2977,7 +2977,7 @@ __metadata:
     "@abinnovision/prettier-config": "npm:^2.2.0"
     "@flue/runtime": "npm:2.3.0"
     "@flue/vite": "npm:2.3.1"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@types/papaparse": "npm:^5.5.2"
     eslint: "npm:^10.15.0"
     hono: "npm:^4.13.16"
@@ -3011,7 +3011,7 @@ __metadata:
     "@payloadcms/next": "npm:4.0.0-beta.7"
     "@payloadcms/richtext-lexical": "npm:4.0.0-beta.7"
     "@payloadcms/ui": "npm:4.0.0-beta.7"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     "@types/react": "npm:^19.3.0"
     "@types/react-dom": "npm:^19.3.0"
     eslint: "npm:^10.15.0"
@@ -3039,7 +3039,7 @@ __metadata:
     "@vitest/coverage-v8": "npm:^5.1.1"
     eslint: "npm:^10.15.0"
     husky: "npm:^9.1.7"
-    lint-staged: "npm:^17.6.1"
+    lint-staged: "npm:^17.6.2"
     prettier: "npm:^3.10.0"
     rimraf: "npm:^6.1.4"
     sort-package-json: "npm:^4.1.0"
@@ -3056,7 +3056,7 @@ __metadata:
   dependencies:
     "@abinnovision/eslint-config-base": "npm:^3.4.2"
     "@abinnovision/prettier-config": "npm:^2.2.0"
-    "@types/node": "npm:^26.6.6"
+    "@types/node": "npm:^26.6.7"
     eslint: "npm:^10.15.0"
     prettier: "npm:^3.10.0"
     typescript: "npm:^6.0.3"
@@ -6917,12 +6917,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/node@npm:*, @types/node@npm:>=13.7.0, @types/node@npm:>=20.0.0, @types/node@npm:^26.6.6":
-  version: 26.6.6
-  resolution: "@types/node@npm:26.6.6"
+"@types/node@npm:*, @types/node@npm:>=13.7.0, @types/node@npm:>=20.0.0, @types/node@npm:^26.6.7":
+  version: 26.6.11
+  resolution: "@types/node@npm:26.6.11"
   dependencies:
     undici-types: "npm:~8.9.0"
-  checksum: 10/07c6c6fc1f5cc89c700ac9ebcebd42b000fef234bf0b80e9461a8f077105f15faf16df95b83745e0c0e37338d1fbc28cb402ef27b5787fd7a57b492c926ff7ae
+  checksum: 10/684887f6f6d1fec32605d9707a11614ededc482b270708d7da0aad6ef2a8641d3aad52c060178450373f88d770743cd43f0d43f9d977da6813b020639e800f58
   languageName: node
   linkType: hard
 
@@ -10892,9 +10892,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lint-staged@npm:^17.6.1":
-  version: 17.6.1
-  resolution: "lint-staged@npm:17.6.1"
+"lint-staged@npm:^17.6.2":
+  version: 17.6.2
+  resolution: "lint-staged@npm:17.6.2"
   dependencies:
     picomatch: "npm:^4.0.7"
     string-argv: "npm:^0.4.0"
@@ -10905,7 +10905,7 @@ __metadata:
       optional: true
   bin:
     lint-staged: bin/lint-staged.js
-  checksum: 10/d449ca6c269e058feb796dd629dbe4393254f56d05d95101edd6baa4519d3cf098f3f9bb628eff15819f64fa76a0dbf8829218bfb2d4199b1089d8fb28e0247c
+  checksum: 10/51e75c0d1dadefd0a4769c9057acfe593e484d7c52e885a825e0aef298fa15d466b81ff1da0a20711bc8f5d282e7e5f14281c0d4790e3ec5b60a6c1e7df41bcc
   languageName: node
   linkType: hard
 
