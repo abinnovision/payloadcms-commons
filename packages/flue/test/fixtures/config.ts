@@ -56,8 +56,8 @@ export const RESTRICTED: FlueAgentConfig = {
 };
 
 /**
- * The raw config the specs build: mcpx exposing `pages` and `posts` (deletes
- * approved per call) and flue with two agents, pointed at `sidecarUrl`.
+ * The raw config the specs build: mcpx exposing `pages` and `posts` (with
+ * deletes) and flue with two agents, pointed at `sidecarUrl`.
  * `flue` replaces flue's options key by key.
  */
 export const fixtureConfig = (args: {

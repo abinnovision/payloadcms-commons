@@ -9,46 +9,30 @@ import { optionsOf } from "./plugin.js";
 import { createLocalRequest } from "./request.js";
 import { MCPX_VERSION } from "./version.js";
 
-import type { McpxCapabilityGrant, McpxUser } from "./types.js";
+import type {
+	McpxCapabilities,
+	McpxCapabilityGrant,
+	McpxUser,
+} from "./types.js";
 import type { Payload } from "payload";
 
 /**
- * What one entity grants, keyed by operation. Deleting is not offered here.
+ * What one entity grants, keyed by operation.
  */
-export interface McpxLocalEntityCapabilities {
-	read?: boolean;
-	write?: boolean;
-	publish?: boolean;
-}
+export type McpxLocalEntityCapabilities = McpxCapabilityGrant;
 
 /**
- * What an in-process client may do, keyed by collection slug, global slug and
- * tool name. The plugin config caps it the same way it caps an API key.
+ * What an in-process client may do. The plugin config caps it the same way it
+ * caps a connection.
  */
-export interface McpxLocalCapabilities {
-	collections?: Record<string, McpxLocalEntityCapabilities>;
-	globals?: Record<string, McpxLocalEntityCapabilities>;
-	tools?: Record<string, boolean>;
-}
-
-// Turns off any `delete` a caller passes despite the type.
-const withoutDelete = (
-	granted: Record<string, McpxLocalEntityCapabilities> | undefined,
-): Record<string, McpxCapabilityGrant> =>
-	Object.fromEntries(
-		Object.entries(granted ?? {}).map(([slug, operations]) => [
-			slug,
-			{ ...operations, delete: false },
-		]),
-	);
+export type McpxLocalCapabilities = McpxCapabilities;
 
 /**
  * An MCP client connected in process to the tools of the plugin installed on
  * `payload`, acting as `user` with `capabilities`. The caller vouches for
- * `user`: no API key is checked, and Payload's access control runs as that
- * user. Without a key there is nothing to approve or upload against, so
- * deletes, uploads and confirmations are unavailable. `close` also closes the
- * server.
+ * `user`: no connection is checked, and Payload's access control runs as that
+ * user. Without a connection there is nothing to upload against, so uploads
+ * are unavailable. `close` also closes the server.
  */
 export const createMcpxClient = async (
 	payload: Payload,
@@ -70,11 +54,7 @@ export const createMcpxClient = async (
 	const scope = actAs(req, options, user, {
 		capabilities: resolveCapabilities(
 			options,
-			storedCapabilities(options, {
-				...capabilities,
-				collections: withoutDelete(capabilities.collections),
-				globals: withoutDelete(capabilities.globals),
-			}),
+			storedCapabilities(options, capabilities),
 		),
 	});
 	const server = createMcpServer({ ...scope, uploads: false }, options);

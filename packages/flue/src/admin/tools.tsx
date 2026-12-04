@@ -1,51 +1,20 @@
 "use client";
 
-import { useAui, useAuiState } from "@assistant-ui/react";
-import { ChevronIcon, PayloadLink, SpinnerIcon } from "@payloadcms/ui";
-import React, {
-	createContext,
-	useContext,
-	useEffect,
-	useId,
-	useState,
-} from "react";
+import { ChevronIcon, SpinnerIcon } from "@payloadcms/ui";
+import { createContext, useId, useState } from "react";
 
-import { errorText } from "./api.js";
-import { confirmationOf } from "./confirmation.js";
-import { useReadOnly } from "./runtime.js";
-
-import type { ConfirmationDecision, FlueApi } from "./api.js";
-import type { PendingConfirmation } from "./confirmation.js";
+import type { FlueApi } from "./api.js";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
-
-/** The confirmable mcpx tool whose output asks for the user's approval. */
-export const DELETE_TOOL = "mcp__payload__deleteDocument";
-
-/** The turns sent after a decision, so the agent runs or drops the call. */
-const FOLLOW_UP: Record<ConfirmationDecision, string> = {
-	approved: "Approved. Run the confirmed call.",
-	rejected: "Rejected.",
-};
 
 /** What the tool renderers need beyond their part. */
 export interface ToolsContextValue {
 	api: FlueApi;
 	adminRoute: string;
-	/** The admin's origin, which resolves a relative confirmation URL. */
+	/** The admin's origin, which resolves a relative admin URL. */
 	origin: string;
 }
 
 export const ToolsContext = createContext<ToolsContextValue | null>(null);
-
-const useTools = (): ToolsContextValue => {
-	const tools = useContext(ToolsContext);
-
-	if (tools === null) {
-		throw new Error("The tool renderers need a ToolsContext.");
-	}
-
-	return tools;
-};
 
 // An MCP result often arrives as JSON text, which reads better indented.
 const parsed = (value: string): unknown => {
@@ -125,155 +94,5 @@ export const ToolRow: ToolCallMessagePartComponent = ({
 				</div>
 			) : null}
 		</div>
-	);
-};
-
-type ApprovalState =
-	| ConfirmationDecision
-	| "closed"
-	| "deciding"
-	| "loading"
-	| "pending"
-	| "readOnly";
-
-const STATE_TEXT: Record<ApprovalState, string> = {
-	loading: "Checking the approval.",
-	pending: "Waiting for approval.",
-	deciding: "Saving the decision.",
-	approved: "Approved.",
-	rejected: "Rejected.",
-	closed: "This call no longer waits for approval.",
-	readOnly: "This call asked for approval in the admin.",
-};
-
-const Approval: React.FC<{ confirmation: PendingConfirmation }> = ({
-	confirmation,
-}) => {
-	const { api } = useTools();
-	const aui = useAui();
-	const running = useAuiState((state) => state.thread.isRunning);
-	const readOnly = useReadOnly();
-	const [state, setState] = useState<ApprovalState>(
-		readOnly ? "readOnly" : "loading",
-	);
-	const [handle, setHandle] = useState<string>();
-	const [error, setError] = useState<string>();
-	const { id, principal, review } = confirmation;
-
-	/*
-	 * Only the user the call was made for may read it, so a thread of an
-	 * agent run shows the review link at most and asks nothing.
-	 */
-	useEffect(() => {
-		if (readOnly) {
-			return;
-		}
-
-		let active = true;
-
-		api
-			.confirmationHandle(principal, id)
-			.then((found) => {
-				if (active) {
-					setHandle(found);
-					setState(found === undefined ? "closed" : "pending");
-				}
-			})
-			.catch(() => {
-				if (active) {
-					setState("closed");
-				}
-			});
-
-		return () => {
-			active = false;
-		};
-	}, [api, principal, id, readOnly]);
-
-	const decide = (decision: ConfirmationDecision): void => {
-		if (handle === undefined) {
-			return;
-		}
-
-		setState("deciding");
-		setError(undefined);
-		api
-			.decide(principal, handle, decision)
-			.then((recorded) => {
-				setState(recorded ? decision : "closed");
-
-				if (recorded) {
-					aui.thread.append(FOLLOW_UP[decision]);
-				}
-			})
-			.catch((decideError: unknown) => {
-				setState("pending");
-				setError(errorText(decideError, "The decision could not be saved."));
-			});
-	};
-
-	return (
-		<div className="flue-approval" data-state={state}>
-			<p className="flue-approval__status" role="status">
-				{STATE_TEXT[state]}
-			</p>
-			{error === undefined ? null : (
-				<p className="flue-approval__error" role="alert">
-					{error}
-				</p>
-			)}
-			<div className="flue-approval__footer">
-				{state === "pending" ? (
-					<div className="flue-approval__actions">
-						<button
-							className="flue-button flue-button--primary"
-							disabled={running}
-							onClick={() => {
-								decide("approved");
-							}}
-							type="button"
-						>
-							Approve
-						</button>
-						<button
-							className="flue-button"
-							disabled={running}
-							onClick={() => {
-								decide("rejected");
-							}}
-							type="button"
-						>
-							Reject
-						</button>
-					</div>
-				) : null}
-				{review === undefined ? null : (
-					<PayloadLink className="flue-approval__review" href={review}>
-						Review in admin
-					</PayloadLink>
-				)}
-			</div>
-		</div>
-	);
-};
-
-/**
- * A confirmable call. When its output asks for approval, Approve and Reject
- * decide it through mcpx and send the turn that lets the agent go on.
- */
-export const ConfirmableToolRow: ToolCallMessagePartComponent = (props) => {
-	const { adminRoute, origin } = useTools();
-	const confirmation =
-		props.isError === true
-			? undefined
-			: confirmationOf(props.result, origin, adminRoute);
-
-	return (
-		<>
-			<ToolRow {...props} />
-			{confirmation === undefined ? null : (
-				<Approval confirmation={confirmation} />
-			)}
-		</>
 	);
 };

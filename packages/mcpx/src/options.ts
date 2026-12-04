@@ -1,13 +1,16 @@
 import { InvalidConfiguration } from "payload";
 import { hasDraftsEnabled, hasLocalizeStatusEnabled } from "payload/shared";
 
+import { BUILTIN_PRESETS } from "./capabilities.js";
 import { isPlainObject } from "./guards.js";
+import { mcpxUserCollection } from "./user-collection.js";
 import { MCPX_VERSION } from "./version.js";
 
 import type {
 	McpxAnyTool,
 	McpxExposedEntity,
 	McpxPluginOptions,
+	McpxPreset,
 } from "./types.js";
 import type {
 	CollectionConfig,
@@ -16,12 +19,28 @@ import type {
 	SanitizedConfig,
 } from "payload";
 
-const DEFAULT_API_KEYS_SLUG = "mcpx-api-keys";
+/**
+ * Slug of the connection collection: one row per OAuth client, Payload API
+ * key user, or migrated 2.x key.
+ */
+export const CONNECTIONS_SLUG = "mcpx-connections";
+/**
+ * Default slug of the 2.x API key collection, kept read-only until 4.0.
+ */
+const DEFAULT_LEGACY_API_KEYS_SLUG = "mcpx-api-keys";
+/**
+ * Key of the normalized options on `config.custom`, for code that runs
+ * without `onInit`, such as migrations.
+ */
+export const MCPX_OPTIONS: unique symbol = Symbol.for(
+	"@abinnovision/payloadcms-mcpx/options",
+);
 const DEFAULT_ENDPOINT_PATH = "/mcpx";
 const DEFAULT_FOLDERS_SLUG = "payload-folders";
 const DEFAULT_MAX_LIMIT = 25;
 const DEFAULT_MAX_DEPTH = 1;
 const TOOL_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9]*$/;
+const PRESET_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 
 /**
  * The plugin options after validation and defaulting, the only shape the rest
@@ -32,23 +51,43 @@ const TOOL_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9]*$/;
 export interface NormalizedOptions {
 	collections: McpxExposedEntity[];
 	globals: McpxExposedEntity[];
-	userCollection: string;
-	apiKeysSlug: string;
-	endpointPath: string;
 	/**
-	 * Whether the key form gets the "Connect a client" button and drawer.
+	 * The admin user collection, which connections and OAuth act as.
 	 */
-	setupGuide: boolean;
+	userCollection: string;
+	/**
+	 * The app presets, without the built-in ones.
+	 */
+	presets: Record<string, McpxPreset>;
+	legacyApiKeysSlug: string;
+	legacyApiKeys: McpxPluginOptions["legacyApiKeys"];
+	endpointPath: string;
 	limits: { maxLimit: number; maxDepth: number };
 	tools: McpxAnyTool[];
-	/**
-	 * Whether any collection exposes `delete`, whose calls need approval. Adds
-	 * the confirmations panel and endpoints.
-	 */
-	confirmations: boolean;
-	auth: McpxPluginOptions["auth"];
 	serverInfo: { name: string; version: string };
 	diagnostics: boolean;
+	/**
+	 * `undefined` while OAuth is off.
+	 */
+	oauth: Exclude<McpxPluginOptions["oauth"], false>;
+	/**
+	 * Why the OAuth default is off, warned once at `onInit`.
+	 */
+	oauthOff?: string;
+	/**
+	 * Unset `collections`: every exposable collection and global is exposed.
+	 */
+	exposeAll: boolean;
+	/**
+	 * What default exposure skipped or reduced, logged once at `onInit`.
+	 */
+	exposureNotes: string[];
+	/**
+	 * The `Headers` objects the MCP endpoints built, the only ones mcpx's auth
+	 * strategy answers. Held per plugin call rather than per module, so a
+	 * module loaded twice cannot split it.
+	 */
+	marked: WeakSet<Headers>;
 }
 
 type EntityKind = "Collection" | "Global";
@@ -74,14 +113,14 @@ export const toCamelCase = (value: string): string =>
 const assertExposable = (
 	kind: EntityKind,
 	config: CollectionConfig | GlobalConfig,
-	apiKeysSlug: string,
+	pluginSlugs: string[],
 	foldersSlug?: string,
 ): void => {
 	const { slug } = config;
 
 	if (
 		(slug.startsWith("payload-") && slug !== foldersSlug) ||
-		(kind === "Collection" && slug === apiKeysSlug)
+		(kind === "Collection" && pluginSlugs.includes(slug))
 	) {
 		fail(`${kind} "${slug}" cannot be exposed.`);
 	}
@@ -124,6 +163,19 @@ const readFlag = (
 	);
 };
 
+// Payload 4 has no `experimental` option.
+const localizesStatus = (
+	root: Config,
+	config: CollectionConfig | GlobalConfig,
+): boolean =>
+	(root as { experimental?: { localizeStatus?: boolean } }).experimental
+		?.localizeStatus === true && hasLocalizeStatusEnabled(config);
+
+// Globals have no `timestamps` option; only an explicit `false` disables them.
+const timestampsOff = (config: CollectionConfig | GlobalConfig): boolean =>
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-boolean-literal-compare
+	"timestamps" in config && config.timestamps === false;
+
 /*
  * `experimental.localizeStatus` makes `_status` a localized field: Payload's
  * `publishAllLocales` default flips to false and `_status` becomes a
@@ -138,45 +190,25 @@ const assertWritable = (
 	config: CollectionConfig | GlobalConfig,
 	publish: boolean,
 ): void => {
-	// Payload 4 has no `experimental` option.
-	const { experimental } = root as {
-		experimental?: { localizeStatus?: boolean };
-	};
-
-	if (
-		publish &&
-		experimental?.localizeStatus === true &&
-		hasLocalizeStatusEnabled(config)
-	) {
+	if (publish && localizesStatus(root, config)) {
 		fail(
 			`${kind} "${config.slug}" has versions.drafts.localizeStatus enabled, which live writes do not support yet. Set publish: false or write: false.`,
 		);
 	}
 };
 
-/*
- * `"unattended"` deletes without approval, so it is held to collections whose
- * deletes only move to trash.
- */
 const normalizeDelete = (
 	kind: EntityKind,
 	config: CollectionConfig | GlobalConfig,
 	value: unknown,
-): Pick<McpxExposedEntity, "delete" | "deleteUnattended"> => {
-	if (value !== "unattended") {
-		return {
-			delete: readFlag(kind, config.slug, "delete", value) ?? false,
-			deleteUnattended: false,
-		};
-	}
-
-	if (!("trash" in config) || !config.trash) {
+): Pick<McpxExposedEntity, "delete"> => {
+	if (value === "unattended") {
 		fail(
-			`${kind} "${config.slug}" has delete: "unattended" but no trash, so a delete without approval would be permanent. Enable trash or set delete: true.`,
+			`${kind} "${config.slug}" has delete: "unattended", which was removed in 3.0. Use delete: true.`,
 		);
 	}
 
-	return { delete: true, deleteUnattended: true };
+	return { delete: readFlag(kind, config.slug, "delete", value) ?? false };
 };
 
 /*
@@ -195,7 +227,6 @@ const normalizeCapabilities = (
 ): Pick<
 	McpxExposedEntity,
 	| "delete"
-	| "deleteUnattended"
 	| "hasDrafts"
 	| "hasVersions"
 	| "liveWrite"
@@ -294,13 +325,18 @@ const foldersSlugOf = (config: Config): string | undefined => {
 		: (folders?.slug ?? DEFAULT_FOLDERS_SLUG);
 };
 
+/*
+ * `notes` is passed in default exposure, where a capability field name taken
+ * twice skips the entity with a note instead of failing.
+ */
 const normalizeEntities = (
 	kind: EntityKind,
 	root: Config,
 	configs: ConfigBySlug,
 	entries: Record<string, unknown>,
-	apiKeysSlug: string,
+	pluginSlugs: string[],
 	foldersSlug?: string,
+	notes?: string[],
 ): McpxExposedEntity[] => {
 	// A global and a collection may share a camelCase name: separate capability groups.
 	const fieldNames = new Set<string>();
@@ -326,7 +362,7 @@ const normalizeEntities = (
 			);
 		}
 
-		assertExposable(kind, config, apiKeysSlug, foldersSlug);
+		assertExposable(kind, config, pluginSlugs, foldersSlug);
 
 		const normalized: McpxExposedEntity = {
 			slug,
@@ -341,17 +377,22 @@ const normalizeEntities = (
 			);
 		}
 
-		// Globals have no `timestamps` option and always get `updatedAt`.
 		if (normalized.write) {
-			// Only an explicit `false` disables timestamps; `undefined` keeps the default.
-			// eslint-disable-next-line @typescript-eslint/no-unnecessary-boolean-literal-compare
-			if ("timestamps" in config && config.timestamps === false) {
+			if (timestampsOff(config)) {
 				fail(
 					`Collection "${slug}" has timestamps disabled, which write tools need for concurrency checks.`,
 				);
 			}
 
 			assertWritable(kind, root, config, normalized.publish);
+		}
+
+		if (fieldNames.has(normalized.fieldName) && notes) {
+			notes.push(
+				`${kind} "${slug}" is not exposed: its capability field "${normalized.fieldName}" is taken by another ${kind.toLowerCase()}.`,
+			);
+
+			return [];
 		}
 
 		if (fieldNames.has(normalized.fieldName)) {
@@ -366,6 +407,54 @@ const normalizeEntities = (
 	});
 };
 
+// An `admin.hidden` function counts as hidden, since it cannot be decided here.
+const isHidden = (config: CollectionConfig | GlobalConfig): boolean =>
+	Boolean(config.admin?.hidden);
+
+const isDefaultExposable = (
+	config: CollectionConfig | GlobalConfig,
+	pluginSlugs: string[],
+): boolean =>
+	!("auth" in config && config.auth) &&
+	!isHidden(config) &&
+	!config.slug.startsWith("payload-") &&
+	!pluginSlugs.includes(config.slug);
+
+/*
+ * Default exposure: every exposable entity with what it supports, and no
+ * delete. What mcpx cannot serve is reduced with a note instead of failing.
+ */
+const defaultEntries = (
+	kind: EntityKind,
+	root: Config,
+	configs: (CollectionConfig | GlobalConfig)[],
+	pluginSlugs: string[],
+	notes: string[],
+): Record<string, unknown> =>
+	Object.fromEntries(
+		configs
+			.filter((config) => isDefaultExposable(config, pluginSlugs))
+			.map((config) => {
+				if (timestampsOff(config)) {
+					notes.push(
+						`${kind} "${config.slug}" has timestamps disabled, which write tools need, so it is exposed read-only.`,
+					);
+
+					return [config.slug, { write: false }];
+				}
+
+				if (localizesStatus(root, config)) {
+					notes.push(
+						`${kind} "${config.slug}" has versions.drafts.localizeStatus enabled, so it is exposed without publishing.`,
+					);
+
+					return [config.slug, { publish: false }];
+				}
+
+				return [config.slug, {}];
+			}),
+	);
+
 /**
  * Checks the sanitized config against what {@link normalizeOptions} read from
  * the raw one. Updates the entities in place, since the endpoint handlers hold
@@ -375,8 +464,22 @@ export const reconcileOptions = (
 	raw: Config,
 	config: SanitizedConfig,
 	options: NormalizedOptions,
-): void => {
+): string[] => {
 	const rawSlugs = new Set((raw.collections ?? []).map(({ slug }) => slug));
+	const pluginSlugs = [CONNECTIONS_SLUG, options.legacyApiKeysSlug];
+	// Exposure is fixed at plugin time, where the draft guard is installed.
+	const late = options.exposeAll
+		? config.collections
+				.filter(
+					(collection) =>
+						!rawSlugs.has(collection.slug) &&
+						isDefaultExposable(collection, pluginSlugs),
+				)
+				.map(
+					({ slug }) =>
+						`Collection "${slug}" was added after mcpx ran, so it is not exposed. Install mcpx after the plugin that adds it.`,
+				)
+		: [];
 
 	for (const entity of options.collections) {
 		const { slug } = entity;
@@ -427,6 +530,8 @@ export const reconcileOptions = (
 
 		entity.hasVersions = entity.read && Boolean(global?.versions);
 	}
+
+	return late;
 };
 
 const assertUserCollection = (
@@ -440,6 +545,102 @@ const assertUserCollection = (
 	} else if (!("auth" in collection && collection.auth)) {
 		fail(`User collection "${slug}" is not an auth collection.`);
 	}
+};
+
+// OAuth links point at `serverURL`. `undefined` where it can serve them.
+const serverURLProblem = ({ serverURL }: Config): string | undefined => {
+	if (!serverURL) {
+		return "oauth needs serverURL, which its links and token audience use.";
+	}
+
+	// Joined with the API route, so a path or trailing slash would end up in every URL.
+	if (!URL.canParse(serverURL) || new URL(serverURL).origin !== serverURL) {
+		return `oauth needs serverURL to be an origin without a path or trailing slash, not "${serverURL}".`;
+	}
+
+	return undefined;
+};
+
+/*
+ * An explicit object turns OAuth on and fails on a bad `serverURL`. The
+ * default turns it on only where `serverURL` is fine and Payload's database
+ * KV is in use, which a raw config leaves unset; otherwise it stays off with
+ * a reason.
+ */
+const normalizeOAuth = (
+	config: Config,
+	oauth: unknown,
+): Pick<NormalizedOptions, "oauth" | "oauthOff"> => {
+	if (oauth === false) {
+		return { oauth: undefined };
+	}
+
+	if (oauth !== undefined && !isPlainObject(oauth)) {
+		fail("oauth must be false or an object.");
+	}
+
+	const problem = serverURLProblem(config);
+
+	if (oauth !== undefined) {
+		if (problem !== undefined) {
+			fail(problem);
+		}
+
+		return { oauth: oauth as NormalizedOptions["oauth"] };
+	}
+
+	if (problem !== undefined) {
+		return { oauth: undefined, oauthOff: problem };
+	}
+
+	return config.kv === undefined
+		? { oauth: {} }
+		: {
+				oauth: undefined,
+				oauthOff:
+					"oauth needs Payload's database KV adapter, which config.kv replaces.",
+			};
+};
+
+const normalizePresets = (raw: unknown): Record<string, McpxPreset> => {
+	if (raw === undefined) {
+		return {};
+	}
+
+	if (!isPlainObject(raw)) {
+		return fail("presets must be an object keyed by preset name.");
+	}
+
+	for (const [name, preset] of Object.entries(raw)) {
+		if (!PRESET_NAME_PATTERN.test(name)) {
+			fail(`Preset name "${name}" must match ${String(PRESET_NAME_PATTERN)}.`);
+		}
+
+		if (BUILTIN_PRESETS.some((builtin) => builtin === name)) {
+			fail(`Preset name "${name}" is reserved for a built-in preset.`);
+		}
+
+		if (
+			!isPlainObject(preset) ||
+			typeof preset["label"] !== "string" ||
+			preset["label"] === "" ||
+			!isPlainObject(preset["capabilities"])
+		) {
+			fail(`Preset "${name}" needs a label and a capabilities object.`);
+		}
+	}
+
+	return raw as Record<string, McpxPreset>;
+};
+
+const REMOVED_OPTIONS: Record<string, string> = {
+	folders:
+		"The folders option was removed in 3.0; expose the folder collection under collections.",
+	userCollection:
+		"The userCollection option was removed in 3.0; mcpx acts as the admin user collection (admin.user, else the first auth collection).",
+	apiKeys:
+		"The apiKeys option was removed in 3.0; new clients use Payload API keys (auth.useAPIKey on the admin user collection) or OAuth. Set legacyApiKeys.slug and legacyApiKeys.overrideCollection to keep the old key collection for its migration.",
+	auth: "The auth option was removed in 3.0; authenticate in a Payload auth strategy that returns withMcpxAuth(user, ...).",
 };
 
 const assertTools = (
@@ -491,20 +692,23 @@ export const normalizeOptions = (
 	options: McpxPluginOptions,
 	reservedToolNames: readonly string[],
 ): NormalizedOptions => {
-	const apiKeysSlug = options.apiKeys?.slug ?? DEFAULT_API_KEYS_SLUG;
-	const userCollection =
-		options.userCollection ?? config.admin?.user ?? "users";
-
-	const collectionConfigs = bySlug(config.collections ?? []);
-
-	if ("folders" in options) {
-		fail(
-			"The folders option was removed in 3.0; expose the folder collection under collections. See docs/integration.md#upgrading-to-30",
-		);
+	for (const [name, message] of Object.entries(REMOVED_OPTIONS)) {
+		if (name in options) {
+			fail(`${message} See docs/integration.md#upgrading-to-30`);
+		}
 	}
 
-	if (collectionConfigs.has(apiKeysSlug)) {
-		fail(`API key collection slug "${apiKeysSlug}" is already taken.`);
+	const userCollection = mcpxUserCollection(config);
+	const legacyApiKeysSlug =
+		options.legacyApiKeys?.slug ?? DEFAULT_LEGACY_API_KEYS_SLUG;
+	const collectionConfigs = bySlug(config.collections ?? []);
+	// The collections the plugin adds, which cannot be exposed.
+	const pluginSlugs = [CONNECTIONS_SLUG, legacyApiKeysSlug];
+
+	for (const slug of pluginSlugs) {
+		if (collectionConfigs.has(slug)) {
+			fail(`Collection slug "${slug}" is reserved for mcpx.`);
+		}
 	}
 
 	assertUserCollection(collectionConfigs, userCollection);
@@ -513,26 +717,36 @@ export const normalizeOptions = (
 
 	assertTools(tools, reservedToolNames);
 
+	const exposeAll = options.collections === undefined;
+	const exposureNotes: string[] = [];
+	const notes = exposeAll ? exposureNotes : undefined;
 	const collections = normalizeEntities(
 		"Collection",
 		config,
 		collectionConfigs,
-		options.collections,
-		apiKeysSlug,
+		options.collections ??
+			defaultEntries(
+				"Collection",
+				config,
+				config.collections ?? [],
+				pluginSlugs,
+				exposureNotes,
+			),
+		pluginSlugs,
 		foldersSlugOf(config),
+		notes,
 	);
-	// Only builtin tools are confirmable, so only `delete` needs approval.
-	const confirmations = collections.some((entity) => entity.delete);
-
-	/*
-	 * Approval lives on the key document and the stored call is run by the key
-	 * alone, which a custom resolver may not be able to replay.
-	 */
-	if (confirmations && options.auth?.resolve) {
-		fail(
-			"delete needs approval on the API key document, which a custom auth.resolve does not support. Remove delete: true or auth.resolve.",
-		);
-	}
+	const globalEntries =
+		options.globals ??
+		(exposeAll
+			? defaultEntries(
+					"Global",
+					config,
+					config.globals ?? [],
+					pluginSlugs,
+					exposureNotes,
+				)
+			: {});
 
 	return {
 		collections,
@@ -540,21 +754,26 @@ export const normalizeOptions = (
 			"Global",
 			config,
 			bySlug(config.globals ?? []),
-			options.globals ?? {},
-			apiKeysSlug,
+			globalEntries,
+			pluginSlugs,
+			undefined,
+			notes,
 		),
 		userCollection,
-		apiKeysSlug,
+		presets: normalizePresets(options.presets),
+		legacyApiKeysSlug,
+		legacyApiKeys: options.legacyApiKeys,
 		endpointPath: options.endpoint?.path ?? DEFAULT_ENDPOINT_PATH,
-		setupGuide: options.apiKeys?.setupGuide ?? true,
 		limits: normalizeLimits(options.limits),
 		tools,
-		confirmations,
-		auth: options.auth,
 		serverInfo: {
 			name: options.serverInfo?.name ?? "payloadcms-mcpx",
 			version: options.serverInfo?.version ?? MCPX_VERSION,
 		},
 		diagnostics: options.diagnostics ?? true,
+		...normalizeOAuth(config, options.oauth),
+		exposeAll,
+		exposureNotes,
+		marked: new WeakSet(),
 	};
 };

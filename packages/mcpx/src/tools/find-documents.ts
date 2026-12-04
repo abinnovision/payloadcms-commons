@@ -19,7 +19,7 @@ import { stripAdminHidden } from "../schema/index.js";
 
 import type { SelectType, Where } from "payload";
 
-const DESCRIPTION = `Finds documents in a collection. Returns one page of "docs" with paging totals. "where" is a Payload query, e.g. {"title":{"contains":"home"}}, with dots for nested fields, e.g. "items.heading". A "where" or "sort" on a hidden field, or through a relationship into a collection this key cannot read, is refused.`;
+const DESCRIPTION = `Finds documents in a collection. Returns one page of "docs" with paging totals. "where" is a Payload query, e.g. {"title":{"contains":"home"}}, with dots for nested fields, e.g. "items.heading". A "where" or "sort" on a hidden field, or through a relationship into a collection the client cannot read, is refused.`;
 
 /**
  * Collection-only: a global is a singleton, so there is nothing to list.

@@ -1,25 +1,38 @@
-import { definePlugin } from "payload";
+import { definePlugin, InvalidConfiguration } from "payload";
 
-import { createApiKeysCollection } from "./api-keys/collection.js";
-import { confirmationEndpoints } from "./endpoint/confirmations.js";
+import { createConnectionsCollection } from "./connections/collection.js";
+import { withConnections } from "./connections/user-collection.js";
 import { createMcpxHandler, methodNotAllowed } from "./endpoint/handler.js";
 import {
 	createDownloadHandler,
 	createUploadHandler,
 } from "./endpoint/upload.js";
-import { normalizeOptions, reconcileOptions } from "./options.js";
+import { leaseKvSlug } from "./leases/lease.js";
+import { createLegacyApiKeysCollection } from "./legacy/api-keys-collection.js";
+import { createConsentLoader, createMcpxAuthlet } from "./oauth/authlet.js";
+import { decideEndpoint } from "./oauth/decide.js";
+import { oauthEndpoints } from "./oauth/endpoints.js";
+import { MCPX_OPTIONS, normalizeOptions, reconcileOptions } from "./options.js";
 import { BUILTIN_TOOLS } from "./tools/builtin.js";
 import {
 	installDraftGuards,
 	installGlobalDraftGuards,
 } from "./write/draft-guard.js";
 
+import type { PayloadHolder } from "./connections/tokens.js";
+import type { McpxAuthlet } from "./oauth/authlet.js";
 import type { NormalizedOptions } from "./options.js";
-import type { McpxPluginOptions } from "./types.js";
-import type { Payload, SanitizedConfig } from "payload";
+import type { McpxExposedEntity, McpxPluginOptions } from "./types.js";
+import type { Config, Payload, SanitizedConfig } from "payload";
 
-// Filled in `onInit`: the sanitized config is a different object than the one the plugin sees.
-const initialized = new WeakMap<SanitizedConfig, NormalizedOptions>();
+/*
+ * Filled in `onInit`: the sanitized config is a different object than the one
+ * the plugin sees. Kept in the global symbol registry, so every loaded copy of
+ * mcpx shares one map.
+ */
+const initialized = ((globalThis as unknown as Record<symbol, unknown>)[
+	Symbol.for("@abinnovision/payloadcms-mcpx/initialized")
+] ??= new WeakMap()) as WeakMap<SanitizedConfig, NormalizedOptions>;
 
 /**
  * The normalized options of the plugin installed on `payload`. Throws where
@@ -37,6 +50,52 @@ export const optionsOf = (payload: Payload): NormalizedOptions => {
 	return options;
 };
 
+/*
+ * Built at config build, so a URL or secret authlet refuses fails there. Where
+ * OAuth is on only by default, a refusal turns it off with a reason instead.
+ */
+const buildAuthlet = (
+	config: Config,
+	normalized: NormalizedOptions,
+	instance: PayloadHolder,
+	explicit: boolean,
+): McpxAuthlet | undefined => {
+	if (!normalized.oauth) {
+		return undefined;
+	}
+
+	try {
+		return createMcpxAuthlet(config, normalized, instance);
+	} catch (error) {
+		if (explicit) {
+			throw error;
+		}
+
+		normalized.oauth = undefined;
+		normalized.oauthOff =
+			error instanceof Error ? error.message : String(error);
+
+		return undefined;
+	}
+};
+
+/**
+ * What the plugin installed on `payload` exposes, for plugins that build on
+ * it. Throws where the plugin is not installed or Payload has not run
+ * `onInit`.
+ */
+export const mcpxExposureOf = (
+	payload: Payload,
+): {
+	collections: McpxExposedEntity[];
+	globals: McpxExposedEntity[];
+	tools: string[];
+} => {
+	const { collections, globals, tools } = optionsOf(payload);
+
+	return { collections, globals, tools: tools.map((tool) => tool.name) };
+};
+
 // Payload 4 passes `{ options }`, Payload 3 spreads the options into the arguments.
 const pluginOptions = (args: object): McpxPluginOptions => {
 	if ("options" in args) {
@@ -49,14 +108,15 @@ const pluginOptions = (args: object): McpxPluginOptions => {
 		...rest
 	} = args as Record<string, unknown>;
 
-	return rest as McpxPluginOptions;
+	return rest;
 };
 
 /**
- * Mounts the MCP, upload and download endpoints, and the confirmation
- * endpoints where a collection exposes `delete`. Adds the API key collection
- * and installs the draft guard on every collection and global. Checks the
- * options against the sanitized config once Payload has built it.
+ * Mounts the MCP, upload and download endpoints, plus the OAuth endpoints and
+ * consent view where OAuth is on. Adds the connection collection, the
+ * read-only 2.x key collection and mcpx's strategy on the admin user
+ * collection, and installs the draft guard on every collection and global.
+ * Checks the options against the sanitized config in `onInit`.
  */
 export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 	slug: "@abinnovision/payloadcms-mcpx",
@@ -70,19 +130,72 @@ export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 			BUILTIN_TOOLS.map((tool) => tool.name),
 		);
 
-		const apiKeys = createApiKeysCollection(normalized);
-		const apiKeysCollection =
-			options.apiKeys?.overrideCollection?.(apiKeys) ?? apiKeys;
+		// The Payload instance, for code that runs outside a Payload request.
+		const instance: PayloadHolder = {};
+		const authlet = buildAuthlet(
+			config,
+			normalized,
+			instance,
+			options.oauth !== undefined,
+		);
 
 		return {
 			...config,
+			...(authlet && {
+				admin: {
+					...config.admin,
+					components: {
+						...config.admin?.components,
+						views: {
+							...config.admin?.components?.views,
+							mcpxOAuthConsent: {
+								path: "/mcp/authorize",
+								exact: true,
+								Component: {
+									path: "@abinnovision/payloadcms-mcpx/admin",
+									exportName: "McpxConsentView",
+									serverProps: {
+										loadConsent: createConsentLoader(
+											config,
+											normalized,
+											authlet,
+										),
+										decideUrl: `${config.routes?.api ?? "/api"}${normalized.endpointPath}/oauth/decide`,
+									},
+								},
+							},
+						},
+					},
+				},
+			}),
 			collections: installDraftGuards([
-				...(config.collections ?? []),
-				apiKeysCollection,
+				...withConnections(config.collections ?? [], normalized),
+				createConnectionsCollection(normalized),
+				createLegacyApiKeysCollection(normalized),
 			]),
 			globals: installGlobalDraftGuards(config.globals ?? []),
+			custom: { ...config.custom, [MCPX_OPTIONS]: normalized },
 			onInit: async (payload) => {
-				reconcileOptions(config, payload.config, normalized);
+				const late = reconcileOptions(config, payload.config, normalized);
+
+				// Refresh tokens are single-use through the same claim as leases.
+				if (normalized.oauth && leaseKvSlug(payload.config) === undefined) {
+					throw new InvalidConfiguration(
+						"[payloadcms-mcpx] oauth needs Payload's database KV adapter, which the config replaces.",
+					);
+				}
+
+				if (normalized.oauthOff !== undefined) {
+					payload.logger.warn(
+						`[payloadcms-mcpx] OAuth is off: ${normalized.oauthOff} Set oauth: false to silence this.`,
+					);
+				}
+
+				for (const note of [...normalized.exposureNotes, ...late]) {
+					payload.logger.info(`[payloadcms-mcpx] ${note}`);
+				}
+
+				instance.payload = payload;
 				initialized.set(payload.config, normalized);
 				await config.onInit?.(payload);
 			},
@@ -91,7 +204,7 @@ export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 				{
 					path: normalized.endpointPath,
 					method: "post",
-					handler: createMcpxHandler(normalized),
+					handler: createMcpxHandler(normalized, authlet),
 				},
 				{
 					path: normalized.endpointPath,
@@ -113,7 +226,12 @@ export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 					method: "get",
 					handler: createDownloadHandler(normalized),
 				},
-				...(normalized.confirmations ? confirmationEndpoints(normalized) : []),
+				...(authlet
+					? [
+							...oauthEndpoints(normalized, authlet),
+							decideEndpoint(normalized, authlet),
+						]
+					: []),
 			],
 		};
 	},

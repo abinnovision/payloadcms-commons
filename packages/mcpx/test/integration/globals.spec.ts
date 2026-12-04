@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
@@ -30,21 +30,32 @@ describe("globals", () => {
 					[SETTINGS]: { publish: false },
 					banner: { write: false },
 				},
+				presets: {
+					"pages-settings": {
+						label: "Pages and settings",
+						capabilities: {
+							collections: { pages: { read: true, write: true } },
+							globals: { [SETTINGS]: { read: true, write: true } },
+						},
+					},
+					"pages-only": {
+						label: "Pages only",
+						capabilities: {
+							collections: { pages: { read: true, write: true } },
+						},
+					},
+				},
 			},
 		});
 
-		const { keys } = await seedKeysFor(booted.payload, {
-			full: {
-				collections: { pages: { read: true, write: true } },
-				globals: { siteSettings: { read: true, write: true } },
-			},
-			collectionsOnly: {
-				collections: { pages: { read: true, write: true } },
-			},
-		});
-
-		full = createMcpClient(booted, keys.full);
-		collectionsOnly = createMcpClient(booted, keys.collectionsOnly);
+		full = createMcpClient(
+			booted,
+			(await seedConnection(booted.payload, { preset: "pages-settings" })).key,
+		);
+		collectionsOnly = createMcpClient(
+			booted,
+			(await seedConnection(booted.payload, { preset: "pages-only" })).key,
+		);
 	});
 
 	afterAll(async () => {

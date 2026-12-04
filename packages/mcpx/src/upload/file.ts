@@ -56,7 +56,7 @@ export const uploadMaxBytes = (config: SanitizedConfig): number =>
 	Math.min(config.upload.limits?.fileSize ?? MAX_BYTES, MAX_BYTES);
 
 /*
- * The `upload.mimeTypes` of a collection this key may send files to, or none.
+ * The `upload.mimeTypes` of a collection this connection may send files to, or none.
  * Payload checks the content against them only where they are set.
  */
 const allowedMimeTypes = (scope: McpxToolScope, slug: string): string[] => {
@@ -75,20 +75,20 @@ const allowedMimeTypes = (scope: McpxToolScope, slug: string): string[] => {
 };
 
 /**
- * Whether this key may send a file to `slug`: a writable upload collection
+ * Whether this connection may send a file to `slug`: a writable upload collection
  * that sets `upload.mimeTypes`.
  */
 export const acceptsFiles = (scope: McpxToolScope, slug: string): boolean =>
 	allowedMimeTypes(scope, slug).length > 0;
 
 /**
- * The collections this key may send files to.
+ * The collections this connection may send files to.
  */
 export const fileSlugs = (scope: McpxToolScope): string[] =>
 	scope.collections.writable.filter((slug) => acceptsFiles(scope, slug));
 
 /**
- * The `file` argument, present only when the key may send a file somewhere.
+ * The `file` argument, present only when the connection may send a file somewhere.
  */
 export const fileShape = (
 	scope: McpxToolScope,
@@ -301,7 +301,7 @@ export const uploadHandoff = async (
 };
 
 /**
- * The upload collections whose files this key may download. A collection
+ * The upload collections whose files this connection may download. A collection
  * with its own top-level `download` field is left out, since the handoff
  * would overwrite it in the result.
  */

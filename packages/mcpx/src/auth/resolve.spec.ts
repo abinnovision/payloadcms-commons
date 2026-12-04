@@ -1,6 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { isValidAuthResult, parseBearer, principalOf } from "./resolve.js";
+import {
+	isValidAuthResult,
+	parseBearer,
+	resolveStrategyAuth,
+} from "./resolve.js";
+import { withMcpxAuth } from "../strategy.js";
+
+import type { NormalizedOptions } from "../options.js";
+import type { PayloadRequest } from "payload";
 
 const headers = (authorization?: string): Headers =>
 	new Headers(authorization === undefined ? {} : { authorization });
@@ -33,12 +41,12 @@ describe("isValidAuthResult", () => {
 	const options = { userCollection: "users" };
 	const auth = (overrides: Record<string, unknown> = {}): unknown => ({
 		user: { id: 1, collection: "users" },
-		apiKeyId: "key",
+		principal: "my-agent:a_1-B",
 		capabilities: {},
 		...overrides,
 	});
 
-	it("accepts a user of the user collection with a key id", () => {
+	it("accepts a user of the user collection with a principal", () => {
 		expect(isValidAuthResult(auth(), options)).toBe(true);
 		expect(
 			isValidAuthResult(
@@ -70,55 +78,35 @@ describe("isValidAuthResult", () => {
 		expect(isValidAuthResult("user", options)).toBe(false);
 	});
 
-	it("refuses a missing key id", () => {
-		expect(isValidAuthResult(auth({ apiKeyId: undefined }), options)).toBe(
-			false,
-		);
-	});
-
-	it("accepts a principal in the strategy format instead of a key id", () => {
-		expect(
-			isValidAuthResult(
-				auth({ apiKeyId: undefined, principal: "my-agent:a_1-B" }),
-				options,
-			),
-		).toBe(true);
-	});
-
-	it.each(["42", "agent", "Agent:1", "agent:", "agent:1:2", "agent:1 "])(
-		"refuses the principal %j",
-		(principal) => {
-			expect(
-				isValidAuthResult(auth({ apiKeyId: undefined, principal }), options),
-			).toBe(false);
-		},
-	);
-
-	it("refuses a key id together with a principal", () => {
-		expect(isValidAuthResult(auth({ principal: "agent:1" }), options)).toBe(
-			false,
-		);
+	it.each([
+		undefined,
+		"42",
+		"agent",
+		"Agent:1",
+		"agent:",
+		"agent:1:2",
+		"agent:1 ",
+	])("refuses the principal %j", (principal) => {
+		expect(isValidAuthResult(auth({ principal }), options)).toBe(false);
 	});
 });
 
-describe("principalOf", () => {
-	it("is the key id as a string for a key", () => {
-		expect(
-			principalOf({
-				user: { id: 1, collection: "users" },
-				apiKeyId: 42,
-				capabilities: {},
-			}),
-		).toBe("42");
-	});
+describe("resolveStrategyAuth", () => {
+	it("refuses and logs a strategy principal reserved for connections", () => {
+		const error = vi.fn();
+		const req = {
+			user: withMcpxAuth(
+				{ id: 1, collection: "users" },
+				{ principal: "connection:1", capabilities: {} },
+			),
+			payload: { logger: { error } },
+		} as unknown as PayloadRequest;
 
-	it("is the strategy principal otherwise", () => {
-		expect(
-			principalOf({
-				user: { id: 1, collection: "users" },
-				principal: "agent:1",
-				capabilities: {},
-			}),
-		).toBe("agent:1");
+		const options: Pick<NormalizedOptions, "userCollection"> = {
+			userCollection: "users",
+		};
+
+		expect(resolveStrategyAuth(req, options as NormalizedOptions)).toBeNull();
+		expect(error).toHaveBeenCalledOnce();
 	});
 });

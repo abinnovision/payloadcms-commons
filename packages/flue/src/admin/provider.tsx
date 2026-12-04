@@ -34,8 +34,6 @@ export interface FlueProviderProps {
 	threadsSlug: string;
 	/** mcpx's user collection, the only one whose users chat. */
 	userCollection: string;
-	/** mcpx's endpoint path, where calls waiting for approval are decided. */
-	mcpxEndpointPath: string;
 }
 
 /** What the toggle reads. */
@@ -81,7 +79,6 @@ export const useFlue = (): FlueState | null => useContext(FlueContext);
 export const FlueProvider: React.FC<FlueProviderProps> = ({
 	children,
 	endpointPath,
-	mcpxEndpointPath,
 	threadsSlug,
 	userCollection,
 }) => {
@@ -98,15 +95,8 @@ export const FlueProvider: React.FC<FlueProviderProps> = ({
 				apiRoute: config.routes.api,
 				endpointPath,
 				threadsSlug,
-				mcpxEndpointPath,
 			}),
-		[
-			config.serverURL,
-			config.routes.api,
-			endpointPath,
-			threadsSlug,
-			mcpxEndpointPath,
-		],
+		[config.serverURL, config.routes.api, endpointPath, threadsSlug],
 	);
 
 	// Where the open edit view's bridge registers its document.

@@ -1,11 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient, mcpPost } from "./helpers/mcp.js";
-import {
-	bootPayload,
-	FULL_CAPABILITIES,
-	seedKeysFor,
-} from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
@@ -39,8 +35,7 @@ describe("endpoint limits", () => {
 	beforeAll(async () => {
 		booted = await bootPayload({ key: CACHE_KEY });
 
-		key = (await seedKeysFor(booted.payload, { limits: FULL_CAPABILITIES }))
-			.keys.limits;
+		key = (await seedConnection(booted.payload)).key;
 		mcp = createMcpClient(booted, key);
 
 		const post = await booted.payload.create({

@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, createMedia, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, createMedia, seedConnection } from "./helpers/payload.js";
 import { state } from "../builders/lexical.js";
 import { MEDIA_DIR } from "../fixtures/collections.js";
 import {
@@ -173,13 +173,10 @@ describe("relationships across field shapes", () => {
 		closedVersionId = await firstVersion(closed.id);
 		openVersionId = await firstVersion(open.id);
 
-		const { keys } = await seedKeysFor(payload, {
-			reader: {
-				collections: { articles: { read: true }, dispatches: { read: true } },
-			},
-		});
-
-		mcp = createMcpClient(booted, keys.reader);
+		mcp = createMcpClient(
+			booted,
+			(await seedConnection(payload, { preset: "read" })).key,
+		);
 	});
 
 	afterAll(async () => {

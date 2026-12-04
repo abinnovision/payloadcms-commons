@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleEndpoints } from "payload";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
 	collectionEnumOf,
@@ -12,14 +12,8 @@ import {
 	mcpPost,
 	uploadPut,
 } from "./helpers/mcp.js";
-import {
-	API_KEYS_SLUG,
-	bootPayload,
-	createKey,
-	PIXEL,
-	storedState,
-	USER,
-} from "./helpers/payload.js";
+import { bootPayload, PIXEL, storedState, USER } from "./helpers/payload.js";
+import { MCPX_CONNECTIONS_SLUG } from "../../src/index.js";
 import { strategyUsers } from "../fixtures/security.js";
 
 import type { McpClient } from "./helpers/mcp.js";
@@ -27,8 +21,6 @@ import type { Booted } from "./helpers/payload.js";
 import type { CollectionConfig } from "payload";
 
 const CACHE_KEY = "mcpx-auth-strategy";
-
-const ENDPOINT = "http://localhost/api/mcpx/confirmations";
 
 const SCANS_DIR = join(
 	tmpdir(),
@@ -44,13 +36,6 @@ const scans: CollectionConfig = {
 
 const OTHER = { email: "other@example.com", password: "other-secret" };
 
-interface Confirmation {
-	id: string;
-	principal: string;
-	expiresAt: string;
-	url?: string;
-}
-
 interface Upload {
 	url: string;
 	headers: Record<string, string>;
@@ -61,9 +46,7 @@ describe("capabilities from a Payload auth strategy", () => {
 	let ownerId: number | string;
 	let otherId: number | string;
 	let ownerCookie: string;
-	let otherCookie: string;
 	let owner: McpClient;
-	let other: McpClient;
 
 	const bearer = (id: number | string): string => `test-${String(id)}`;
 
@@ -98,32 +81,6 @@ describe("capabilities from a Payload auth strategy", () => {
 		};
 	};
 
-	// The handle of the call `confirmation`, as `cookie`'s user sees it.
-	const handleOf = async (
-		cookie: string,
-		confirmation: Confirmation,
-	): Promise<string | undefined> => {
-		const query = new URLSearchParams({
-			principal: confirmation.principal,
-			confirmation: confirmation.id,
-		});
-		const { data } = await send(`${ENDPOINT}?${query.toString()}`, { cookie });
-
-		return (
-			data["confirmations"] as { handle: string; highlighted: boolean }[]
-		).find((entry) => entry.highlighted)?.handle;
-	};
-
-	const decide = async (
-		args: { cookie?: string; key?: string },
-		body: { principal: string; handles: string[] },
-	) =>
-		await send(ENDPOINT, {
-			...args,
-			method: "POST",
-			body: { ...body, decision: "approved" },
-		});
-
 	const createTag = async (name: string) =>
 		await booted.payload.create({
 			collection: "tags",
@@ -131,26 +88,10 @@ describe("capabilities from a Payload auth strategy", () => {
 			overrideAccess: true,
 		});
 
-	const requestDelete = async (client: McpClient, id: number | string) =>
-		(await client.call("deleteDocument", { collection: "tags", id })).data[
-			"confirmation"
-		] as Confirmation;
-
-	const kvRows = async (): Promise<unknown[]> =>
-		(
-			await booted.payload.find({
-				collection: "payload-kv" as never,
-				pagination: false,
-				overrideAccess: true,
-			})
-		).docs;
-
-	const snapshot = async () => ({
-		state: await storedState(booted.payload, {
-			collections: ["tags", "scans", API_KEYS_SLUG],
-		}),
-		kv: await kvRows(),
-	});
+	const snapshot = () =>
+		storedState(booted.payload, {
+			collections: ["tags", "scans", MCPX_CONNECTIONS_SLUG, "payload-kv"],
+		});
 
 	beforeAll(async () => {
 		booted = await bootPayload({
@@ -187,9 +128,7 @@ describe("capabilities from a Payload auth strategy", () => {
 		ownerId = await create(USER);
 		otherId = await create(OTHER);
 		ownerCookie = await login(USER);
-		otherCookie = await login(OTHER);
 		owner = createMcpClient(booted, bearer(ownerId));
-		other = createMcpClient(booted, bearer(otherId));
 	});
 
 	afterAll(async () => {
@@ -207,7 +146,6 @@ describe("capabilities from a Payload auth strategy", () => {
 					"findDocuments",
 					"patchDocument",
 					"deleteDocument",
-					"runConfirmed",
 					"echo",
 				]),
 			);
@@ -221,7 +159,27 @@ describe("capabilities from a Payload auth strategy", () => {
 		it("acts as the strategy's user without a key", async () => {
 			const result = await owner.call("echo", { message: "hi" });
 
-			expect(result.data).toEqual({ message: "hi", userId: ownerId });
+			expect(result.data).toEqual({
+				message: "hi",
+				userId: ownerId,
+				principal: `test:${String(ownerId)}`,
+			});
+		});
+
+		it("refuses a strategy that attaches a connection principal", async () => {
+			const error = vi
+				.spyOn(booted.payload.logger, "error")
+				.mockImplementation(() => undefined);
+			const { status } = await createMcpClient(
+				booted,
+				`connection-${String(ownerId)}`,
+			).rpc("tools/list");
+
+			expect(status).toBe(401);
+			expect(error).toHaveBeenCalledWith(
+				expect.stringContaining('not starting with "connection:"'),
+			);
+			error.mockRestore();
 		});
 
 		it("refuses a session cookie alone", async () => {
@@ -235,143 +193,22 @@ describe("capabilities from a Payload auth strategy", () => {
 		});
 	});
 
-	describe("confirmations", () => {
-		it("binds a delete to the principal and offers no url", async () => {
-			const tag = await createTag("Bound");
-			const confirmation = await requestDelete(owner, tag.id);
-
-			expect(confirmation).toEqual({
-				id: expect.any(String),
-				principal: `test:${String(ownerId)}`,
-				expiresAt: expect.any(String),
+	describe("deletes", () => {
+		it("deletes a document as the strategy's user", async () => {
+			const tag = await createTag("Deleted");
+			const result = await owner.call("deleteDocument", {
+				collection: "tags",
+				id: tag.id,
 			});
-		});
 
-		it("lets only the user who requested a call decide", async () => {
-			const tag = await createTag("Decided");
-			const confirmation = await requestDelete(owner, tag.id);
-			const { id, principal } = confirmation;
-
-			expect(await handleOf(otherCookie, confirmation)).toBeUndefined();
-
-			const handle = (await handleOf(ownerCookie, confirmation))!;
-			const body = { principal, handles: [handle] };
-			const before = await snapshot();
-
-			expect(await decide({ cookie: otherCookie }, body)).toEqual({
-				status: 200,
-				data: { decided: [] },
-			});
-			expect(await snapshot()).toEqual(before);
+			expect(result.data).toMatchObject({ collection: "tags", id: tag.id });
 			expect(
-				(await owner.call("runConfirmed", { ids: [id] })).data["results"],
-			).toEqual([{ id, status: "pending" }]);
-
-			expect(await decide({ cookie: ownerCookie }, body)).toEqual({
-				status: 200,
-				data: { decided: [handle] },
-			});
-			expect(
-				(await owner.call("runConfirmed", { ids: [id] })).data["results"],
-			).toMatchObject([{ id, status: "done" }]);
-		});
-
-		it("refuses a decision without the JSON content type and changes nothing", async () => {
-			const tag = await createTag("Form post");
-			const confirmation = await requestDelete(owner, tag.id);
-			const { id, principal } = confirmation;
-			const handle = (await handleOf(ownerCookie, confirmation))!;
-			const before = await snapshot();
-			const response = await handleEndpoints({
-				config: booted.config,
-				payloadInstanceCacheKey: booted.cacheKey,
-				request: new Request(ENDPOINT, {
-					method: "POST",
-					headers: { "content-type": "text/plain", cookie: ownerCookie },
-					body: JSON.stringify({
-						principal,
-						handles: [handle],
-						decision: "approved",
-					}),
+				await booted.payload.count({
+					collection: "tags",
+					where: { id: { equals: tag.id } },
+					overrideAccess: true,
 				}),
-			});
-
-			expect(response.status).toBe(415);
-			expect(await snapshot()).toEqual(before);
-			expect(
-				(await owner.call("runConfirmed", { ids: [id] })).data["results"],
-			).toEqual([{ id, status: "pending" }]);
-		});
-
-		it("refuses to list or decide for a request that carries capabilities", async () => {
-			const tag = await createTag("Self-approved");
-			const confirmation = await requestDelete(owner, tag.id);
-			const { principal } = confirmation;
-			const handle = (await handleOf(ownerCookie, confirmation))!;
-			const before = await snapshot();
-
-			expect(
-				(
-					await decide(
-						{ key: bearer(ownerId) },
-						{ principal, handles: [handle] },
-					)
-				).status,
-			).toBe(403);
-			expect(
-				(
-					await send(`${ENDPOINT}?principal=${principal}`, {
-						key: bearer(ownerId),
-					})
-				).status,
-			).toBe(403);
-			expect(await snapshot()).toEqual(before);
-		});
-
-		it("runs an approved call only for the user it was issued to, under a shared principal", async () => {
-			const sharedOwner = createMcpClient(booted, `shared-${String(ownerId)}`);
-			const sharedOther = createMcpClient(booted, `shared-${String(otherId)}`);
-			const tag = await createTag("Shared principal");
-			const confirmation = await requestDelete(sharedOwner, tag.id);
-			const { id, principal } = confirmation;
-
-			expect(principal).toBe("test:shared");
-
-			await decide(
-				{ cookie: ownerCookie },
-				{ principal, handles: [(await handleOf(ownerCookie, confirmation))!] },
-			);
-
-			const before = await snapshot();
-
-			expect(
-				(await sharedOther.call("runConfirmed", { ids: [id] })).data["results"],
-			).toEqual([{ id, status: "refused" }]);
-			expect(await snapshot()).toEqual(before);
-			expect(
-				(await sharedOwner.call("runConfirmed", { ids: [id] })).data["results"],
-			).toMatchObject([{ id, status: "done" }]);
-		});
-
-		it("runs an approved call only for its own principal", async () => {
-			const tag = await createTag("Own principal");
-			const confirmation = await requestDelete(owner, tag.id);
-			const { id, principal } = confirmation;
-
-			await decide(
-				{ cookie: ownerCookie },
-				{ principal, handles: [(await handleOf(ownerCookie, confirmation))!] },
-			);
-
-			const before = await snapshot();
-
-			expect(
-				(await other.call("runConfirmed", { ids: [id] })).data["results"],
-			).toEqual([{ id, status: "refused" }]);
-			expect(await snapshot()).toEqual(before);
-			expect(
-				(await owner.call("runConfirmed", { ids: [id] })).data["results"],
-			).toMatchObject([{ id, status: "done" }]);
+			).toEqual({ totalDocs: 0 });
 		});
 	});
 
@@ -453,23 +290,23 @@ describe("capabilities from a Payload auth strategy", () => {
 		});
 	});
 
-	describe("the API key collection", () => {
-		const KEYS = `http://localhost/api/${API_KEYS_SLUG}`;
+	describe("the connection collection", () => {
+		const KEYS = `http://localhost/api/${MCPX_CONNECTIONS_SLUG}`;
 
 		it("refuses every operation to a request that carries capabilities", async () => {
-			await createKey(booted.payload, {
-				userId: ownerId,
-				label: "owned",
-				capabilities: {},
-			});
-
-			const { docs } = await booted.payload.find({
-				collection: API_KEYS_SLUG as never,
-				where: { label: { equals: "owned" } },
+			const row = await booted.payload.create({
+				collection: MCPX_CONNECTIONS_SLUG as never,
+				data: {
+					user: ownerId,
+					source: "apiKey",
+					slot: `apiKey:${String(ownerId)}`,
+					name: "owned",
+					preset: "read",
+				},
 				overrideAccess: true,
 			});
 			const key = bearer(ownerId);
-			const one = `${KEYS}/${String(docs[0]!.id)}`;
+			const one = `${KEYS}/${String(row.id)}`;
 			const before = await snapshot();
 
 			expect(
@@ -477,7 +314,7 @@ describe("capabilities from a Payload auth strategy", () => {
 					await send(KEYS, {
 						method: "POST",
 						key,
-						body: { label: "minted", user: ownerId },
+						body: { name: "minted", user: ownerId },
 					})
 				).status,
 			).toBe(403);
@@ -488,14 +325,14 @@ describe("capabilities from a Payload auth strategy", () => {
 					await send(one, {
 						method: "PATCH",
 						key,
-						body: { label: "renamed" },
+						body: { preset: "everything" },
 					})
 				).status,
 			).toBe(403);
 			expect((await send(one, { method: "DELETE", key })).status).toBe(403);
 			expect(await snapshot()).toEqual(before);
 
-			expect((await send(one, { cookie: ownerCookie })).data["label"]).toBe(
+			expect((await send(one, { cookie: ownerCookie })).data["name"]).toBe(
 				"owned",
 			);
 		});

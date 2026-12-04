@@ -5,7 +5,6 @@ import {
 	liveToken,
 	mcpRpc,
 	seed,
-	send,
 	shutdown,
 } from "./helpers/payload.js";
 import { EDITOR, RESTRICTED } from "../fixtures/config.js";
@@ -18,7 +17,7 @@ interface ToolResult {
 
 /*
  * mcpx and flue on one Payload instance: an agent token authenticates at
- * mcpx, and mcpx's approval flow runs on the token's thread.
+ * mcpx and acts within its agent's grant.
  */
 describe("an agent token at mcpx", () => {
 	let booted: Booted;
@@ -74,7 +73,6 @@ describe("an agent token at mcpx", () => {
 			"duplicateDocument",
 			"validateDocument",
 			"deleteDocument",
-			"runConfirmed",
 		]);
 		expect(await toolNames(restricted)).toEqual([
 			"listCapabilities",
@@ -85,7 +83,7 @@ describe("an agent token at mcpx", () => {
 		]);
 	});
 
-	it("runs a delete its user approved, once, across a token rotation", async () => {
+	it("deletes without approval", async () => {
 		const apiKey = await liveToken(booted, seeded.first.id, 3);
 		const post = await booted.payload.create({
 			collection: "posts",
@@ -93,59 +91,12 @@ describe("an agent token at mcpx", () => {
 			overrideAccess: true,
 		});
 
-		const requested = await callTool(apiKey, "deleteDocument", {
-			collection: "posts",
-			id: post.id,
-		});
-		const { id: confirmationId } = requested["confirmation"] as { id: string };
-
-		expect(requested["confirmation"]).toMatchObject({
-			principal: "flue-thread:3",
-		});
-		expect(requested["confirmation"]).not.toHaveProperty("url");
-
-		const query = new URLSearchParams({
-			principal: "flue-thread:3",
-			confirmation: confirmationId,
-		});
-		const listed = await send(
-			booted,
-			`/api/mcpx/confirmations?${query.toString()}`,
-			{ token: seeded.first.token },
-		);
-		const { confirmations } = (await listed.json()) as {
-			confirmations: { handle: string; highlighted: boolean }[];
-		};
-		const handle = confirmations.find((entry) => entry.highlighted)?.handle;
-
-		expect(listed.status).toBe(200);
-		expect(handle).toEqual(expect.any(String));
-
-		const decided = await send(booted, "/api/mcpx/confirmations", {
-			method: "POST",
-			token: seeded.first.token,
-			body: {
-				principal: "flue-thread:3",
-				handles: [handle],
-				decision: "approved",
-			},
-		});
-
-		expect(await decided.json()).toEqual({ decided: [handle] });
-
-		const rotated = await liveToken(booted, seeded.first.id, 3);
-
 		expect(
-			await callTool(rotated, "runConfirmed", { ids: [confirmationId] }),
-		).toEqual({
-			results: [
-				{
-					id: confirmationId,
-					status: "done",
-					result: { collection: "posts", id: post.id, movedToTrash: true },
-				},
-			],
-		});
+			await callTool(apiKey, "deleteDocument", {
+				collection: "posts",
+				id: post.id,
+			}),
+		).toEqual({ collection: "posts", id: post.id, movedToTrash: true });
 
 		const trashed = await booted.payload.findByID({
 			collection: "posts",
@@ -155,27 +106,5 @@ describe("an agent token at mcpx", () => {
 		});
 
 		expect(trashed["deletedAt"]).toEqual(expect.any(String));
-		expect(
-			await callTool(apiKey, "runConfirmed", { ids: [confirmationId] }),
-		).toEqual({ results: [{ id: confirmationId, status: "refused" }] });
-	});
-
-	it("never runs another thread's approved call", async () => {
-		const own = await liveToken(booted, seeded.first.id, 4);
-		const other = await liveToken(booted, seeded.first.id, 5);
-		const post = await booted.payload.create({
-			collection: "posts",
-			data: { title: "Kept" },
-			overrideAccess: true,
-		});
-		const requested = await callTool(own, "deleteDocument", {
-			collection: "posts",
-			id: post.id,
-		});
-		const { id: confirmationId } = requested["confirmation"] as { id: string };
-
-		expect(
-			await callTool(other, "runConfirmed", { ids: [confirmationId] }),
-		).toEqual({ results: [{ id: confirmationId, status: "refused" }] });
 	});
 });

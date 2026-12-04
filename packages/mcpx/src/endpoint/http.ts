@@ -1,6 +1,5 @@
 import { leaseKvSlug } from "../leases/lease.js";
 
-import type { NormalizedOptions } from "../options.js";
 import type { PayloadRequest } from "payload";
 
 export const respond = (status: number, body: unknown): Response =>
@@ -42,14 +41,8 @@ export const readCapped = async (
 };
 
 /**
- * The lease KV slug where uploads, downloads and confirmations are possible:
- * the KV is database-backed and no custom `auth.resolve` is set, since the
- * lease endpoints cannot replay what such a resolver authenticated by.
+ * The lease KV slug where uploads and downloads are possible:
+ * the KV is database-backed.
  */
-export const leasesAvailable = (
-	req: PayloadRequest,
-	options: NormalizedOptions,
-): string | undefined =>
-	options.auth?.resolve === undefined
-		? leaseKvSlug(req.payload.config)
-		: undefined;
+export const leasesAvailable = (req: PayloadRequest): string | undefined =>
+	leaseKvSlug(req.payload.config);

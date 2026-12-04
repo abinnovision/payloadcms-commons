@@ -26,7 +26,7 @@ yarn workspace @internal/example-v3 dev
 ```
 
 `generate:importmap` is required: three packages contribute admin components
-(viewfinder's form bridge, wayfinder's link-label plugin, mcpx's setup guide),
+(viewfinder's form bridge, wayfinder's link-label plugin, mcpx's OAuth consent view),
 and Payload resolves those through the generated import map. Re-run it whenever
 the set of plugins that contribute components changes.
 
@@ -39,15 +39,15 @@ repo's.
 
 | Variable                    | Required | Purpose                                                                             |
 | --------------------------- | -------- | ----------------------------------------------------------------------------------- |
-| `PAYLOAD_SECRET`            | yes      | Signs JWTs, and the mcpx API key index derives from it. Rotating it orphans keys.   |
+| `PAYLOAD_SECRET`            | yes      | Signs JWTs and derives Payload API keys. Rotating it orphans keys.                  |
 | `DATABASE_URI`              | no       | SQLite file. Defaults to `file:./.data/example.db`.                                 |
 | `PAYLOAD_URL`               | no       | Base URL of this app. Defaults to `http://localhost:3000`.                          |
 | `HATCHET_CLIENT_TOKEN`      | no       | Runs jobs through Hatchet. See [Running jobs on Hatchet](#running-jobs-on-hatchet). |
 | `HATCHET_IN_PROCESS_WORKER` | no       | `true` runs the Hatchet worker inside the Next.js server.                           |
 
 `PAYLOAD_URL` does double duty: its origin is the `adminOrigin` the viewfinder
-bridge trusts, and it is what the mcpx setup guide prints as an absolute
-endpoint URL. Set it if you serve the admin from anywhere else.
+bridge trusts, and it is the base URL mcpx uses for OAuth and upload
+links. Set it if you serve the admin from anywhere else.
 
 ## What the seed leaves you
 
@@ -91,20 +91,23 @@ view and flashes. Going the other way, hover a block row in the form and that
 block is outlined in the preview. It works on the `callout` inside the rich text
 too, at whatever depth it sits.
 
-**Write over MCP.** Create a key under **MCP → API Keys**, tick `pages` read,
-write and publish, then:
+**Write over MCP.** Enable the API key on your user (**Users**, **Enable API
+Key**) and copy it, then:
 
 ```bash
 claude mcp add --transport http payload http://localhost:3000/api/mcpx \
-  --header "Authorization: Bearer <key>"
+  --header "Authorization: users API-Key <key>"
 ```
+
+The first call creates a connection with the `read` preset. Raise it to `write`
+under **MCP → MCP Connections**. A client that supports OAuth can skip the key
+and approve itself in the admin panel.
 
 `describeSchema` on `pages` stops at `/layout` and names the block slugs;
 `/layout/section-wrapper/modules/hero-module` descends into one. `createDocument`
 leaves a draft, which 404s on the site, and `publishDocument` makes it routable
 at whatever URL the mapping says it lives at. Every collection allows
-`deleteDocument` into the trash: tick delete and the key's edit view lists each
-call for approval, or tick "Delete without approval" to skip it.
+`deleteDocument` into the trash for a connection on the `everything` preset.
 
 ## Running jobs on Hatchet
 

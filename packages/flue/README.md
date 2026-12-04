@@ -220,9 +220,8 @@ sidecar contract, the endpoints and jobs.
 - A token is bound to one thread and lives at most `tokenTtlMs`, one hour by
   default. Each turn opens the thread's live window for that long; Stop and
   archive close that thread's window, and logout closes all of a user's.
-- A token cannot approve its own deletes, chat, refresh into a session or
-  create mcpx keys. It authenticates Payload's REST API for trusted agent code
-  through `run.fetch`, which must never back a tool the model calls.
+- A token cannot chat, refresh into a session or create mcpx keys. It authenticates Payload's REST
+  API for trusted agent code through `run.fetch`, which must never back a tool the model calls.
 - An agent's `access` decides who may chat with it. It must depend on
   `req.user` only.
 - Chat attachments are served only through a Payload route that checks read

@@ -82,7 +82,7 @@ export interface UploadTarget {
 }
 
 const PREREQUISITES =
-	"mcpx returned no upload handoff. Uploads need an upload collection the agent may write that sets upload.mimeTypes, and mcpx leases: Payload's database KV and no auth.resolve.";
+	"mcpx returned no upload handoff. Uploads need an upload collection the agent may write that sets upload.mimeTypes, and mcpx leases: Payload's database KV.";
 
 const errorText = (body: unknown): string =>
 	isRecord(body) && typeof body["error"] === "string" ? body["error"] : "";

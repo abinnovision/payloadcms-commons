@@ -15,12 +15,11 @@
 | Rich text in a merge                      | Rich-text (Lexical) values are put back through form state and have not been verified to repaint.                                           |
 | Document locks                            | The agent does not see them. mcpx writes as the chat's user, so a lock that user holds does not block a write.                              |
 | `sidebar.tabs`                            | The panel docks next to the admin and opens from the header or with Ctrl or Cmd plus J.                                                     |
-| Confirmable publish                       | `publish` is a plain mcpx grant: an agent with it publishes without approval.                                                               |
+| Approving writes                          | `publish` and `delete` are plain mcpx grants: an agent with them publishes and deletes without approval.                                    |
 | Rate limits and turn caps                 | Limit runs in the sidecar or in front of Payload.                                                                                           |
 | Thread sharing                            | A chat thread belongs to its user. Others read only reactive and ambient threads, through `readAgentRuns`.                                  |
 | Mapping mcpx writes to `onBehalfOf`       | A reactive run writes as the agent user; `onBehalfOf` is recorded on the thread only.                                                       |
 | One agent user per agent                  | All reactive and ambient runs act as the one `agentUser`.                                                                                   |
-| `deleteUnattended`                        | Every delete an agent asks for waits for approval by the thread's user.                                                                     |
 | A public `./protocol` export              | The wire types are internal. `./agent` reads them with `contextOf` and `filesOf` and exports `ChatContext` and `FileRef`.                   |
 | Plugin-owned file storage                 | Chat files live in an upload collection the app defines; cleanup and size policy are the app's.                                             |
 | Files on runs from jobs                   | `queueFlueRun` and ambient runs send text and context only.                                                                                 |
@@ -80,11 +79,6 @@ These apply to [chat files](./integration.md#files).
   one wins, and the other turn references only what its thread holds.
 
 ## Known gaps
-
-The panel's approval of a confirmation is unverified against a real run. It reads `confirmation`
-from an mcpx tool output as the result, its text or the parsed object, but no recording of a Flue
-conversation carrying an MCP tool output exists, so the shape Flue sends is assumed. Approval is
-offered for `deleteDocument`, mcpx's only confirmable tool.
 
 The status of a thread nobody has open can lag. It still does with `dispatch.wait` off, and after a
 wait times out, because the run continues. Settlement reports are best effort and only reach
@@ -150,7 +144,7 @@ Payload.
 MongoDB is outside the test matrix.
 
 SQL adapters that run migrations need one for the `flue-threads` table (see
-[database](./integration.md#database)). Agent tokens, live windows and mcpx's confirmations need
+[database](./integration.md#database)). Agent tokens and live windows need
 Payload's database KV adapter, the default `kv`.
 
 A collection hook that queues runs on a collection the agent writes to loops unless it skips the

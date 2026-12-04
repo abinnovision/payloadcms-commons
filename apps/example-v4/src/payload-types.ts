@@ -62,20 +62,18 @@ export type SupportedTimezones =
 	| "Pacific/Fiji";
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_E096DA1C".
+ * via the `definition` "LexicalNodes_63DC8413".
  */
-export type LexicalNodes_E096DA1C =
+export type LexicalNodes_63DC8413 =
 	| SerializedTextNode
 	| SerializedTabNode
 	| SerializedLineBreakNode
-	| SerializedParagraphNode<LexicalNodes_E096DA1C>
-	| SerializedAutoLinkNode<LexicalNodes_E096DA1C, LexicalLinkFields_E469DC16>
-	| SerializedLinkNode<LexicalNodes_E096DA1C, LexicalLinkFields_E469DC16>
+	| SerializedParagraphNode<LexicalNodes_63DC8413>
 	| SerializedBlockNode<CalloutBlock>
 	| SerializedHorizontalRuleNode
 	| SerializedUploadNode<"media">
 	| SerializedUploadNode<"documents">
-	| SerializedQuoteNode<LexicalNodes_E096DA1C>
+	| SerializedQuoteNode<LexicalNodes_63DC8413>
 	| SerializedRelationshipNode<
 			| "users"
 			| "pages"
@@ -83,6 +81,8 @@ export type LexicalNodes_E096DA1C =
 			| "sections"
 			| "posts"
 			| "tags"
+			| "mcpx-connections"
+			| "mcpx-api-keys"
 			| "flue-threads"
 			| "payload-kv"
 			| "payload-jobs"
@@ -90,22 +90,22 @@ export type LexicalNodes_E096DA1C =
 			| "payload-preferences"
 			| "payload-migrations"
 	  >
-	| SerializedListNode<LexicalNodes_E096DA1C>
-	| SerializedListItemNode<LexicalNodes_E096DA1C>
-	| SerializedHeadingNode<LexicalNodes_E096DA1C>;
+	| SerializedListNode<LexicalNodes_63DC8413>
+	| SerializedListItemNode<LexicalNodes_63DC8413>
+	| SerializedHeadingNode<LexicalNodes_63DC8413>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_CB00AB58".
+ * via the `definition` "LexicalNodes_F4A31824".
  */
-export type LexicalNodes_CB00AB58 =
+export type LexicalNodes_F4A31824 =
 	| SerializedTextNode
 	| SerializedTabNode
 	| SerializedLineBreakNode
-	| SerializedParagraphNode<LexicalNodes_CB00AB58>
+	| SerializedParagraphNode<LexicalNodes_F4A31824>
 	| SerializedHorizontalRuleNode
 	| SerializedUploadNode<"media">
 	| SerializedUploadNode<"documents">
-	| SerializedQuoteNode<LexicalNodes_CB00AB58>
+	| SerializedQuoteNode<LexicalNodes_F4A31824>
 	| SerializedRelationshipNode<
 			| "users"
 			| "pages"
@@ -113,6 +113,8 @@ export type LexicalNodes_CB00AB58 =
 			| "sections"
 			| "posts"
 			| "tags"
+			| "mcpx-connections"
+			| "mcpx-api-keys"
 			| "flue-threads"
 			| "payload-kv"
 			| "payload-jobs"
@@ -120,11 +122,11 @@ export type LexicalNodes_CB00AB58 =
 			| "payload-preferences"
 			| "payload-migrations"
 	  >
-	| SerializedAutoLinkNode<LexicalNodes_CB00AB58, LexicalLinkFields>
-	| SerializedLinkNode<LexicalNodes_CB00AB58, LexicalLinkFields>
-	| SerializedListNode<LexicalNodes_CB00AB58>
-	| SerializedListItemNode<LexicalNodes_CB00AB58>
-	| SerializedHeadingNode<LexicalNodes_CB00AB58>;
+	| SerializedAutoLinkNode<LexicalNodes_F4A31824, LexicalLinkFields>
+	| SerializedLinkNode<LexicalNodes_F4A31824, LexicalLinkFields>
+	| SerializedListNode<LexicalNodes_F4A31824>
+	| SerializedListItemNode<LexicalNodes_F4A31824>
+	| SerializedHeadingNode<LexicalNodes_F4A31824>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -159,6 +161,7 @@ export interface Config {
 		media: Media;
 		documents: Document;
 		"chat-uploads": ChatUpload;
+		"mcpx-connections": McpxConnection;
 		"mcpx-api-keys": McpxApiKey;
 		"flue-threads": FlueThread;
 		"payload-kv": PayloadKv;
@@ -168,7 +171,11 @@ export interface Config {
 		"payload-migrations": PayloadMigration;
 		"payload-llm-instructions": PayloadLlmInstruction;
 	};
-	collectionsJoins: {};
+	collectionsJoins: {
+		users: {
+			mcpxConnections: "mcpx-connections";
+		};
+	};
 	collectionsSelect: {
 		users: UsersSelect<false> | UsersSelect<true>;
 		pages: PagesSelect<false> | PagesSelect<true>;
@@ -179,6 +186,8 @@ export interface Config {
 		media: MediaSelect<false> | MediaSelect<true>;
 		documents: DocumentsSelect<false> | DocumentsSelect<true>;
 		"chat-uploads": ChatUploadsSelect<false> | ChatUploadsSelect<true>;
+		"mcpx-connections":
+			McpxConnectionsSelect<false> | McpxConnectionsSelect<true>;
 		"mcpx-api-keys": McpxApiKeysSelect<false> | McpxApiKeysSelect<true>;
 		"flue-threads": FlueThreadsSelect<false> | FlueThreadsSelect<true>;
 		"payload-kv": PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -268,7 +277,7 @@ export interface HeroModuleBlock {
  * via the `definition` "RichTextModuleBlock".
  */
 export interface RichTextModuleBlock {
-	content?: LexicalRichText<LexicalNodes_E096DA1C> | null;
+	content?: LexicalRichText<LexicalNodes_63DC8413> | null;
 	id?: string | null;
 	blockName?: string | null;
 	blockType: "rich-text-module";
@@ -371,6 +380,11 @@ export interface User {
 	 * May chat with the reviewer agent. Set by the seed.
 	 */
 	agentAccess?: boolean | null;
+	mcpxConnections?: {
+		docs?: (number | McpxConnection)[];
+		hasNextPage?: boolean;
+		totalDocs?: number;
+	};
 	createdBy?: {
 		relationTo: "users";
 		value: number | User;
@@ -381,6 +395,9 @@ export interface User {
 	} | null;
 	updatedAt: string;
 	createdAt: string;
+	apiKey?: string | null;
+	apiKeyLast4?: string | null;
+	apiKeyIndex?: string | null;
 	email: string;
 	resetPasswordToken?: string | null;
 	resetPasswordExpiration?: string | null;
@@ -400,6 +417,52 @@ export interface User {
 		| null;
 	password?: string | null;
 	collection: "users";
+}
+/**
+ * MCP clients acting as you: OAuth clients and your Payload API key. Each may only do what its preset and your access allow. Deleting a connection moves it to trash and cuts its MCP access; it does not revoke a Payload API key.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcpx-connections".
+ */
+export interface McpxConnection {
+	id: number;
+	name?: string | null;
+	/**
+	 * The user this connection acts as.
+	 */
+	user: number | User;
+	source: string;
+	slot: string;
+	/**
+	 * What this connection may do, capped by your access: read (Read), write (Write), everything (Everything).
+	 */
+	preset: string;
+	/**
+	 * Updated at most once an hour.
+	 */
+	lastUsedAt?: string | null;
+	/**
+	 * Refused from this time on. Leave empty for no expiry.
+	 */
+	expiresAt?: string | null;
+	clientId?: string | null;
+	clientKind?: string | null;
+	/**
+	 * The host that published the client's metadata.
+	 */
+	clientHost?: string | null;
+	/**
+	 * Where the client receives its tokens.
+	 */
+	redirectHost?: string | null;
+	keyIndex?: string | null;
+	accessHash?: string | null;
+	accessExpiresAt?: string | null;
+	refreshHash?: string | null;
+	refreshExpiresAt?: string | null;
+	updatedAt: string;
+	createdAt: string;
+	deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -465,7 +528,7 @@ export interface Post {
 	id: number;
 	title: string;
 	excerpt?: string | null;
-	content?: LexicalRichText<LexicalNodes_CB00AB58> | null;
+	content?: LexicalRichText<LexicalNodes_F4A31824> | null;
 	image?: (number | null) | Media;
 	tags?: (number | Tag)[] | null;
 	createdBy?: {
@@ -647,201 +710,74 @@ export interface FlueThread {
 	createdAt: string;
 }
 /**
- * Keys for MCP clients. Each key acts as its user and may only do what its capabilities allow.
- *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "mcpx-api-keys".
  */
 export interface McpxApiKey {
 	id: number;
-	/**
-	 * The user this key acts as.
-	 */
 	user: number | User;
-	/**
-	 * What this key is used for.
-	 */
 	label: string;
-	/**
-	 * Disabled keys are refused without revoking them.
-	 */
 	enabled?: boolean | null;
-	/**
-	 * Refused from this time on. Leave empty for no expiry.
-	 */
 	expiresAt?: string | null;
-	/**
-	 * Updated at most once an hour.
-	 */
 	lastUsedAt?: string | null;
-	/**
-	 * Generated when the key is created. Send it as `Authorization: Bearer <key>`.
-	 */
 	apiKey?: string | null;
 	apiKeyIndex?: string | null;
-	/**
-	 * What this key may do. Each level includes the ones before it, and a missing segment means the plugin config does not expose it. A shield means this key's user approves each call.
-	 */
 	capabilities?: {
 		collections?: {
 			pages?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Promote the current draft to what the public sees.
-				 */
 				publish?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 			articles?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Promote the current draft to what the public sees.
-				 */
 				publish?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 			posts?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Promote the current draft to what the public sees.
-				 */
 				publish?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
+				deleteUnattended?: boolean | null;
 			};
 			sections?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 			tags?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 			media?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 			documents?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 			chatUploads?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
 			};
 		};
 		globals?: {
 			siteSettings?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Promote the current draft to what the public sees.
-				 */
 				publish?: boolean | null;
 			};
 		};
@@ -1020,6 +956,10 @@ export interface PayloadLockedDocument {
 				value: number | ChatUpload;
 		  } | null)
 		| ({
+				relationTo: "mcpx-connections";
+				value: number | McpxConnection;
+		  } | null)
+		| ({
 				relationTo: "mcpx-api-keys";
 				value: number | McpxApiKey;
 		  } | null)
@@ -1097,10 +1037,14 @@ export interface PayloadLlmInstruction {
  */
 export interface UsersSelect<T extends boolean = true> {
 	agentAccess?: T;
+	mcpxConnections?: T;
 	createdBy?: T;
 	updatedBy?: T;
 	updatedAt?: T;
 	createdAt?: T;
+	apiKey?: T;
+	apiKeyLast4?: T;
+	apiKeyIndex?: T;
 	email?: T;
 	resetPasswordToken?: T;
 	resetPasswordExpiration?: T;
@@ -1316,6 +1260,31 @@ export interface ChatUploadsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcpx-connections_select".
+ */
+export interface McpxConnectionsSelect<T extends boolean = true> {
+	name?: T;
+	user?: T;
+	source?: T;
+	slot?: T;
+	preset?: T;
+	lastUsedAt?: T;
+	expiresAt?: T;
+	clientId?: T;
+	clientKind?: T;
+	clientHost?: T;
+	redirectHost?: T;
+	keyIndex?: T;
+	accessHash?: T;
+	accessExpiresAt?: T;
+	refreshHash?: T;
+	refreshExpiresAt?: T;
+	updatedAt?: T;
+	createdAt?: T;
+	deletedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "mcpx-api-keys_select".
  */
 export interface McpxApiKeysSelect<T extends boolean = true> {
@@ -1357,6 +1326,7 @@ export interface McpxApiKeysSelect<T extends boolean = true> {
 										write?: T;
 										publish?: T;
 										delete?: T;
+										deleteUnattended?: T;
 								  };
 							sections?:
 								| T
@@ -1685,7 +1655,7 @@ export interface CollectionQueryWidget {
 			| "tags"
 			| "media"
 			| "documents"
-			| "mcpx-api-keys";
+			| "mcpx-connections";
 		where?:
 			| {
 					[k: string]: unknown;
@@ -1717,7 +1687,7 @@ export interface ActivityWidget {
 					| "tags"
 					| "media"
 					| "documents"
-					| "mcpx-api-keys"
+					| "mcpx-connections"
 			  )[]
 			| null;
 	};
@@ -1740,47 +1710,6 @@ export interface UploadDropzoneWidget {
 export interface TaskFlueDispatch {
 	input?: unknown;
 	output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalLinkFields_E469DC16".
- */
-export interface LexicalLinkFields_E469DC16 {
-	link: {
-		label: string;
-		type?: ("reference" | "custom" | "same-page" | "download") | null;
-		newTab?: boolean | null;
-		reference?:
-			| ({
-					relationTo: "pages";
-					value: number | Page;
-			  } | null)
-			| ({
-					relationTo: "articles";
-					value: number | Article;
-			  } | null)
-			| ({
-					relationTo: "sections";
-					value: number | Section;
-			  } | null);
-		url?: string | null;
-		samePageIdentifier?: string | null;
-		fileName?: string | null;
-		inline?: boolean | null;
-	};
-	doc?: {
-		relationTo: string;
-		value:
-			| string
-			| number
-			| {
-					id: string | number;
-					[k: string]: unknown;
-			  };
-	} | null;
-	linkType: "custom" | "internal";
-	newTab: boolean;
-	url?: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1853,34 +1782,6 @@ export interface SerializedParagraphNode<
 	type: "paragraph";
 	textFormat: number;
 	textStyle: string;
-}
-
-export interface LexicalLinkFields {
-	[k: string]: unknown;
-	doc?: {
-		relationTo: string;
-		value:
-			| Config["db"]["defaultIDType"]
-			| { [k: string]: unknown; id: Config["db"]["defaultIDType"] };
-	} | null;
-	linkType: "custom" | "internal";
-	newTab: boolean;
-	url?: string;
-}
-export interface SerializedLinkNode<
-	TChildren,
-	TFields = LexicalLinkFields,
-> extends SerializedLexicalElementBase<TChildren> {
-	type: "link";
-	fields: TFields;
-	id?: string;
-}
-export interface SerializedAutoLinkNode<
-	TChildren,
-	TFields = LexicalLinkFields,
-> extends SerializedLexicalElementBase<TChildren> {
-	type: "autolink";
-	fields: TFields;
 }
 
 export type SerializedBlockNode<TFields extends { blockType: string }> =
@@ -1987,6 +1888,34 @@ export interface LexicalRichText<TNode> {
 		/** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
 		version: number;
 	};
+}
+
+export interface LexicalLinkFields {
+	[k: string]: unknown;
+	doc?: {
+		relationTo: string;
+		value:
+			| Config["db"]["defaultIDType"]
+			| { [k: string]: unknown; id: Config["db"]["defaultIDType"] };
+	} | null;
+	linkType: "custom" | "internal";
+	newTab: boolean;
+	url?: string;
+}
+export interface SerializedLinkNode<
+	TChildren,
+	TFields = LexicalLinkFields,
+> extends SerializedLexicalElementBase<TChildren> {
+	type: "link";
+	fields: TFields;
+	id?: string;
+}
+export interface SerializedAutoLinkNode<
+	TChildren,
+	TFields = LexicalLinkFields,
+> extends SerializedLexicalElementBase<TChildren> {
+	type: "autolink";
+	fields: TFields;
 }
 
 declare module "payload" {

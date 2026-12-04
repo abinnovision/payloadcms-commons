@@ -1,7 +1,8 @@
 # Custom tools
 
 Custom tools use the same `McpxTool` shape as the builtin ones. Pass them in the `tools` option.
-Each gets its own checkbox on every API key, unticked by default.
+Each is a capability that a preset grants by tool name. The built-in `everything` preset grants
+every custom tool, and an app preset lists the ones it wants under `tools`.
 
 The examples need `zod` v4 installed in the app. It is a dependency of the plugin, not a peer, so
 a strict package manager does not expose it.
@@ -39,14 +40,12 @@ mcpxPlugin({
 ## What a handler receives
 
 `handler` receives `args`, `scope`, `req` and `extra`. `req` is the request of the MCP call, with
-`req.user` set to the acting user and `req.context.mcpx` holding the `principal`, the key id
-where an API key authenticated, and the resolved capabilities. It is the same object as
-`scope.req`. `extra` is the MCP SDK's request context. The key id is a `McpxDocumentId`, which is
-`number | string` because it follows the database adapter. The principal is the key id as a
-string, or the principal a [Payload auth strategy](./integration.md#capabilities-from-a-payload-auth-strategy)
-attached.
+`req.user` set to the acting user and `req.context.mcpx` holding the `principal` and the resolved
+capabilities. It is the same object as `scope.req`. `extra` is the MCP SDK's request context. The
+principal is `connection:<id>` for a connection, or the principal a [Payload auth
+strategy](./integration.md#capabilities-from-a-payload-auth-strategy) attached.
 
-`scope` describes what the key may touch: the slugs it may read, write and publish, for
+`scope` describes what the connection may touch: the slugs it may read, write and publish, for
 `collections` and for `globals` (`readable`, `writable`, `publishable` in each, typed
 `McpxScopeSlugs`), the full resolved
 `capabilities`, the configured `localization` (`locales` and `defaultLocale`, or `null` when
@@ -58,14 +57,10 @@ above: Payload's Local API skips access control by default, and the draft guard 
 writes that carry the MCP `req`. [security.md](./security.md#custom-tools-and-custom-auth) lists
 what else a custom tool is responsible for.
 
-`McpxTool` also has a `confirm` option, which gives the handler a `confirmation`. Both are
-internal for now: only the builtin `deleteDocument` uses them, and `runConfirmed` runs no custom
-tool.
-
 ## Reads
 
-The builtin read tools populate relations only into collections the key can read, and send any
-other relation back as its id. A read on `req` does not: it populates into every collection the
+The builtin read tools populate relations only into collections the connection can read, and send
+any other relation back as its id. A read on `req` does not: it populates into every collection the
 user's access allows. Pass `mcpxReadRequest(scope)` as `req` to apply the same bound:
 
 ```ts
@@ -98,7 +93,7 @@ its own output. See [security.md](./security.md#hidden-fields).
 ## Schemas built per request
 
 `inputSchema` may be a function of the scope instead of a fixed shape. That is how a tool narrows
-an enum to what the key may use:
+an enum to what the connection may use:
 
 ```ts
 import { defineMcpxTool } from "@abinnovision/payloadcms-mcpx";
@@ -106,7 +101,7 @@ import { z } from "zod";
 
 export const whichCollection = defineMcpxTool({
   name: "whichCollection",
-  description: "Echoes back one of the collections this key may read.",
+  description: "Echoes back one of the collections this connection may read.",
   isEnabled: (scope) =>
     scope.capabilities.tools["whichCollection"] === true &&
     scope.collections.readable.length > 0,
@@ -128,10 +123,10 @@ arguments as a type argument: `defineMcpxTool<Args>({ ... })`.
 
 ## Enabling a tool
 
-`isEnabled` decides whether the tool is registered for the key. A tool that is not enabled does
-not appear in `tools/list`. Without `isEnabled`, the tool's own checkbox decides. Defining
-`isEnabled` replaces that check, so include `scope.capabilities.tools[name]` when you still want
-the checkbox to count, as above. An `isEnabled` that ignores it exposes the tool to every key.
+`isEnabled` decides whether the tool is registered for the connection. A tool that is not enabled
+does not appear in `tools/list`. Without `isEnabled`, the tool's own capability decides. Defining
+`isEnabled` replaces that check, so include `scope.capabilities.tools[name]` when you still want the
+capability to count, as above. An `isEnabled` that ignores it exposes the tool to every connection.
 
 ## Arguments and results
 

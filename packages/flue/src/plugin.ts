@@ -1,3 +1,7 @@
+import {
+	MCPX_CONNECTIONS_SLUG,
+	mcpxExposureOf,
+} from "@abinnovision/payloadcms-mcpx";
 import { definePlugin } from "payload";
 
 import { abortHandler } from "./endpoints/abort.js";
@@ -15,7 +19,7 @@ import {
 	withThreadField,
 } from "./files/collection.js";
 import { SCOPE_SETTINGS_KEY } from "./files/scope.js";
-import { capabilityFields, validateGrants } from "./grants.js";
+import { validateGrants } from "./grants.js";
 import { createDispatchTask } from "./jobs/dispatch.js";
 import { QUEUE_SETTINGS_KEY } from "./jobs/queue.js";
 import { normalizeOptions } from "./options.js";
@@ -81,7 +85,7 @@ const closeWindowsOnLogout: CollectionAfterLogoutHook = async ({ req }) => {
  * Validates the options when the config is built, adds the threads
  * collection, registers the `flue-token` auth strategy on mcpx's user
  * collection and mounts the admin chat. Runs after mcpx (`order: 100`), whose
- * options and API key collection it reads.
+ * options it reads.
  */
 export const fluePlugin = definePlugin<FluePluginOptions>({
 	slug: "@abinnovision/payloadcms-flue",
@@ -96,7 +100,7 @@ export const fluePlugin = definePlugin<FluePluginOptions>({
 		};
 
 		const settings = normalizeOptions(config, options, plugins, logger);
-		const { apiKeysSlug, userCollection } = settings.mcpx;
+		const { userCollection } = settings.mcpx;
 		const { admin } = settings;
 		const bridged =
 			(kind: "collections" | "globals") =>
@@ -107,10 +111,10 @@ export const fluePlugin = definePlugin<FluePluginOptions>({
 
 		const collections = (config.collections ?? []).map(
 			(collection): CollectionConfig => {
-				// normalizeOptions has checked that the key collection is in the config.
-				if (collection.slug === apiKeysSlug) {
-					validateGrants(capabilityFields(collection), settings, logger);
-
+				if (
+					collection.slug === MCPX_CONNECTIONS_SLUG ||
+					collection.slug === settings.mcpx.legacyApiKeysSlug
+				) {
 					return collection;
 				}
 
@@ -218,7 +222,6 @@ export const fluePlugin = definePlugin<FluePluginOptions>({
 											endpointPath: settings.endpointPath,
 											threadsSlug: settings.threads.slug,
 											userCollection: settings.mcpx.userCollection,
-											mcpxEndpointPath: settings.mcpx.endpointPath,
 										},
 									},
 								],
@@ -239,6 +242,10 @@ export const fluePlugin = definePlugin<FluePluginOptions>({
 
 				assertTokenKv(payload.config);
 
+				// mcpx's own onInit builds the exposure, so it runs first.
+				await config.onInit?.(payload);
+				validateGrants(mcpxExposureOf(payload), settings, logger);
+
 				if (files) {
 					await assertFilesStarted(payload, files.collection, userCollection);
 				}
@@ -246,8 +253,6 @@ export const fluePlugin = definePlugin<FluePluginOptions>({
 				for (const message of warnings) {
 					payload.logger.warn(message);
 				}
-
-				await config.onInit?.(payload);
 			},
 		};
 	},

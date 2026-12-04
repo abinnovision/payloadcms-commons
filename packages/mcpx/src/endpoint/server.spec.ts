@@ -141,23 +141,6 @@ describe("builtin tool shapes", () => {
 		expect(schemaOf(scope, "patchDocument").properties).toHaveProperty("file");
 	});
 
-	it("leaves upload collections and files out when a custom resolver is set", () => {
-		const scope = scopeFor(
-			{ ...withUpload, auth: { resolve: () => Promise.resolve(null) } },
-			{ collections: { media: { read: true, write: true } } },
-			config,
-		);
-		const names = BUILTIN_TOOLS.filter((tool) =>
-			isToolEnabled(tool, scope),
-		).map((tool) => tool.name);
-
-		expect(names).toContain("patchDocument");
-		expect(names).not.toContain("createDocument");
-		expect(schemaOf(scope, "patchDocument").properties).not.toHaveProperty(
-			"file",
-		);
-	});
-
 	it("enables write tools only for keys that may write", () => {
 		const enabled = (scope: McpxToolScope): string[] =>
 			BUILTIN_TOOLS.filter((tool) => isToolEnabled(tool, scope)).map(

@@ -13,7 +13,7 @@ import type { Access, CollectionConfig, FieldAccess } from "payload";
  */
 export const verifiedUsers: CollectionConfig = {
 	slug: "users",
-	auth: { verify: true },
+	auth: { verify: true, useAPIKey: true },
 	fields: [],
 };
 
@@ -22,7 +22,7 @@ export const verifiedUsers: CollectionConfig = {
  */
 export const lockoutFreeUsers: CollectionConfig = {
 	slug: "users",
-	auth: { maxLoginAttempts: 0 },
+	auth: { maxLoginAttempts: 0, useAPIKey: true },
 	fields: [],
 };
 
@@ -35,19 +35,28 @@ export const apiKeyUsers: CollectionConfig = {
 	fields: [],
 };
 
-const STRATEGY_BEARER = /^Bearer (test|shared)-(\d+)$/;
+const STRATEGY_BEARER = /^Bearer (test|shared|connection)-(\d+)$/;
+
+// The principal each bearer source attaches; `test` attaches `test:<userId>`.
+const FIXED_PRINCIPALS: Record<string, string> = {
+	shared: "test:shared",
+	connection: "connection:1",
+};
 
 /**
  * Users with a Payload auth strategy: `Authorization: Bearer test-<userId>`
  * authenticates as that user, attaching `capabilities` and the principal
  * `test:<userId>`. `Bearer shared-<userId>` attaches the principal
- * `test:shared`, which every user shares. Password login stays available.
+ * `test:shared`, which every user shares, and `Bearer connection-<userId>`
+ * the reserved `connection:1`. Password login and Payload API keys stay
+ * available.
  */
 export const strategyUsers = (
 	capabilities: McpxCapabilities,
 ): CollectionConfig => ({
 	slug: "users",
 	auth: {
+		useAPIKey: true,
 		strategies: [
 			{
 				name: "test",
@@ -71,9 +80,7 @@ export const strategyUsers = (
 									{ ...user, collection: "users", _strategy: "test" },
 									{
 										principal:
-											source === "shared"
-												? "test:shared"
-												: `test:${String(user.id)}`,
+											FIXED_PRINCIPALS[source!] ?? `test:${String(user.id)}`,
 										capabilities,
 									},
 								)

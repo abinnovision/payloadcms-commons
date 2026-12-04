@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { calloutBlock, richTextBlock } from "./blocks.js";
 import {
+	customers,
 	media,
 	notes,
 	pages,
@@ -31,7 +32,8 @@ import type {
  */
 const echoTool = defineMcpxTool({
 	name: "echo",
-	description: "Echoes a message together with the resolved user and key.",
+	description:
+		"Echoes a message together with the resolved user and principal.",
 	inputSchema: { message: z.string() },
 	handler: ({ args, req }) => ({
 		content: [
@@ -40,7 +42,7 @@ const echoTool = defineMcpxTool({
 				text: JSON.stringify({
 					message: args.message,
 					userId: req.user?.id,
-					apiKeyId: req.context.mcpx?.apiKeyId,
+					principal: req.context.mcpx?.principal,
 				}),
 			},
 		],
@@ -51,7 +53,7 @@ const echoTool = defineMcpxTool({
  * Custom tool taking the builtin route in full: its input shape is built per
  * request so the `collection` enum is narrowed to what the key may read, and
  * it decides for itself when to register. Overriding `isEnabled` replaces the
- * checkbox check, so the checkbox is restated here.
+ * preset check, so the tool grant is restated here.
  */
 const whichCollectionTool = defineMcpxTool({
 	name: "whichCollection",
@@ -114,6 +116,25 @@ const defaultPluginOptions: McpxPluginOptions = {
 		tags: { write: false },
 	},
 	tools: [echoTool, whichCollectionTool],
+	presets: {
+		"tags-only": {
+			label: "Tags only",
+			capabilities: { collections: { tags: { read: true, write: true } } },
+		},
+		"tags-which-collection": {
+			label: "Tags with whichCollection",
+			capabilities: {
+				collections: { tags: { read: true } },
+				tools: { whichCollection: true },
+			},
+		},
+		"read-pages-posts": {
+			label: "Read pages and posts",
+			capabilities: {
+				collections: { pages: { read: true }, posts: { read: true } },
+			},
+		},
+	},
 };
 
 // `previousSecrets` is not in the Payload 3 config type.
@@ -126,9 +147,10 @@ const keyringOf = (previousSecrets: string[] | undefined): object =>
  *
  * `users` replaces the fixture user collection, `collections` is appended to
  * the fixture collections, `db` replaces the in-memory adapter, `kv`
- * Payload's database KV, `admin` the admin options and `previousSecrets`
- * the keyring's older secrets, which only Payload 4 reads; without them the
- * config is unchanged.
+ * Payload's database KV, `admin` the admin options, `routes` the admin and
+ * API routes, `serverURL` the public origin and `previousSecrets` the
+ * keyring's older secrets, which only Payload 4 reads; without them the config
+ * is unchanged.
  */
 export const buildFixtureConfig = (
 	overrides: {
@@ -138,13 +160,19 @@ export const buildFixtureConfig = (
 		db?: DatabaseAdapterObj;
 		kv?: KVAdapterResult;
 		admin?: Config["admin"];
+		routes?: Config["routes"];
+		serverURL?: string;
 		previousSecrets?: string[];
 	} = {},
 ): Promise<SanitizedConfig> =>
 	buildConfig({
 		secret: "mcpx-test-secret",
+		...(overrides.serverURL === undefined
+			? {}
+			: { serverURL: overrides.serverURL }),
 		...keyringOf(overrides.previousSecrets),
 		...(overrides.admin === undefined ? {} : { admin: overrides.admin }),
+		...(overrides.routes === undefined ? {} : { routes: overrides.routes }),
 		db: overrides.db ?? sqliteAdapter({ client: { url: ":memory:" } }),
 		...(overrides.kv === undefined ? {} : { kv: overrides.kv }),
 		editor: lexicalEditor(),
@@ -158,6 +186,7 @@ export const buildFixtureConfig = (
 			notes,
 			media,
 			snippets,
+			customers,
 			...(overrides.collections ?? []),
 		],
 		/*

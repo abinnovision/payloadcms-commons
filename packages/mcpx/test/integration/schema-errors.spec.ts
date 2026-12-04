@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeys } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
@@ -15,7 +15,7 @@ describe("schema errors", () => {
 
 	beforeAll(async () => {
 		booted = await bootPayload({ key: CACHE_KEY });
-		mcp = createMcpClient(booted, (await seedKeys(booted.payload)).keys.full);
+		mcp = createMcpClient(booted, (await seedConnection(booted.payload)).key);
 
 		const post = await booted.payload.create({
 			collection: "posts",

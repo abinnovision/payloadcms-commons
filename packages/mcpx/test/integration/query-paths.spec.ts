@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import {
 	apiKeyUsers,
 	articles,
@@ -39,6 +39,12 @@ describe("findDocuments where and sort through relations", () => {
 				collections: {
 					articles: { write: false },
 					dispatches: { write: false },
+				},
+				presets: {
+					narrow: {
+						label: "Narrow",
+						capabilities: { collections: { dispatches: { read: true } } },
+					},
 				},
 			},
 		});
@@ -80,15 +86,14 @@ describe("findDocuments where and sort through relations", () => {
 
 		remarkId = remark.id;
 
-		const { keys } = await seedKeysFor(payload, {
-			wide: {
-				collections: { articles: { read: true }, dispatches: { read: true } },
-			},
-			narrow: { collections: { dispatches: { read: true } } },
-		});
-
-		wide = createMcpClient(booted, keys.wide);
-		narrow = createMcpClient(booted, keys.narrow);
+		wide = createMcpClient(
+			booted,
+			(await seedConnection(payload, { preset: "read" })).key,
+		);
+		narrow = createMcpClient(
+			booted,
+			(await seedConnection(payload, { preset: "narrow" })).key,
+		);
 	});
 
 	afterAll(async () => {
@@ -107,7 +112,7 @@ describe("findDocuments where and sort through relations", () => {
 		);
 
 	const refusal = (path: string) => ({
-		error: `This key cannot query through "${path}".`,
+		error: `This connection cannot query through "${path}".`,
 		status: 400,
 	});
 

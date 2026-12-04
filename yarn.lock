@@ -225,7 +225,9 @@ __metadata:
     "@types/node": "npm:^26.6.7"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.2"
+    authlet: "npm:0.1.0-beta.8"
     eslint: "npm:^10.16.0"
+    ipaddr.js: "npm:2.2.0"
     payload: "npm:3.90.2"
     prettier: "npm:^3.10.0"
     publint: "npm:^0.3.25"
@@ -234,6 +236,7 @@ __metadata:
     rfc6902: "npm:^5.3.0"
     tsdown: "npm:^0.23.7"
     typescript: "npm:^6.0.3"
+    undici: "npm:7.30.2"
     unplugin-swc: "npm:^2.0.0"
     vitest: "npm:^5.1.2"
     zod: "npm:^4.6.5"
@@ -7655,6 +7658,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"authlet@npm:0.1.0-beta.8":
+  version: 0.1.0-beta.8
+  resolution: "authlet@npm:0.1.0-beta.8"
+  dependencies:
+    jose: "npm:^6.2.18"
+  checksum: 10/d507633cd0303fad22adebecfd7a566327ac62324e3b9bed2415ef101806aa1ba37803ac750722158c4fe7e4de24e93c1ad16dd89ae95751dec44e4e42f424ca
+  languageName: node
+  linkType: hard
+
 "axios@npm:^1.15.2":
   version: 1.20.0
   resolution: "axios@npm:1.20.0"
@@ -10333,10 +10345,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jose@npm:^6.1.3, jose@npm:^6.2.12, jose@npm:^6.2.15":
-  version: 6.2.15
-  resolution: "jose@npm:6.2.15"
-  checksum: 10/57ea834a3aae6612b603dc04e5e068dabf1582934ffc759f004a0c654632bec06e6184aee73246157d03fb56179d50ac4e5c56ad02cf939086ef888ae8d8ebec
+"jose@npm:^6.1.3, jose@npm:^6.2.12, jose@npm:^6.2.15, jose@npm:^6.2.18":
+  version: 6.2.19
+  resolution: "jose@npm:6.2.19"
+  checksum: 10/b6a669da4a09c50d3253a6489be48a83bd2438c360b14592d018dcbf4434f7a70c1c316aebd4508b9e7b8889cc12c62e07564af82e0c241b96ef2c40b27ef221
   languageName: node
   linkType: hard
 
@@ -14247,6 +14259,13 @@ __metadata:
   version: 7.30.1
   resolution: "undici@npm:7.30.1"
   checksum: 10/306a28e4c715652a0e2cd59bcc98cf8b6083b989151054fafaac27bdab6f2bc7e0f33f5847f72f5ba257971226372d04705e0e984b26b42a03271d5a35eb99b1
+  languageName: node
+  linkType: hard
+
+"undici@npm:7.30.2":
+  version: 7.30.2
+  resolution: "undici@npm:7.30.2"
+  checksum: 10/9e88f3950386de4f99ee3255825eafb798ee92061a26aee66f40b78586b6d1508e8fd77dbe495d771626ef83ea1fa8b72444b05f071d418f48fff3a86dc9bfb1
   languageName: node
   linkType: hard
 

@@ -80,6 +80,7 @@ export interface Config {
 		posts: Post;
 		tags: Tag;
 		media: Media;
+		"mcpx-connections": McpxConnection;
 		"mcpx-api-keys": McpxApiKey;
 		"payload-kv": PayloadKv;
 		"payload-jobs": PayloadJob;
@@ -87,7 +88,11 @@ export interface Config {
 		"payload-preferences": PayloadPreference;
 		"payload-migrations": PayloadMigration;
 	};
-	collectionsJoins: {};
+	collectionsJoins: {
+		users: {
+			mcpxConnections: "mcpx-connections";
+		};
+	};
 	collectionsSelect: {
 		users: UsersSelect<false> | UsersSelect<true>;
 		pages: PagesSelect<false> | PagesSelect<true>;
@@ -96,6 +101,8 @@ export interface Config {
 		posts: PostsSelect<false> | PostsSelect<true>;
 		tags: TagsSelect<false> | TagsSelect<true>;
 		media: MediaSelect<false> | MediaSelect<true>;
+		"mcpx-connections":
+			McpxConnectionsSelect<false> | McpxConnectionsSelect<true>;
 		"mcpx-api-keys": McpxApiKeysSelect<false> | McpxApiKeysSelect<true>;
 		"payload-kv": PayloadKvSelect<false> | PayloadKvSelect<true>;
 		"payload-jobs": PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -336,8 +343,17 @@ export interface CalloutBlock {
  */
 export interface User {
 	id: number;
+	mcpxConnections?: {
+		docs?: (number | McpxConnection)[];
+		hasNextPage?: boolean;
+		totalDocs?: number;
+	};
 	updatedAt: string;
 	createdAt: string;
+	enableAPIKey?: boolean | null;
+	apiKey?: string | null;
+	apiKeyIndex?: string | null;
+	hasAPIKey?: boolean | null;
 	email: string;
 	resetPasswordToken?: string | null;
 	resetPasswordExpiration?: string | null;
@@ -355,6 +371,52 @@ export interface User {
 		| null;
 	password?: string | null;
 	collection: "users";
+}
+/**
+ * MCP clients acting as you: OAuth clients and your Payload API key. Each may only do what its preset and your access allow. Deleting a connection moves it to trash and cuts its MCP access; it does not revoke a Payload API key.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcpx-connections".
+ */
+export interface McpxConnection {
+	id: number;
+	name?: string | null;
+	/**
+	 * The user this connection acts as.
+	 */
+	user: number | User;
+	source: string;
+	slot: string;
+	/**
+	 * What this connection may do, capped by your access: read (Read), write (Write), everything (Everything).
+	 */
+	preset: string;
+	/**
+	 * Updated at most once an hour.
+	 */
+	lastUsedAt?: string | null;
+	/**
+	 * Refused from this time on. Leave empty for no expiry.
+	 */
+	expiresAt?: string | null;
+	clientId?: string | null;
+	clientKind?: string | null;
+	/**
+	 * The host that published the client's metadata.
+	 */
+	clientHost?: string | null;
+	/**
+	 * Where the client receives its tokens.
+	 */
+	redirectHost?: string | null;
+	keyIndex?: string | null;
+	accessHash?: string | null;
+	accessExpiresAt?: string | null;
+	refreshHash?: string | null;
+	refreshExpiresAt?: string | null;
+	updatedAt: string;
+	createdAt: string;
+	deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -418,177 +480,64 @@ export interface Tag {
 	deletedAt?: string | null;
 }
 /**
- * Keys for MCP clients. Each key acts as its user and may only do what its capabilities allow.
- *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "mcpx-api-keys".
  */
 export interface McpxApiKey {
 	id: number;
-	/**
-	 * The user this key acts as.
-	 */
 	user: number | User;
-	/**
-	 * What this key is used for.
-	 */
 	label: string;
-	/**
-	 * Disabled keys are refused without revoking them.
-	 */
 	enabled?: boolean | null;
-	/**
-	 * Refused from this time on. Leave empty for no expiry.
-	 */
 	expiresAt?: string | null;
-	/**
-	 * Updated at most once an hour.
-	 */
 	lastUsedAt?: string | null;
-	/**
-	 * Generated when the key is created. Send it as `Authorization: Bearer <key>`.
-	 */
 	apiKey?: string | null;
 	apiKeyIndex?: string | null;
-	/**
-	 * What this key may do. Each level includes the ones before it, and a missing segment means the plugin config does not expose it. A shield means this key's user approves each call.
-	 */
 	capabilities?: {
 		collections?: {
 			pages?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Promote the current draft to what the public sees.
-				 */
 				publish?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 			articles?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Promote the current draft to what the public sees.
-				 */
 				publish?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 			posts?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Promote the current draft to what the public sees.
-				 */
 				publish?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 			sections?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 			tags?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 			media?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Delete documents. Each one is approved by this key's user in the admin panel, unless the config allows trashing directly and this key is set to.
-				 */
 				delete?: boolean | null;
-				/**
-				 * Move documents to trash without asking this key's user.
-				 */
 				deleteUnattended?: boolean | null;
 			};
 		};
 		globals?: {
 			siteSettings?: {
-				/**
-				 * Describe, find and read.
-				 */
 				read?: boolean | null;
-				/**
-				 * Create, patch and validate drafts.
-				 */
 				write?: boolean | null;
-				/**
-				 * Promote the current draft to what the public sees.
-				 */
 				publish?: boolean | null;
 			};
 		};
@@ -757,6 +706,10 @@ export interface PayloadLockedDocument {
 				value: number | Media;
 		  } | null)
 		| ({
+				relationTo: "mcpx-connections";
+				value: number | McpxConnection;
+		  } | null)
+		| ({
 				relationTo: "mcpx-api-keys";
 				value: number | McpxApiKey;
 		  } | null);
@@ -807,8 +760,13 @@ export interface PayloadMigration {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+	mcpxConnections?: T;
 	updatedAt?: T;
 	createdAt?: T;
+	enableAPIKey?: T;
+	apiKey?: T;
+	apiKeyIndex?: T;
+	hasAPIKey?: T;
 	email?: T;
 	resetPasswordToken?: T;
 	resetPasswordExpiration?: T;
@@ -933,6 +891,31 @@ export interface MediaSelect<T extends boolean = true> {
 	height?: T;
 	focalX?: T;
 	focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcpx-connections_select".
+ */
+export interface McpxConnectionsSelect<T extends boolean = true> {
+	name?: T;
+	user?: T;
+	source?: T;
+	slot?: T;
+	preset?: T;
+	lastUsedAt?: T;
+	expiresAt?: T;
+	clientId?: T;
+	clientKind?: T;
+	clientHost?: T;
+	redirectHost?: T;
+	keyIndex?: T;
+	accessHash?: T;
+	accessExpiresAt?: T;
+	refreshHash?: T;
+	refreshExpiresAt?: T;
+	updatedAt?: T;
+	createdAt?: T;
+	deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

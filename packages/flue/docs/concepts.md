@@ -184,10 +184,10 @@ token, `flue_` plus 43 random characters, stores its SHA-256 and answers with it
 token's `expiresAt` is the earlier of now plus `tokenTtlMs` and the window's expiry.
 
 The `flue-token` auth strategy, which the plugin adds to mcpx's user collection, turns that token
-into the thread's user on every request, as long as the token is unexpired, the window is open,
-the agent is still configured and the user is active. It hands mcpx the agent's capabilities and
-the principal `flue-thread:<threadId>`, which mcpx binds the thread's confirmations and upload
-grants to. A token also authenticates Payload's REST API (see [agent tokens](./security.md#agent-tokens)).
+into the thread's user on every request, as long as the token is unexpired, the window is open, the
+agent is still configured and the user is active. It hands mcpx the agent's capabilities and the
+principal `flue-thread:<threadId>`, which mcpx binds the thread's upload grants to. A token also
+authenticates Payload's REST API (see [agent tokens](./security.md#agent-tokens)).
 
 In the sidecar, `usePayload` registers an MCP connection to mcpx whose auth is resolved lazily. The
 first request exchanges the handle at `POST /api/flue/exchange` and caches the token in memory. A
@@ -293,7 +293,7 @@ agent no longer has this conversation. Start a new thread."
 - On an edit view or a global's view the newest thread about that document or global opens, once
   per document or global and never while a run is going. It does not replace a thread the user
   opened in the panel during the session, and a document without a thread keeps the open one, so
-  following a confirmation link to the admin does not lose the conversation.
+  following a link to the admin does not lose the conversation.
 - A thread the user can read but does not own, such as an agent run under `readAgentRuns`, opens
   read-only: the composer is disabled, and there is no Stop and no Archive.
 - The agent's text and reasoning render as Markdown with `@assistant-ui/react-markdown`. Images
@@ -311,19 +311,14 @@ agent no longer has this conversation. Start a new thread."
 - Files an agent uploaded with `usePayload().upload()` show as one card per response, from the
   `data-payload-file` part, with each file's name, type and size and a link to its document.
   A link that does not lead into the admin's collections is left out, and the name shows alone.
-- A tool call shows as a collapsed row with its input and output. When `deleteDocument` returns an
-  mcpx confirmation, the row asks for approval. Approve and Reject decide the call through mcpx's
-  confirmations endpoints with the thread's principal, as the signed-in user, then send
-  "Approved. Run the confirmed call." or "Rejected." as the next turn. A confirmation that carries
-  a URL into the admin's collections also gets a review link. A read-only thread shows that link at
-  most and does not look the call up.
+- A tool call shows as a collapsed row with its input and output.
 
 ### Editing the open document
 
 The agent writes the open document only through mcpx, with `patchDocument` and `publishDocument`.
 `FlueDocumentBridge`, which the plugin mounts in `admin.components.edit.beforeDocumentControls` of
-every collection and global but the threads collection and mcpx's key collection, keeps the edit
-view in step:
+every collection and global but the threads collection and mcpx's connections collection, keeps the
+edit view in step:
 
 - Before a turn sent from the edit view, unsaved edits are saved as a draft, as Save draft does,
   so the agent reads what the user sees. A collection or global without drafts would publish them

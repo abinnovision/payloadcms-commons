@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient, responseText } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { apiKeyUsers, articles } from "../fixtures/security.js";
 
 import type { CallResult, McpClient } from "./helpers/mcp.js";
@@ -86,11 +86,10 @@ describe("relationships into the user collection", () => {
 
 		versionId = versions.docs[0]?.id as number | string;
 
-		const { keys } = await seedKeysFor(payload, {
-			reader: { collections: { articles: { read: true } } },
-		});
-
-		mcp = createMcpClient(booted, keys.reader);
+		mcp = createMcpClient(
+			booted,
+			(await seedConnection(payload, { preset: "read" })).key,
+		);
 	});
 
 	afterAll(async () => {
@@ -156,7 +155,7 @@ describe("relationships into the user collection", () => {
 		);
 
 	const refusal = (path: string) => ({
-		error: `This key cannot query through "${path}".`,
+		error: `This connection cannot query through "${path}".`,
 		status: 400,
 	});
 

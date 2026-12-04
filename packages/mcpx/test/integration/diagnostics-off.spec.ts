@@ -1,11 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import {
-	bootPayload,
-	FULL_CAPABILITIES,
-	seedKeysFor,
-} from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 
 import type { Booted } from "./helpers/payload.js";
 
@@ -18,8 +14,7 @@ describe("diagnostics: false", () => {
 			key: "mcpx-integration-diagnostics-off",
 			plugin: { diagnostics: false },
 		});
-		key = (await seedKeysFor(booted.payload, { off: FULL_CAPABILITIES })).keys
-			.off;
+		key = (await seedConnection(booted.payload)).key;
 	});
 
 	afterAll(async () => {

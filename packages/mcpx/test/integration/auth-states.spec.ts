@@ -1,13 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, createKey } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { defineMcpxTool } from "../../src/index.js";
 import { verifiedUsers } from "../fixtures/security.js";
 
 import type { Booted } from "./helpers/payload.js";
-
-const CAPABILITIES = { collections: { tags: { read: true } } };
 
 const userFieldsTool = defineMcpxTool({
 	name: "userFields",
@@ -22,7 +20,6 @@ const userFieldsTool = defineMcpxTool({
 describe("default key resolution against the user's state", () => {
 	const CACHE_KEY = "mcpx-integration-auth-states";
 	let booted: Booted;
-	let seq = 0;
 
 	beforeAll(async () => {
 		booted = await bootPayload({
@@ -36,28 +33,11 @@ describe("default key resolution against the user's state", () => {
 		await booted.payload.destroy();
 	});
 
-	const makeUser = async (verified: boolean): Promise<number | string> => {
-		const user = await booted.payload.create({
-			collection: "users",
-			data: {
-				email: `state-${String(++seq)}@example.com`,
-				password: "state-secret",
-				_verified: verified,
-			},
-			disableVerificationEmail: true,
-			overrideAccess: true,
-		});
-
-		return user.id;
-	};
+	const seedUser = (verified: boolean) =>
+		seedConnection(booted.payload, { user: { _verified: verified } });
 
 	it("accepts a key whose user is verified and unlocked", async () => {
-		const userId = await makeUser(true);
-		const key = await createKey(booted.payload, {
-			userId,
-			label: "verified",
-			capabilities: CAPABILITIES,
-		});
+		const { key } = await seedUser(true);
 
 		expect((await createMcpClient(booted, key).rpc("tools/list")).status).toBe(
 			200,
@@ -65,17 +45,12 @@ describe("default key resolution against the user's state", () => {
 	});
 
 	it("refuses a key whose user was deleted", async () => {
-		const userId = await makeUser(true);
-		const key = await createKey(booted.payload, {
-			userId,
-			label: "orphaned",
-			capabilities: CAPABILITIES,
-		});
+		const { userId, connectionId, key } = await seedUser(true);
 
 		/*
-		 * SQLite refuses the delete itself: the key's required `user` column is
-		 * NOT NULL with ON DELETE SET NULL. A store without referential
-		 * integrity leaves the key behind, which is the state reproduced here.
+		 * Deleting the user through Payload removes its connection first. A
+		 * store without referential integrity can still leave the connection
+		 * behind, which is the state reproduced here.
 		 */
 		const client = (
 			booted.payload.db as unknown as {
@@ -105,15 +80,16 @@ describe("default key resolution against the user's state", () => {
 
 		expect(status).toBe(401);
 		expect(body.error?.code).toBe(-32001);
+
+		// SQLite reuses the deleted id, whose slot the orphan would still hold.
+		await client.execute({
+			sql: "DELETE FROM mcpx_connections WHERE id = ?",
+			args: [connectionId],
+		});
 	});
 
 	it("refuses a key whose user is not verified", async () => {
-		const userId = await makeUser(false);
-		const key = await createKey(booted.payload, {
-			userId,
-			label: "unverified",
-			capabilities: CAPABILITIES,
-		});
+		const { key } = await seedUser(false);
 
 		const { status, body } = await createMcpClient(booted, key).rpc(
 			"tools/list",
@@ -124,12 +100,7 @@ describe("default key resolution against the user's state", () => {
 	});
 
 	it("refuses a key whose user is locked out", async () => {
-		const userId = await makeUser(true);
-		const key = await createKey(booted.payload, {
-			userId,
-			label: "locked",
-			capabilities: CAPABILITIES,
-		});
+		const { userId, key } = await seedUser(true);
 
 		// `lockUntil` denies update access to every caller, so the row is set directly.
 		await booted.payload.db.updateOne({
@@ -159,14 +130,9 @@ describe("default key resolution against the user's state", () => {
 	});
 
 	it("hands tools a user without its hidden auth fields", async () => {
-		const userId = await makeUser(true);
-		const key = await createKey(booted.payload, {
-			userId,
-			label: "expired-lock",
-			capabilities: { ...CAPABILITIES, tools: { userFields: true } },
-		});
+		const { userId, key } = await seedUser(true);
 
-		// An expired lock, so the row carries a `lockUntil` that admits the key.
+		// An expired lock, so the row carries a `lockUntil` that admits the user.
 		await booted.payload.db.updateOne({
 			collection: "users",
 			id: userId,

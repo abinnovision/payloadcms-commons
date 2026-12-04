@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, createMedia, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, createMedia, seedConnection } from "./helpers/payload.js";
 import { MEDIA_DIR } from "../fixtures/collections.js";
 import { casefiles, dossiers } from "../fixtures/security.js";
 
@@ -89,17 +89,9 @@ describe("admin.hidden fields below the top level", () => {
 
 		firstVersionId = versions.docs[0]?.id as number | string;
 
-		const { keys } = await seedKeysFor(payload, {
-			reader: {
-				collections: {
-					casefiles: { read: true },
-					dossiers: { read: true },
-					media: { read: true },
-				},
-			},
-		});
+		const { key } = await seedConnection(payload, { preset: "read" });
 
-		mcp = createMcpClient(booted, keys.reader);
+		mcp = createMcpClient(booted, key);
 	});
 
 	afterAll(async () => {
@@ -206,7 +198,7 @@ describe("admin.hidden fields below the top level", () => {
 	});
 
 	const refusal = (path: string) => ({
-		error: `This key cannot query through "${path}".`,
+		error: `This connection cannot query through "${path}".`,
 		status: 400,
 	});
 

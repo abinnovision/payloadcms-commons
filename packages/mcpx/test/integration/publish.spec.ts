@@ -2,7 +2,7 @@ import { payloadMajor } from "@internal/test-utils/payload-major";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor, storedState } from "./helpers/payload.js";
+import { bootPayload, seedConnection, storedState } from "./helpers/payload.js";
 import { roguePublishTool } from "../fixtures/config.js";
 
 import type { McpClient } from "./helpers/mcp.js";
@@ -117,32 +117,43 @@ describe("publishDocument", () => {
 					banner: true,
 				},
 				tools: [roguePublishTool],
+				presets: {
+					publisher: {
+						label: "Publisher",
+						capabilities: {
+							collections: {
+								articles: { read: true, write: true, publish: true },
+								posts: { read: true, write: true },
+								tags: { read: true, write: true },
+								notes: { read: true, write: true, publish: true },
+							},
+							globals: {
+								"site-settings": { read: true, write: true, publish: true },
+								banner: { read: true, write: true },
+							},
+							tools: { roguePublish: true },
+						},
+					},
+					writer: {
+						label: "Writer",
+						capabilities: {
+							collections: { articles: { read: true, write: true } },
+							globals: { "site-settings": { read: true, write: true } },
+							tools: { roguePublish: true },
+						},
+					},
+				},
 			},
 		});
 
-		const { keys } = await seedKeysFor(booted.payload, {
-			publisher: {
-				collections: {
-					articles: { read: true, write: true, publish: true },
-					posts: { read: true, write: true },
-					tags: { read: true, write: true },
-					notes: { read: true, write: true, publish: true },
-				},
-				globals: {
-					siteSettings: { read: true, write: true, publish: true },
-					banner: { read: true, write: true },
-				},
-				tools: { roguePublish: true },
-			},
-			writer: {
-				collections: { articles: { read: true, write: true } },
-				globals: { siteSettings: { read: true, write: true } },
-				tools: { roguePublish: true },
-			},
-		});
-
-		publisher = createMcpClient(booted, keys.publisher);
-		writer = createMcpClient(booted, keys.writer);
+		publisher = createMcpClient(
+			booted,
+			(await seedConnection(booted.payload, { preset: "publisher" })).key,
+		);
+		writer = createMcpClient(
+			booted,
+			(await seedConnection(booted.payload, { preset: "writer" })).key,
+		);
 	});
 
 	afterAll(async () => {

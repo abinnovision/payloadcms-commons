@@ -32,7 +32,7 @@ const NOISE = ["id", "globalType", "createdAt", "updatedAt", "_status"];
 const NEWEST_FIRST = ["-updatedAt", "-id"];
 
 /**
- * The document or global as the key's user sees it, without `admin.hidden`
+ * The document or global as the connection's user sees it, without `admin.hidden`
  * fields.
  */
 export const readLive = async (
@@ -75,7 +75,7 @@ const withoutHidden = (
 
 /*
  * Payload checks only `readVersions` on a version read, never `read`, so the
- * document itself is read first and throws when the key's user may not see it.
+ * document itself is read first and throws when the connection's user may not see it.
  */
 const assertReadable = async (
 	scope: McpxToolScope,

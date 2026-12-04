@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, createKey } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { lockoutFreeUsers } from "../fixtures/security.js";
 
 import type { Booted } from "./helpers/payload.js";
@@ -21,16 +21,7 @@ describe("default key resolution without lockouts", () => {
 	});
 
 	it("accepts a key when the user collection has no lockUntil field", async () => {
-		const user = await booted.payload.create({
-			collection: "users",
-			data: { email: "no-lockout@example.com", password: "state-secret" },
-			overrideAccess: true,
-		});
-		const key = await createKey(booted.payload, {
-			userId: user.id,
-			label: "no-lockout",
-			capabilities: { collections: { tags: { read: true } } },
-		});
+		const { key } = await seedConnection(booted.payload);
 
 		expect(
 			booted.payload.collections["users"]?.config.flattenedFields.map(

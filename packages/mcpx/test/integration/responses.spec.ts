@@ -3,9 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMcpClient } from "./helpers/mcp.js";
 import {
 	bootPayload,
-	createKey,
-	seedKeysFor,
+	seedConnection,
 	storedState,
+	trashConnection,
 } from "./helpers/payload.js";
 
 import type { CallResult } from "./helpers/mcp.js";
@@ -83,27 +83,12 @@ describe("tool responses", () => {
 			},
 		});
 
-		const capabilities = {
-			collections: {
-				pages: { read: true, write: true, publish: true },
-				posts: { read: true, write: true },
-				tags: { read: true, write: true },
-				notes: { read: true, write: true, publish: true },
-			},
-			globals: { siteSettings: { read: true, write: true, publish: true } },
-		};
+		full = (await seedConnection(booted.payload)).key;
 
-		const { userId, keys } = await seedKeysFor(booted.payload, {
-			full: capabilities,
-		});
+		const trashed = await seedConnection(booted.payload);
 
-		full = keys.full;
-		disabled = await createKey(booted.payload, {
-			userId,
-			label: "disabled",
-			capabilities,
-			enabled: false,
-		});
+		await trashConnection(booted.payload, trashed.connectionId);
+		disabled = trashed.key;
 	});
 
 	afterAll(async () => {
@@ -212,13 +197,13 @@ describe("tool responses", () => {
 			});
 		});
 
-		it("refuses a disabled key", async () => {
+		it("refuses a trashed connection", async () => {
 			expect(await call("listCapabilities", {}, disabled)).toEqual({
 				status: 401,
 				isError: false,
 				rpcError: {
 					code: -32001,
-					message: "Unauthorized: a valid API key is required.",
+					message: "Unauthorized: a valid Payload API key is required.",
 				},
 			});
 		});

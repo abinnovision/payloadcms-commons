@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeys } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
@@ -31,7 +31,7 @@ describe("schema paths quoted in tool descriptions and instructions", () => {
 
 	beforeAll(async () => {
 		booted = await bootPayload();
-		mcp = createMcpClient(booted, (await seedKeys(booted.payload)).keys.full);
+		mcp = createMcpClient(booted, (await seedConnection(booted.payload)).key);
 
 		const texts = [
 			...(await mcp.list()).map((tool) => tool.description ?? ""),

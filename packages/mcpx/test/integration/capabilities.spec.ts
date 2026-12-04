@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeys } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 
-import type { Booted, Seeded } from "./helpers/payload.js";
+import type { Booted } from "./helpers/payload.js";
 
 const CACHE_KEY = "mcpx-integration-capabilities";
 
@@ -28,7 +28,7 @@ const WRITE_TOOLS = [
 
 describe("capabilities", () => {
 	let booted: Booted;
-	let seeded: Seeded;
+	const keys = { full: "", readOnly: "", tagsOnly: "" };
 
 	beforeAll(async () => {
 		booted = await bootPayload({
@@ -41,7 +41,13 @@ describe("capabilities", () => {
 				},
 			},
 		});
-		seeded = await seedKeys(booted.payload);
+		keys.full = (await seedConnection(booted.payload)).key;
+		keys.readOnly = (
+			await seedConnection(booted.payload, { preset: "read" })
+		).key;
+		keys.tagsOnly = (
+			await seedConnection(booted.payload, { preset: "tags-only" })
+		).key;
 	});
 
 	afterAll(async () => {
@@ -49,20 +55,20 @@ describe("capabilities", () => {
 	});
 
 	it("lists every builtin tool plus the enabled custom tool for a full key", async () => {
-		const names = await createMcpClient(booted, seeded.keys.full).names();
+		const names = await createMcpClient(booted, keys.full).names();
 
 		expect(names).toEqual([...BUILTIN, "echo", "whichCollection"]);
 	});
 
 	it("hides the write tools and the custom tool from a read-only key", async () => {
-		const names = await createMcpClient(booted, seeded.keys.readOnly).names();
+		const names = await createMcpClient(booted, keys.readOnly).names();
 
 		expect(names).toEqual(BUILTIN.filter((n) => !WRITE_TOOLS.includes(n)));
 	});
 
 	it("narrows the collection enums to what the key may reach", async () => {
-		const full = await createMcpClient(booted, seeded.keys.full).list();
-		const tagsOnly = await createMcpClient(booted, seeded.keys.tagsOnly).list();
+		const full = await createMcpClient(booted, keys.full).list();
+		const tagsOnly = await createMcpClient(booted, keys.tagsOnly).list();
 
 		expect(
 			collectionEnumOf(full.find((t) => t.name === "findDocuments")),
@@ -77,10 +83,10 @@ describe("capabilities", () => {
 	});
 
 	it("reports the key's capabilities in listCapabilities", async () => {
-		const full = await createMcpClient(booted, seeded.keys.full).call(
+		const full = await createMcpClient(booted, keys.full).call(
 			"listCapabilities",
 		);
-		const readOnly = await createMcpClient(booted, seeded.keys.readOnly).call(
+		const readOnly = await createMcpClient(booted, keys.readOnly).call(
 			"listCapabilities",
 		);
 
@@ -120,7 +126,7 @@ describe("capabilities", () => {
 	});
 
 	it("reports diagnostics in listCapabilities by default", async () => {
-		const { data } = await createMcpClient(booted, seeded.keys.full).call(
+		const { data } = await createMcpClient(booted, keys.full).call(
 			"listCapabilities",
 		);
 
@@ -133,7 +139,7 @@ describe("capabilities", () => {
 	});
 
 	it("refuses a collection outside the key's enum", async () => {
-		const result = await createMcpClient(booted, seeded.keys.tagsOnly).call(
+		const result = await createMcpClient(booted, keys.tagsOnly).call(
 			"findDocuments",
 			{ collection: "pages" },
 		);

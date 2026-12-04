@@ -45,9 +45,9 @@ if (databaseURI.startsWith("file:")) {
 }
 
 export default buildConfig({
-	// Required. Both JWT signing and the mcpx API key index derive from it.
+	// Required. JWT signing and Payload API keys derive from it.
 	secret: process.env.PAYLOAD_SECRET ?? "",
-	// What the mcpx setup guide prints as an absolute endpoint URL.
+	// The base URL mcpx uses for OAuth and upload links.
 	serverURL: process.env.PAYLOAD_URL ?? "http://localhost:3001",
 	db: sqliteAdapter({ client: { url: databaseURI } }),
 	editor: lexicalEditor(),
@@ -110,22 +110,19 @@ export default buildConfig({
 		 */
 		wayfinderPlugin({ checkDefaultPopulateOn: linkTargets.relationTo }),
 		/*
-		 * Everything is allowed, so every capability can be tried from a key,
-		 * including `deleteDocument`: it moves to the trash once its user
-		 * approves it in the chat or on the key's edit view, or at once where
-		 * the key ticks "Delete without approval".
+		 * Everything is allowed, so every capability can be tried from a connection,
+		 * including `deleteDocument`, which moves to the trash where the
+		 * collection enables it.
 		 */
 		mcpxPlugin({
 			collections: {
-				pages: { delete: "unattended" },
-				articles: { delete: "unattended" },
-				// Deleting a post waits for its user to approve the call, in the chat for an
-				// agent or on the key's edit view for a key.
+				pages: { delete: true },
+				articles: { delete: true },
 				posts: { delete: true },
-				sections: { delete: "unattended" },
-				tags: { delete: "unattended" },
-				media: { delete: "unattended" },
-				documents: { delete: "unattended" },
+				sections: { delete: true },
+				tags: { delete: true },
+				media: { delete: true },
+				documents: { delete: true },
 				// Readable by the editor agent, which flue narrows to the current thread.
 				"chat-uploads": {},
 			},

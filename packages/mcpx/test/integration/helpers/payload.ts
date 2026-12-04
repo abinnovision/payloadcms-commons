@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { getPayload } from "payload";
 
+import { MCPX_CONNECTIONS_SLUG } from "../../../src/index.js";
 import { buildFixtureConfig } from "../../fixtures/config.js";
 
 import type { McpxPluginOptions } from "../../../src/index.js";
@@ -14,7 +16,12 @@ import type {
 
 const DEFAULT_CACHE_KEY = "mcpx-integration";
 
-export const API_KEYS_SLUG = "mcpx-api-keys";
+/**
+ * The origin of the requests the specs send. `oauth` needs it as `serverURL`,
+ * which also makes Payload refuse a session cookie without a same-origin
+ * `Origin` header.
+ */
+export const SERVER_URL = "http://localhost";
 
 export const USER = { email: "mcpx@example.com", password: "mcpx-secret" };
 
@@ -40,7 +47,9 @@ export const bootPayload = async (
 		db?: DatabaseAdapterObj;
 		kv?: KVAdapterResult;
 		admin?: Config["admin"];
+		serverURL?: string;
 		previousSecrets?: string[];
+		disableOnInit?: boolean;
 	} = {},
 ): Promise<Booted> => {
 	const cacheKey = args.key ?? DEFAULT_CACHE_KEY;
@@ -53,126 +62,80 @@ export const bootPayload = async (
 		...(args.db === undefined ? {} : { db: args.db }),
 		...(args.kv === undefined ? {} : { kv: args.kv }),
 		...(args.admin === undefined ? {} : { admin: args.admin }),
+		...(args.serverURL === undefined ? {} : { serverURL: args.serverURL }),
 		...(args.previousSecrets === undefined
 			? {}
 			: { previousSecrets: args.previousSecrets }),
 	});
-	const payload = await getPayload({ config, key: cacheKey });
+	const payload = await getPayload({
+		config,
+		key: cacheKey,
+		...(args.disableOnInit === undefined
+			? {}
+			: { disableOnInit: args.disableOnInit }),
+	});
 
 	return { config, payload, cacheKey };
 };
 
-interface EntityCapabilities {
-	read?: boolean;
-	write?: boolean;
-	publish?: boolean;
-	delete?: boolean;
-	deleteUnattended?: boolean;
-}
-
-export interface KeyCapabilities {
-	collections?: Record<string, EntityCapabilities>;
-	globals?: Record<string, EntityCapabilities>;
-	tools?: Record<string, boolean>;
-}
+let seeded = 0;
 
 /**
- * Creates a key for `userId` and returns its plaintext, which `afterRead`
- * decrypts on the created document.
+ * Creates a user with a Payload API key, whose save creates the key's
+ * connection, and sets that connection to `preset` (default `everything`).
+ * `user` is merged over the generated email and password. `key` is the full
+ * `Authorization` header value.
  */
-export const createKey = async (
+export const seedConnection = async (
 	payload: Payload,
-	args: {
-		userId: number | string;
-		label: string;
-		capabilities: KeyCapabilities;
-		enabled?: boolean;
-	},
-): Promise<string> => {
-	const doc = (await payload.create({
-		collection: API_KEYS_SLUG as never,
-		data: {
-			label: args.label,
-			user: args.userId,
-			enabled: args.enabled ?? true,
-			capabilities: args.capabilities,
-		},
-		overrideAccess: true,
-	})) as unknown as { apiKey: string };
-
-	return doc.apiKey;
-};
-
-/**
- * Creates {@link USER} and one key per entry, labelled with the entry's name.
- */
-export const seedKeysFor = async <Label extends string>(
-	payload: Payload,
-	capabilities: Record<Label, KeyCapabilities>,
-): Promise<{ userId: number | string; keys: Record<Label, string> }> => {
+	args: { preset?: string; user?: Record<string, unknown> } = {},
+): Promise<{
+	userId: number | string;
+	connectionId: number | string;
+	key: string;
+}> => {
+	const apiKey = randomUUID();
+	seeded += 1;
 	const user = await payload.create({
 		collection: "users",
-		data: USER,
+		data: {
+			email: `mcpx-${String(seeded)}@example.com`,
+			password: USER.password,
+			...args.user,
+			enableAPIKey: true,
+			apiKey,
+		},
+		disableVerificationEmail: true,
 		overrideAccess: true,
 	});
-	const keys: Partial<Record<Label, string>> = {};
+	const { docs } = await payload.update({
+		collection: MCPX_CONNECTIONS_SLUG as never,
+		where: { slot: { equals: `apiKey:${String(user.id)}` } },
+		data: { preset: args.preset ?? "everything" },
+		overrideAccess: true,
+	});
 
-	for (const [label, granted] of Object.entries(capabilities) as [
-		Label,
-		KeyCapabilities,
-	][]) {
-		keys[label] = await createKey(payload, {
-			userId: user.id,
-			label,
-			capabilities: granted,
-		});
-	}
-
-	return { userId: user.id, keys: keys as Record<Label, string> };
-};
-
-export const FULL_CAPABILITIES: KeyCapabilities = {
-	collections: {
-		pages: { read: true, write: true },
-		posts: { read: true, write: true },
-		tags: { read: true },
-	},
-	tools: { echo: true, whichCollection: true },
-};
-
-export interface Seeded {
-	userId: number | string;
-	keys: {
-		full: string;
-		readOnly: string;
-		tagsOnly: string;
-		disabled: string;
+	return {
+		userId: user.id,
+		connectionId: docs[0]!.id,
+		key: `users API-Key ${apiKey}`,
 	};
-}
+};
 
 /**
- * The keys the specs on the default plugin config share.
+ * Moves the connection `id` to trash, as its owner deleting it in the admin
+ * would.
  */
-export const seedKeys = async (payload: Payload): Promise<Seeded> => {
-	const { userId, keys } = await seedKeysFor(payload, {
-		full: FULL_CAPABILITIES,
-		readOnly: {
-			collections: {
-				pages: { read: true },
-				posts: { read: true },
-				tags: { read: true },
-			},
-		},
-		tagsOnly: { collections: { tags: { read: true } } },
+export const trashConnection = async (
+	payload: Payload,
+	id: number | string,
+): Promise<void> => {
+	await payload.update({
+		collection: MCPX_CONNECTIONS_SLUG as never,
+		id,
+		data: { deletedAt: new Date().toISOString() },
+		overrideAccess: true,
 	});
-	const disabled = await createKey(payload, {
-		userId,
-		label: "disabled",
-		capabilities: FULL_CAPABILITIES,
-		enabled: false,
-	});
-
-	return { userId, keys: { ...keys, disabled } };
 };
 
 /**

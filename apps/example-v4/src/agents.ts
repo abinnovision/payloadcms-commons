@@ -24,7 +24,7 @@ export const fluePluginOptions: FluePluginOptions = {
 				"Reads, edits, publishes and deletes everything mcpx exposes.",
 			// Takes files in the chat; flue grants it read on `chat-uploads`.
 			files: true,
-			// Every collection and global mcpx exposes; deletes wait for the user's approval.
+			// Every collection and global mcpx exposes, deletes included.
 			capabilities: {
 				collections: {
 					pages: { read: true, write: true, publish: true, delete: true },

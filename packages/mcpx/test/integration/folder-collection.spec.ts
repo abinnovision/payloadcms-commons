@@ -5,7 +5,7 @@ import { buildConfig, getPayload } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient, responseText } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { mcpxPlugin } from "../../src/index.js";
 
 import type { Booted } from "./helpers/payload.js";
@@ -20,7 +20,6 @@ const isV4 = payloadMajor() === 4;
  * folder collection, and documents point at it through `createFolderField`.
  */
 const FOLDERS = isV4 ? "folders" : "payload-folders";
-const FOLDERS_FIELD = isV4 ? "folders" : "payloadFolders";
 const FOLDER_FIELD = isV4 ? "_h_folders" : "folder";
 
 // Payload 3 does not export it, so a named import would fail to link.
@@ -67,21 +66,14 @@ describe("folder collection", () => {
 		});
 
 		const { payload } = booted;
-		const { keys } = await seedKeysFor(payload, {
-			key: {
-				collections: {
-					docs: { read: true, write: true },
-					[FOLDERS_FIELD]: { read: true, write: true },
-				},
-			},
-		});
+		const seeded = await seedConnection(payload);
 		const folder = await payload.create({
 			collection: FOLDERS as never,
 			data: { name: "Blog" },
 			overrideAccess: true,
 		});
 
-		key = keys.key;
+		key = seeded.key;
 		folderId = folder.id;
 	});
 
@@ -187,7 +179,7 @@ describe("folder collection at startup", () => {
 	const boot = (
 		key: string,
 		extra: CollectionConfig[],
-		exposed: McpxPluginOptions["collections"],
+		exposed: NonNullable<McpxPluginOptions["collections"]>,
 	) =>
 		getPayload({
 			key,

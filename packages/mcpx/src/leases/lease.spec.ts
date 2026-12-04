@@ -17,15 +17,8 @@ describe("leaseKvSlug", () => {
 });
 
 describe("leasePrefixes", () => {
-	it("keys a key principal by its id", () => {
-		expect(leasePrefixes("confirmation", "42")).toEqual({
-			prefix: "mcpx-confirmation:42:",
-			usedPrefix: "mcpx-confirmation-used:42:",
-		});
-	});
-
-	it("keys a strategy principal by its full name", () => {
-		expect(leasePrefixes("grant", "agent:7")).toEqual({
+	it("keys grants by the full principal", () => {
+		expect(leasePrefixes("agent:7")).toEqual({
 			prefix: "mcpx-grant:agent:7:",
 			usedPrefix: "mcpx-grant-used:agent:7:",
 		});

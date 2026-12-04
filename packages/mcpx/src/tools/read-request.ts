@@ -36,7 +36,7 @@ const LOADER_KEY = ((): { slug: number; id: number } => {
 })();
 
 /**
- * A read request that populates only into collections this key may read, at
+ * A read request that populates only into collections this connection may read, at
  * every depth, through a data loader of its own. A refused relation resolves to
  * its id. Each call returns a fresh request.
  */

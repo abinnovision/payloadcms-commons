@@ -120,7 +120,7 @@ type VersionShape = {
 };
 
 /*
- * Left out for a key that reaches no entity with exposed versions, so the
+ * Left out for a request that reaches no entity with exposed versions, so the
  * client is never offered what the refusal would answer.
  */
 const versionShape = (scope: McpxToolScope): VersionShape => {
@@ -145,7 +145,7 @@ type DownloadShape = {
 	download: z.ZodOptional<z.ZodLiteral<true>>;
 };
 
-// Left out for a key that can download no file.
+// Left out for a request that can download no file.
 const downloadShape = (scope: McpxToolScope): DownloadShape => {
 	const slugs = downloadSlugs(scope);
 

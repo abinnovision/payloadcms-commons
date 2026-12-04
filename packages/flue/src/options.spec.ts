@@ -16,10 +16,14 @@ const MINUTE = 60_000;
 
 type ConfigView = Pick<Config, "admin" | "collections" | "routes">;
 
-const collection = (slug: string): CollectionConfig => ({ slug, fields: [] });
+const collection = (slug: string, auth = false): CollectionConfig => ({
+	slug,
+	auth,
+	fields: [],
+});
 
 const config = (overrides: Partial<ConfigView> = {}): ConfigView => ({
-	collections: [collection("users"), collection("mcpx-api-keys")],
+	collections: [collection("users", true)],
 	...overrides,
 });
 
@@ -66,8 +70,8 @@ const normalize = (
 describe("mcpxSettings", () => {
 	it("restates mcpx's defaults", () => {
 		expect(mcpxSettings(config(), plugins())).toEqual({
-			apiKeysSlug: "mcpx-api-keys",
 			userCollection: "users",
+			legacyApiKeysSlug: "mcpx-api-keys",
 			endpointPath: "/mcpx",
 			mcpPath: "/api/mcpx",
 		});
@@ -84,18 +88,29 @@ describe("mcpxSettings", () => {
 		expect(
 			mcpxSettings(config(), { "@abinnovision/payloadcms-mcpx": mcpx }),
 		).toEqual({
-			apiKeysSlug: "mcpx-api-keys",
 			userCollection: "users",
+			legacyApiKeysSlug: "mcpx-api-keys",
 			endpointPath: "/mcpx",
 			mcpPath: "/api/mcpx",
 		});
 	});
 
-	it("falls back to admin.user for the user collection", () => {
+	it("takes admin.user as the user collection", () => {
 		expect(
 			mcpxSettings(config({ admin: { user: "admins" } }), plugins())
 				.userCollection,
 		).toBe("admins");
+	});
+
+	it("falls back to the first auth collection", () => {
+		expect(
+			mcpxSettings(
+				config({
+					collections: [collection("pages"), collection("members", true)],
+				}),
+				plugins(),
+			).userCollection,
+		).toBe("members");
 	});
 
 	it("reads mcpx's own options", () => {
@@ -103,14 +118,13 @@ describe("mcpxSettings", () => {
 			mcpxSettings(
 				config({ admin: { user: "admins" } }),
 				plugins({
-					apiKeys: { slug: "keys" },
-					userCollection: "members",
 					endpoint: { path: "/mcp" },
+					legacyApiKeys: { slug: "old-keys" },
 				}),
 			),
 		).toEqual({
-			apiKeysSlug: "keys",
-			userCollection: "members",
+			userCollection: "admins",
+			legacyApiKeysSlug: "old-keys",
 			endpointPath: "/mcp",
 			mcpPath: "/api/mcp",
 		});
@@ -139,18 +153,12 @@ describe("normalizeOptions", () => {
 			threads: { slug: "flue-threads" },
 			dispatch: { queue: "flue", wait: false },
 			agentUser: undefined,
-			mcpx: { apiKeysSlug: "mcpx-api-keys", mcpPath: "/api/mcpx" },
+			mcpx: { userCollection: "users", mcpPath: "/api/mcpx" },
 		});
 		expect(
 			normalized.threads.readAgentRuns({} as unknown as PayloadRequest),
 		).toBe(false);
 		expect(warnings).toEqual([]);
-	});
-
-	it("refuses a config without the mcpx API key collection", () => {
-		expect(() =>
-			normalize(options(), config({ collections: [collection("users")] })),
-		).toThrow(/"mcpx-api-keys"/);
 	});
 
 	it.each(["/agents", "localhost:3101", "ftp://sidecar.internal"])(
@@ -333,11 +341,7 @@ describe("normalizeOptions", () => {
 
 	describe("files", () => {
 		const view = config({
-			collections: [
-				collection("users"),
-				collection("mcpx-api-keys"),
-				collection("uploads"),
-			],
+			collections: [collection("users", true), collection("uploads")],
 		});
 		const files = (
 			option: FlueFileOptions,

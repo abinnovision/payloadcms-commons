@@ -33,7 +33,7 @@ const normalise = (path: string): string =>
 	path === "_id" ? "id" : path.replaceAll("__", ".");
 
 /*
- * Whether `path` is one the key may not query: Payload would read a document
+ * Whether `path` is one the connection may not query: Payload would read a document
  * of a collection outside `readable` to resolve it (a hop into one other than
  * its bare id, or a string `virtual` field that resolves through one), or it
  * names an `admin.hidden` field.
@@ -104,8 +104,8 @@ const isRefusedPath = (
 
 /**
  * Refuses a `where` or `sort` that traverses a relationship, upload or join
- * field into a collection the key cannot read, since Payload answers it from
- * documents the key may not see, and one that names an `admin.hidden` field,
+ * field into a collection the connection cannot read, since Payload answers it
+ * from documents the connection may not see, and one that names an `admin.hidden` field,
  * whose value the read tools withhold. Naming the relation field itself, or
  * its id, stays allowed, as does traversal into a readable collection. Unknown
  * paths are left to Payload.
@@ -128,7 +128,10 @@ export const assertQueryable = (
 
 	for (const path of wherePaths(args.where)) {
 		if (reaches(path)) {
-			throw new APIError(`This key cannot query through "${path}".`, 400);
+			throw new APIError(
+				`This connection cannot query through "${path}".`,
+				400,
+			);
 		}
 	}
 
@@ -138,7 +141,10 @@ export const assertQueryable = (
 		 * the segments, so each segment is also checked as a root-level path.
 		 */
 		if (reaches(path) || normalise(path).split(".").some(reaches)) {
-			throw new APIError(`This key cannot query through "${path}".`, 400);
+			throw new APIError(
+				`This connection cannot query through "${path}".`,
+				400,
+			);
 		}
 	}
 };

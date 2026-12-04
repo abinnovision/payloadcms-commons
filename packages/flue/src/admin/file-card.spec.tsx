@@ -16,7 +16,27 @@ vi.mock("@payloadcms/ui", () => ({
 	PayloadLink: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }));
 
-const { SentFile } = await import("./file-card.js");
+const { adminPath, SentFile } = await import("./file-card.js");
+
+const ORIGIN = "https://cms.example.com";
+
+describe("adminPath", () => {
+	it("keeps the path and query of a URL into the admin's collections", () => {
+		expect(
+			adminPath(`${ORIGIN}/admin/collections/media/3?x=1`, ORIGIN, "/admin"),
+		).toBe("/admin/collections/media/3?x=1");
+	});
+
+	it("rejects a URL outside the admin's collections", () => {
+		expect(
+			adminPath("https://evil.example/phish", ORIGIN, "/admin"),
+		).toBeUndefined();
+		expect(
+			adminPath(`${ORIGIN}/admin/account`, ORIGIN, "/admin"),
+		).toBeUndefined();
+		expect(adminPath("not a url", "", "/admin")).toBeUndefined();
+	});
+});
 
 // Renders the card with a files API that answers `link`, and waits for the lookup.
 const show = async (link: () => Promise<null | string>) => {

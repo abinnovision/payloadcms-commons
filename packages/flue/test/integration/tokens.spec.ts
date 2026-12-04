@@ -7,7 +7,7 @@ import { buildConfig, getPayload, inMemoryKVAdapter } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
-	API_KEYS_SLUG,
+	CONNECTIONS_SLUG,
 	bootPayload,
 	count,
 	exchange,
@@ -247,34 +247,24 @@ describe("agent tokens", () => {
 			expect(response.headers.get("set-cookie")).toBeNull();
 		});
 
-		it("refuses the token at mcpx's decide endpoint", async () => {
-			const response = await send(booted, "/api/mcpx/confirmations", {
+		it("refuses the token on mcpx's connection collection and writes nothing", async () => {
+			const before = await count(booted, CONNECTIONS_SLUG);
+			const created = await send(booted, `/api/${CONNECTIONS_SLUG}`, {
 				method: "POST",
 				body: {
-					principal: "flue-thread:105",
-					handles: ["h"],
-					decision: "approved",
+					user: seeded.first.id,
+					slot: "escalated",
+					preset: "everything",
 				},
 				headers: bearer(token),
 			});
-
-			expect(response.status).toBe(403);
-		});
-
-		it("refuses the token on mcpx's key collection and writes nothing", async () => {
-			const before = await count(booted, API_KEYS_SLUG);
-			const created = await send(booted, `/api/${API_KEYS_SLUG}`, {
-				method: "POST",
-				body: { label: "Escalated", user: seeded.first.id },
-				headers: bearer(token),
-			});
-			const listed = await send(booted, `/api/${API_KEYS_SLUG}`, {
+			const listed = await send(booted, `/api/${CONNECTIONS_SLUG}`, {
 				headers: bearer(token),
 			});
 
 			expect(created.status).toBe(403);
 			expect(listed.status).toBe(403);
-			expect(await count(booted, API_KEYS_SLUG)).toBe(before);
+			expect(await count(booted, CONNECTIONS_SLUG)).toBe(before);
 		});
 	});
 

@@ -5,13 +5,13 @@ import {
 	bootPayload,
 	createDraft,
 	readDraft,
-	seedKeys,
+	seedConnection,
 } from "./helpers/payload.js";
 import { createLocalRequest } from "../../src/request.js";
 import { hero, section } from "../builders/blocks.js";
 
 import type { McpClient } from "./helpers/mcp.js";
-import type { Booted, Seeded } from "./helpers/payload.js";
+import type { Booted } from "./helpers/payload.js";
 import type { McpxUser } from "../../src/types.js";
 
 interface PageDoc {
@@ -23,13 +23,13 @@ interface PageDoc {
 
 describe("patchDocument against concurrent and out-of-band writes", () => {
 	let booted: Booted;
-	let seeded: Seeded;
+	let seeded: Awaited<ReturnType<typeof seedConnection>>;
 	let mcp: McpClient;
 
 	beforeAll(async () => {
 		booted = await bootPayload();
-		seeded = await seedKeys(booted.payload);
-		mcp = createMcpClient(booted, seeded.keys.full);
+		seeded = await seedConnection(booted.payload);
+		mcp = createMcpClient(booted, seeded.key);
 	});
 
 	afterAll(async () => {
@@ -84,7 +84,6 @@ describe("patchDocument against concurrent and out-of-band writes", () => {
 			{ ...user, collection: "users" },
 			{
 				mcpx: {
-					apiKeyId: "test",
 					capabilities: { collections: {}, globals: {}, tools: {} },
 				},
 			},

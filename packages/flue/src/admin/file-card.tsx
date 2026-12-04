@@ -3,12 +3,32 @@
 import { PayloadLink } from "@payloadcms/ui";
 import { useContext, useEffect, useState } from "react";
 
-import { reviewPath } from "./confirmation.js";
 import { ToolsContext } from "./tools.js";
 import { isRecord } from "../protocol/guards.js";
 
 import type { PayloadUpload } from "../protocol/events.js";
 import type { DataMessagePartComponent } from "@assistant-ui/react";
+
+/**
+ * The admin path a URL links to, or undefined unless it leads into
+ * `adminRoute`'s collections. Only path and query are kept, so the link stays
+ * on the admin's origin; `origin` resolves a relative URL.
+ */
+export const adminPath = (
+	url: string,
+	origin: string,
+	adminRoute: string,
+): string | undefined => {
+	if (!URL.canParse(url, origin)) {
+		return undefined;
+	}
+
+	const { pathname, search } = new URL(url, origin);
+
+	return pathname.startsWith(`${adminRoute.replace(/\/+$/, "")}/collections/`)
+		? `${pathname}${search}`
+		: undefined;
+};
 
 const isUpload = (value: unknown): value is PayloadUpload =>
 	isRecord(value) &&
@@ -58,7 +78,7 @@ export const FileCard: DataMessagePartComponent = ({ data }) => {
 					const href =
 						tools === null
 							? undefined
-							: reviewPath(upload.adminUrl, tools.origin, tools.adminRoute);
+							: adminPath(upload.adminUrl, tools.origin, tools.adminRoute);
 
 					return (
 						<li
