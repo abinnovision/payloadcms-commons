@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import {
 	defineMcpxTool,
 	jsonResult,
@@ -51,6 +51,25 @@ describe("mcpxReadRequest in a custom tool", () => {
 					dossiers: { write: false },
 				},
 				tools: [readCasefile],
+				presets: {
+					"with-dossiers": {
+						label: "With dossiers",
+						capabilities: {
+							collections: {
+								casefiles: { read: true },
+								dossiers: { read: true },
+							},
+							tools: { readCasefile: true },
+						},
+					},
+					"without-dossiers": {
+						label: "Without dossiers",
+						capabilities: {
+							collections: { casefiles: { read: true } },
+							tools: { readCasefile: true },
+						},
+					},
+				},
 			},
 		});
 
@@ -69,22 +88,14 @@ describe("mcpxReadRequest in a custom tool", () => {
 		dossierId = dossier.id;
 		casefileId = casefile.id;
 
-		const { keys } = await seedKeysFor(payload, {
-			withDossiers: {
-				collections: {
-					casefiles: { read: true },
-					dossiers: { read: true },
-				},
-				tools: { readCasefile: true },
-			},
-			withoutDossiers: {
-				collections: { casefiles: { read: true } },
-				tools: { readCasefile: true },
-			},
-		});
-
-		withDossiers = createMcpClient(booted, keys.withDossiers);
-		withoutDossiers = createMcpClient(booted, keys.withoutDossiers);
+		withDossiers = createMcpClient(
+			booted,
+			(await seedConnection(payload, { preset: "with-dossiers" })).key,
+		);
+		withoutDossiers = createMcpClient(
+			booted,
+			(await seedConnection(payload, { preset: "without-dossiers" })).key,
+		);
 	});
 
 	afterAll(async () => {

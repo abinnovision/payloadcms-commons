@@ -1,11 +1,9 @@
 import { authenticateAs } from "./handler.js";
 import { leasesAvailable, readCapped, respond } from "./http.js";
 import { runTool } from "./server.js";
-import {
-	authenticateRequest,
-	resolveApiKeyById,
-	resolveStrategyAuth,
-} from "../auth/resolve.js";
+import { authenticateRequest, resolveStrategyAuth } from "../auth/resolve.js";
+import { CONNECTION_PRINCIPAL } from "../connections/collection.js";
+import { resolveConnectionById } from "../connections/strategy.js";
 import { isToolEnabled, toolInputSchema } from "../define-tool.js";
 import { claimGrant } from "../leases/grant.js";
 import { parseResult } from "../result.js";
@@ -60,24 +58,30 @@ const NO_SESSION = {
 } as unknown as McpxToolExtra;
 
 /*
- * Who may claim `grant`: its key, checked again, or, for a grant issued
- * through a Payload auth strategy, this request's strategy auth with the same
- * principal and user.
+ * Who may claim `grant`: its connection or strategy auth, checked again,
+ * acting as the same user the grant was issued to. A reused document id
+ * therefore cannot claim another row's grant.
  */
 const grantAuth = async (
 	req: PayloadRequest,
 	options: NormalizedOptions,
 	grant: Grant,
 ): Promise<McpxAuthResult | null> => {
-	if (grant.apiKeyId !== undefined) {
-		return await resolveApiKeyById(req, options, grant.apiKeyId);
+	let auth: McpxAuthResult | null;
+
+	if (grant.principal.startsWith(CONNECTION_PRINCIPAL)) {
+		auth = await resolveConnectionById(
+			req.payload,
+			options,
+			grant.principal.slice(CONNECTION_PRINCIPAL.length),
+		);
+	} else {
+		await authenticateRequest(req, options);
+		auth = resolveStrategyAuth(req, options);
+		auth = auth?.principal === grant.principal ? auth : null;
 	}
 
-	await authenticateRequest(req);
-
-	const auth = resolveStrategyAuth(req, options);
-
-	return auth?.principal === grant.principal &&
+	return auth &&
 		auth.user.collection === grant.user.collection &&
 		String(auth.user.id) === String(grant.user.id)
 		? auth
@@ -99,7 +103,7 @@ const claimAs = async <Kind extends Grant["kind"]>(
 ): Promise<
 	{ grant: Extract<Grant, { kind: Kind }>; scope: McpxToolScope } | undefined
 > => {
-	const slug = leasesAvailable(req, options);
+	const slug = leasesAvailable(req);
 	const grantId = req.headers.get("x-mcpx-grant");
 
 	if (slug === undefined || grantId === null) {

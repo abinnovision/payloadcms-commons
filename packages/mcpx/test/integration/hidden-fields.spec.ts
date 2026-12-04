@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { dossiers } from "../fixtures/security.js";
 
 import type { CallResult, McpClient } from "./helpers/mcp.js";
@@ -37,11 +37,9 @@ describe("hidden fields on an exposed collection", () => {
 
 		dossierId = dossier.id;
 
-		const { keys } = await seedKeysFor(payload, {
-			hidden: { collections: { dossiers: { read: true } } },
-		});
+		const { key } = await seedConnection(payload);
 
-		mcp = createMcpClient(booted, keys.hidden);
+		mcp = createMcpClient(booted, key);
 	});
 
 	afterAll(async () => {

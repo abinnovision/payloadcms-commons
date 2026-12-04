@@ -2,7 +2,7 @@ import { payloadMajor } from "@internal/test-utils/payload-major";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient, responseText } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { bulletins, guardedBulletins } from "../fixtures/security.js";
 
 import type { McpClient } from "./helpers/mcp.js";
@@ -84,16 +84,10 @@ describe("old versions under a filtered read access", () => {
 		open = await seedBulletin("bulletins");
 		guarded = await seedBulletin("guarded-bulletins");
 
-		const { keys } = await seedKeysFor(booted.payload, {
-			all: {
-				collections: {
-					bulletins: { read: true },
-					guardedBulletins: { read: true },
-				},
-			},
-		});
-
-		mcp = createMcpClient(booted, keys.all);
+		mcp = createMcpClient(
+			booted,
+			(await seedConnection(booted.payload, { preset: "read" })).key,
+		);
 	});
 
 	afterAll(async () => {

@@ -5,10 +5,10 @@
 | Not included                             | Why                                                                                                                                                                                                                           |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Unpublishing                             | Taking content offline stays a human action in the admin panel.                                                                                                                                                               |
-| Deleting without approval                | `deleteDocument` deletes only what the key's user approved in the admin panel. A custom tool can delete directly, and the draft guard does not cover deletes.                                                                 |
+| Approving deletes                        | There is no approval step: a connection granted `delete` deletes directly, see [security.md](./security.md#deletes). The draft guard does not cover deletes.                                                                  |
 | Emptying the trash                       | `deleteDocument` moves a document of a collection with `trash` to trash and refuses one already there. Emptying the trash stays a human action.                                                                               |
 | Deleting globals                         | A global is a singleton. `delete` is refused on a global at startup.                                                                                                                                                          |
-| Version history follows read             | Offered wherever the entity keeps Payload `versions` and the key may read it. Old versions follow `access.readVersions`, which the plugin does not reimplement; see [security.md](./security.md#version-history).             |
+| Version history follows read             | Offered wherever the entity keeps Payload `versions` and the connection may read it. Old versions follow `access.readVersions`, which the plugin does not reimplement; see [security.md](./security.md#version-history).      |
 | Old versions on Payload 4                | Payload 4 defaults `readVersions` to the collection's `read` access. Under a filtered `read`, old versions are not listed, read or diffed unless `readVersions` allows them.                                                  |
 | Upload names on Payload 4                | Payload 4 can store an upload under another name than the one sent. The plugin reports the stored `filename`, so read it from the result.                                                                                     |
 | Restoring a version                      | Where the entity keeps versions, pass the old version as `versionId` and the latest as `diffFrom` to `getDocument`, then apply the returned patch with `patchDocument`. It lands as a draft only where the entity has drafts. |
@@ -43,8 +43,8 @@ A global that has never been saved has no `updatedAt`. Its first write must leav
 `expectedUpdatedAt` out, because passing one is refused as a concurrent change.
 
 Replacing a file through a draft and publishing it leaves the old file in storage, as in the admin
-panel. Expired upload grants of a key are purged when that key asks for its next upload, so a key
-that stops uploading leaves its last expired grants in the KV.
+panel. Expired upload grants of a connection are purged when it asks for its next upload, so a
+connection that stops uploading leaves its last expired grants in the KV.
 
 Diffs compare arrays by position, so a reordered block shows up as a series of replace
 operations rather than a move.

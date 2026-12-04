@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeys } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { hero, section } from "../builders/blocks.js";
 import { node, state, text } from "../builders/lexical.js";
 
@@ -15,7 +15,7 @@ describe("read tools", () => {
 
 	beforeAll(async () => {
 		booted = await bootPayload();
-		mcp = createMcpClient(booted, (await seedKeys(booted.payload)).keys.full);
+		mcp = createMcpClient(booted, (await seedConnection(booted.payload)).key);
 
 		const { payload } = booted;
 

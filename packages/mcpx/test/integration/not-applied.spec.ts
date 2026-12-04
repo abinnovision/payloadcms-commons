@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, createKey, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { KEEPER_EMAIL, ledgers, vaults } from "../fixtures/security.js";
 
 import type { McpClient } from "./helpers/mcp.js";
@@ -29,31 +29,30 @@ describe("notApplied on a field closed to the key's user", () => {
 					ledgers: { publish: false },
 					vaults: { publish: false },
 				},
+				presets: {
+					vaults: {
+						label: "Vaults",
+						capabilities: {
+							collections: { vaults: { read: true, write: true } },
+						},
+					},
+				},
 			},
 		});
 
-		const capabilities = {
-			collections: { vaults: { read: true, write: true } },
-		};
-		const { keys } = await seedKeysFor(booted.payload, {
-			ledger: { collections: { ledgers: { read: true, write: true } } },
-			visitor: capabilities,
-		});
-		const keeperUser = await booted.payload.create({
-			collection: "users",
-			data: { email: KEEPER_EMAIL, password: "keeper-secret" },
-			overrideAccess: true,
-		});
-
-		mcp = createMcpClient(booted, keys.ledger);
-		visitor = createMcpClient(booted, keys.visitor);
+		mcp = createMcpClient(booted, (await seedConnection(booted.payload)).key);
+		visitor = createMcpClient(
+			booted,
+			(await seedConnection(booted.payload, { preset: "vaults" })).key,
+		);
 		keeper = createMcpClient(
 			booted,
-			await createKey(booted.payload, {
-				userId: keeperUser.id,
-				label: "keeper",
-				capabilities,
-			}),
+			(
+				await seedConnection(booted.payload, {
+					preset: "vaults",
+					user: { email: KEEPER_EMAIL, password: "keeper-secret" },
+				})
+			).key,
 		);
 
 		const ledger = await booted.payload.create({

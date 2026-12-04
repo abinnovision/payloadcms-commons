@@ -18,8 +18,8 @@
 | `files`                      | off                | `{ collection, maxFilesPerTurn?, deliver? }`. Lets chat users send files of an app upload collection to agents that take files. See [files](#files).          |
 | `admin`                      | chat and bridge    | `false` or `{ documentBridge }`. Turns the admin chat or the document bridge off. See [admin](#admin).                                                        |
 
-The plugin reads mcpx's key collection slug, user collection and endpoint path from mcpx's
-options, with mcpx's defaults: `mcpx-api-keys`, `config.admin.user` then `users`, and `/mcpx`.
+The plugin reads mcpx's endpoint path from mcpx's options, with mcpx's default `/mcpx`. The user
+collection follows Payload's rule, as mcpx's does: `admin.user`, else the first auth collection.
 Only users of that user collection chat with agents.
 
 ### Agents
@@ -34,23 +34,23 @@ Only users of that user collection chat with agents.
 | `ambient`      | none       | `{ cron, message }`. Runs the agent on a schedule as the agent user.                                            |
 | `files`        | off        | `true` or `{ deliver }`. The agent takes chat files; implies `read` on `files.collection`. See [files](#files). |
 
-`capabilities` uses the shape of mcpx's key checkboxes, and the agent's token hands it to mcpx:
+`capabilities` uses the shape of mcpx's capabilities, and the agent's token hands it to mcpx:
 
 ```ts
 capabilities: {
   collections: {
     pages: { read: true, write: true, publish: true },
-    posts: { read: true, delete: true }, // each delete waits for approval
+    posts: { read: true, delete: true }, // deletes without approval
   },
   globals: { "site-settings": { read: true } },
   tools: { myCustomTool: true }, // mcpx custom tools by name
 }
 ```
 
-A grant can only name a checkbox mcpx offers, so mcpx's options are the ceiling: `delete` needs
+A grant can only name an operation mcpx exposes, so mcpx's options are the ceiling: `delete` needs
 `delete: true` on the collection in mcpx, `publish` needs drafts. `write` and `delete` need `read`,
-and `publish` needs `write`. `deleteUnattended` cannot be granted: every delete an agent asks for
-waits for the thread's user to approve it in the chat.
+and `publish` needs `write`. An agent with `delete` deletes without asking anyone, or moves the
+document to trash where the collection enables it.
 
 `access` is evaluated on the real request by `GET /agents` and `POST /chat/:agent`, and again by
 the exchange on a request built for the thread's user, without headers or session. A rule that
@@ -73,7 +73,7 @@ import { chatUploads } from "./collections/chat-uploads"; // From recipes.md.
 buildConfig({
   collections: [/* ... */ chatUploads],
   plugins: [
-    // The read checkbox the agents' grants need.
+    // The read access the agents' grants need.
     mcpxPlugin({ collections: { "chat-uploads": {} } }),
     fluePlugin({
       // ...
@@ -97,8 +97,8 @@ Setup has three parts:
    the server only). A collection that allows uploads from a URL (`upload.pasteURL` not `false`)
    logs a warning. Its files must be served through Payload: a storage adapter configured to serve
    them straight from the bucket bypasses Payload's access control.
-2. **mcpx.** List the collection in mcpx's `collections`, so it offers a read checkbox for it,
-   and keep mcpx's leases: Payload's database KV, the default, and no mcpx `auth.resolve`. Agents
+2. **mcpx.** List the collection in mcpx's `collections`, so it exposes it for reading,
+   and keep mcpx's leases on Payload's database KV, the default. Agents
    read files through mcpx's download handoff.
 3. **flue.** `files.collection` names the collection and each agent that takes files sets `files`.
    The plugin adds `read` on the collection to those agents' capabilities.
@@ -158,7 +158,7 @@ the listed slugs only. By default the bridge sits on every collection and global
 
 The plugin throws `InvalidConfiguration` when Payload builds the config for any of these:
 
-- mcpx is not installed, or its key collection is not in the config (flue must run after mcpx);
+- mcpx is not installed, or no collection has `auth` and `admin.user` is unset;
 - `sidecar.url` is set but not an absolute http or https URL, or `sidecar.secret` is set but not
   a string of at least 32 characters;
 - `agents` is empty, a slug does not match the pattern or repeats, or an `ambient.cron` or
@@ -173,11 +173,13 @@ The plugin throws `InvalidConfiguration` when Payload builds the config for any 
 - the files collection is no upload collection, has no `upload.mimeTypes`, turns `authorship` or
   `createdBy` off, already has a field named `flueThread`, has a top-level field named `download`,
   which keeps mcpx from serving its files;
-- an agent sets `files` without the plugin's `files` option, or takes files while mcpx offers no
-  read checkbox for the files collection;
-- mcpx's key collection has no `capabilities` group;
-- a grant names a checkbox mcpx does not offer, lacks the grant it requires, or names a tool that
-  is not an mcpx tool. The message names the agent and the path.
+- an agent sets `files` without the plugin's `files` option, or takes files while mcpx does not
+  expose the files collection for reading;
+- a grant names an operation mcpx does not expose, lacks the grant it requires, or names a tool
+  that is not an mcpx tool. The message names the agent and the path.
+
+The last two are checked when Payload initializes, after mcpx has, and fail the server's startup
+rather than the build.
 
 Both sidecar values usually come from environment variables, which a build may not have. An
 undefined or empty `sidecar.url` or `sidecar.secret` therefore passes while the config is built,
@@ -186,8 +188,8 @@ so `next build` runs without them, and the plugin's `onInit` throws the same
 Startup also fails when the config has no database KV adapter, which agent tokens are stored in;
 Payload's default `kv` is one.
 
-An agent with `ambient` that may delete logs a warning when Payload starts, since nobody but the
-agent user can approve its deletes. A files collection that allows URL uploads logs a warning too.
+An agent with `ambient` that may delete logs a warning when Payload starts, since its deletes run
+unattended. A files collection that allows URL uploads logs a warning too.
 
 When Payload starts, the plugin checks the files collection again, as a storage adapter or a later
 plugin may change it: `createdBy` must still be Payload's authorship field for mcpx's user
@@ -207,9 +209,9 @@ only.
 - `FlueProvider` in `admin.components.providers` and `FlueToggle` in `admin.components.actions`,
   unless `admin` is `false`.
 - `FlueDocumentBridge` in `admin.components.edit.beforeDocumentControls` of every collection and
-  global except the threads collection and mcpx's key collection, after the entries already there,
-  or of the slugs `admin.documentBridge` lists. See
-  [editing the open document](./concepts.md#editing-the-open-document).
+  global except the threads collection and mcpx's connections collection, after the entries already
+  there, or of the slugs `admin.documentBridge` lists. See [editing the open
+  document](./concepts.md#editing-the-open-document).
 
 Run `payload generate:importmap` after adding the plugin, and again after updating it.
 
@@ -498,7 +500,7 @@ Prerequisites:
 
 - an upload collection that sets `upload.mimeTypes`, listed in mcpx's `collections`;
 - the agent granted `read` and `write` on it;
-- mcpx leases: Payload's database KV, the default, and no mcpx `auth.resolve`;
+- mcpx leases: Payload's database KV, the default;
 - on a localized config, a locale: the turn's, or `locale` in the call;
 - a sidecar that reaches Payload at `payloadUrl`.
 
@@ -820,16 +822,16 @@ The plugin adds a collection, so SQL adapters that run migrations, such as Postg
 adding it: the `flue-threads` table. Create it with `payload migrate:create`. Development push
 mode applies it without a migration.
 
-Agent tokens, live windows and mcpx's delete confirmations live in Payload's database KV adapter,
+Agent tokens and live windows live in Payload's database KV adapter,
 which is the default and needs no table of its own beyond Payload's `payload-kv`. Startup fails
 without it.
 
 ### Upgrading from managed keys
 
 Earlier versions authenticated agents with mcpx API keys they managed, marked by a `managedBy`
-field on mcpx's key collection. Those rows are no longer locked once you upgrade: they become
-ordinary keys of their user, readable by that user and valid until their `expiresAt`. Delete them
-while the field still exists, on the version you upgrade from:
+field on mcpx's key collection. Those rows are no longer locked once you upgrade: mcpx 3's data
+migration copies every enabled, unexpired one into a `legacyKey` connection of its user, valid
+until its `expiresAt`. Delete them while the field still exists, on the version you upgrade from:
 
 ```ts
 await payload.delete({
@@ -839,9 +841,9 @@ await payload.delete({
 });
 ```
 
-On a SQL database you can delete them after the upgrade instead, before the migration drops the
-column: `DELETE FROM mcpx_api_keys WHERE managed_by IS NOT NULL;`. Then create a migration with
-`payload migrate:create`, which drops the `managed_by` column.
+On a SQL database you can delete them after the upgrade instead, before running the migrations,
+which drop the column and copy the rows: `DELETE FROM mcpx_api_keys WHERE managed_by IS NOT NULL;`.
+Then create a migration with `payload migrate:create`, which drops the `managed_by` column.
 
 Also note:
 

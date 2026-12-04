@@ -5,7 +5,7 @@ import {
 	bootPayload,
 	createDraft,
 	readDraft,
-	seedKeys,
+	seedConnection,
 	storedState,
 } from "./helpers/payload.js";
 import { bulletList, node, state, text } from "../builders/lexical.js";
@@ -36,7 +36,7 @@ describe("patchDocument on rich text", () => {
 
 	beforeAll(async () => {
 		booted = await bootPayload();
-		mcp = createMcpClient(booted, (await seedKeys(booted.payload)).keys.full);
+		mcp = createMcpClient(booted, (await seedConnection(booted.payload)).key);
 	});
 
 	afterAll(async () => {

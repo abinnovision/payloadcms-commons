@@ -60,12 +60,9 @@ const api = flueApi({
 	apiRoute: "/api",
 	endpointPath: "/flue",
 	threadsSlug: "flue-threads",
-	mcpxEndpointPath: "/mcpx",
 });
 
-const deletion = (
-	confirmation: Record<string, string>,
-): FlueConversationMessage => ({
+const deletion: FlueConversationMessage = {
 	id: "entry_delete",
 	role: "assistant",
 	purpose: "assistant",
@@ -77,16 +74,10 @@ const deletion = (
 			toolCallId: "call_delete",
 			state: "output-available",
 			input: { collection: "pages", id: "12" },
-			output: {
-				confirmation: {
-					id: "c-1",
-					expiresAt: "2026-11-21T12:00:00.000Z",
-					...confirmation,
-				},
-			},
+			output: { collection: "pages", id: "12", movedToTrash: true },
 		},
 	],
-});
+};
 
 const answer = (text: string): FlueConversationMessage => ({
 	id: "entry_answer",
@@ -427,39 +418,11 @@ describe("the FluePanel component", () => {
 		expect(html).not.toContain("flue-files");
 	});
 
-	it("shows a deletion waiting for approval with its review link", () => {
-		const html = render([
-			deletion({
-				principal: "3",
-				url: "https://cms.example.com/admin/collections/mcpx-api-keys/3?confirmation=c-1",
-			}),
-		]);
+	it("shows a delete as a plain tool call", () => {
+		const html = render([deletion]);
 
 		expect(html).toContain("deleteDocument");
-		expect(html).toContain("Checking the approval.");
-		expect(html).toContain(
-			'href="/admin/collections/mcpx-api-keys/3?confirmation=c-1"',
-		);
-	});
-
-	it("shows a thread's deletion waiting for approval without a review link", () => {
-		const html = render([deletion({ principal: "flue-thread:7" })]);
-
-		expect(html).toContain("Checking the approval.");
-		expect(html).not.toContain("Review in admin");
-	});
-
-	it("links no review for a confirmation URL outside the admin", () => {
-		const html = render([
-			deletion({
-				principal: "flue-thread:7",
-				url: "https://evil.example/phish",
-			}),
-		]);
-
-		expect(html).toContain("deleteDocument");
-		expect(html).not.toContain("Review in admin");
-		expect(html).not.toContain("evil.example");
+		expect(html).toContain("Done");
 	});
 
 	it("renders the agent's Markdown", () => {

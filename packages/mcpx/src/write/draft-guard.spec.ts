@@ -19,7 +19,7 @@ import {
 const mcpxRequest = {
 	context: {
 		mcpx: {
-			apiKeyId: "key",
+			principal: "connection:1",
 			capabilities: { collections: {}, globals: {}, tools: {} },
 		},
 	},

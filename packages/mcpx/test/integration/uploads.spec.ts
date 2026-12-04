@@ -13,19 +13,19 @@ import {
 	uploadPut,
 } from "./helpers/mcp.js";
 import {
-	API_KEYS_SLUG,
 	bootPayload,
-	createKey,
 	createMedia,
 	PIXEL,
-	seedKeysFor,
+	seedConnection,
 	storedState,
 } from "./helpers/payload.js";
-import { hashApiKey } from "../../src/api-keys/key.js";
+import { MCPX_CONNECTIONS_SLUG } from "../../src/index.js";
+import { hashApiKey } from "../../src/keys.js";
 import { MEDIA_DIR } from "../fixtures/collections.js";
 
 import type { McpClient } from "./helpers/mcp.js";
-import type { Booted, KeyCapabilities } from "./helpers/payload.js";
+import type { Booted } from "./helpers/payload.js";
+import type { McpxCapabilities } from "../../src/index.js";
 import type { CollectionConfig, Payload } from "payload";
 
 const CACHE_KEY = "mcpx-uploads";
@@ -81,7 +81,7 @@ const attachments: CollectionConfig = {
 	],
 };
 
-const CAPABILITIES: KeyCapabilities = {
+const CAPABILITIES: McpxCapabilities = {
 	collections: {
 		pages: { read: true, write: true },
 		media: { read: true, write: true, publish: true },
@@ -123,7 +123,6 @@ const grantsIn = async (payload: Payload): Promise<number> => {
 
 describe("uploads through MCP", () => {
 	let booted: Booted;
-	let userId: number | string;
 	let mcp: McpClient;
 
 	beforeAll(async () => {
@@ -137,13 +136,22 @@ describe("uploads through MCP", () => {
 					files: true,
 					attachments: true,
 				},
+				presets: {
+					editor: { label: "Editor", capabilities: CAPABILITIES },
+					"pages-only": {
+						label: "Pages only",
+						capabilities: {
+							collections: { pages: { read: true, write: true } },
+						},
+					},
+				},
 			},
 		});
 
-		const seeded = await seedKeysFor(booted.payload, { editor: CAPABILITIES });
-
-		userId = seeded.userId;
-		mcp = createMcpClient(booted, seeded.keys.editor);
+		mcp = createMcpClient(
+			booted,
+			(await seedConnection(booted.payload, { preset: "editor" })).key,
+		);
 	});
 
 	afterAll(async () => {
@@ -759,38 +767,24 @@ describe("uploads through MCP", () => {
 		});
 
 		it.each([
-			["disabled", { enabled: false }],
-			[
-				"unticked",
-				{
-					capabilities: {
-						collections: { media: { read: true, write: false } },
-					},
-				},
-			],
+			["trashed", () => ({ deletedAt: new Date().toISOString() })],
+			["narrowed", () => ({ preset: "read" })],
 		])(
-			"refuses a key %s after the grant was issued",
+			"refuses a connection %s after the grant was issued",
 			async (_label, change) => {
-				const key = await createKey(booted.payload, {
-					userId,
-					label: `changed-${_label}`,
-					capabilities: CAPABILITIES,
+				const { key, connectionId } = await seedConnection(booted.payload, {
+					preset: "editor",
 				});
 				const upload = await issue(
 					"createDocument",
 					createArgs("Changed"),
 					createMcpClient(booted, key),
 				);
-				const { docs } = await booted.payload.find({
-					collection: API_KEYS_SLUG as never,
-					where: { label: { equals: `changed-${_label}` } },
-					overrideAccess: true,
-				});
 
 				await booted.payload.update({
-					collection: API_KEYS_SLUG as never,
-					id: docs[0]!.id,
-					data: change,
+					collection: MCPX_CONNECTIONS_SLUG as never,
+					id: connectionId,
+					data: change(),
 					overrideAccess: true,
 				});
 
@@ -1023,11 +1017,9 @@ describe("uploads through MCP", () => {
 			expect((await fetchFile(download)).status).toBe(403);
 		});
 
-		it("refuses a key whose read was unticked after the grant was issued", async () => {
-			const key = await createKey(booted.payload, {
-				userId,
-				label: "download-unticked",
-				capabilities: CAPABILITIES,
+		it("refuses a connection that lost read after the grant was issued", async () => {
+			const { key, connectionId } = await seedConnection(booted.payload, {
+				preset: "editor",
 			});
 			const { id } = await createMedia(booted.payload, "Unticked");
 			const download = await issueDownload(
@@ -1035,22 +1027,11 @@ describe("uploads through MCP", () => {
 				id,
 				createMcpClient(booted, key),
 			);
-			const { docs } = await booted.payload.find({
-				collection: API_KEYS_SLUG as never,
-				where: { label: { equals: "download-unticked" } },
-				overrideAccess: true,
-			});
 
 			await booted.payload.update({
-				collection: API_KEYS_SLUG as never,
-				id: docs[0]!.id,
-				data: {
-					capabilities: {
-						collections: {
-							media: { read: false, write: false, publish: false },
-						},
-					},
-				},
+				collection: MCPX_CONNECTIONS_SLUG as never,
+				id: connectionId,
+				data: { preset: "pages-only" },
 				overrideAccess: true,
 			});
 

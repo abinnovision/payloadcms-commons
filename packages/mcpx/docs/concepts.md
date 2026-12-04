@@ -20,20 +20,19 @@ the same.
 | `duplicateDocument` | `collection`, `id`                                                                                             |
 | `validateDocument`  | `collection` + `id` or `global`, `locale?`                                                                     |
 | `publishDocument`   | `collection` + `id` or `global`, `locale?`, `expectedUpdatedAt?`                                               |
-| `deleteDocument`    | `collection`, `id`, `expectedUpdatedAt?`, `reason?`                                                            |
-| `runConfirmed`      | `ids`                                                                                                          |
+| `deleteDocument`    | `collection`, `id`, `expectedUpdatedAt?`                                                                       |
 
 `locale` is only present when the config has localization. `depth` defaults to 0 and is capped
 by `limits.maxDepth`; `limit` defaults to 10 and is capped by `limits.maxLimit`. `draft` defaults
 to `true`, so reads return the latest draft.
 
-`listCapabilities` is registered for every key, including one with nothing ticked. It returns the
-collections and globals the key may read or write, whether a collection can also be created in
-(`create`, which is `false` for an upload collection whose files MCP does not accept), draft and
-version settings, the id type, the configured locales, the limits in force and the custom tools
-the key may call. Collection and global descriptions from `admin.description` are included.
-What it reports, and what `tools/list` offers, is already narrowed to the user's Payload access;
-see [security.md](./security.md#capabilities).
+`listCapabilities` is registered for every connection, whatever its preset. It returns the
+collections and globals the connection may read or write, whether a collection can also be created
+in (`create`, which is `false` for an upload collection whose files MCP does not accept), draft and
+version settings, the id type, the configured locales, the limits in force and the custom tools the
+connection may call. Collection and global descriptions from `admin.description` are included. What
+it reports, and what `tools/list` offers, is already narrowed to the user's Payload access; see
+[security.md](./security.md#capabilities).
 
 Every input schema is strict. An unknown argument is refused by name.
 
@@ -99,8 +98,8 @@ The response carries the document's `id` (or the global's slug), `status` and `u
   field-level access denies the update. It is compared against the user's read; see
   [security.md](./security.md#privileged-reads).
 - `publishBlockersUnavailable`: the blocker check failed, so an empty list says nothing.
-- `adminUrl`: the document in the admin panel, opened in the written locale. It sits at the origin of
-  `serverURL`, else of the MCP request.
+- `adminUrl`: the document in the admin panel, opened in the written locale. It sits at the origin
+  of `serverURL`, else of the MCP request.
 - `previewUrl`: present when the entity sets `admin.preview` or a `livePreview` URL, in that order.
   The root `admin.livePreview` counts when it lists the slug. A relative URL is resolved against the
   same origin. A preview that throws or returns `null` is left out.
@@ -173,8 +172,8 @@ left out with `global`. JSON Schema cannot express these rules, so the handler e
 refusal names the argument and the slug.
 `findDocuments` and `createDocument` take collections only, since a global always exists.
 
-A global's checkboxes live under `capabilities.globals.<name>`, apart from
-`capabilities.collections.<name>`, so a global and a collection may share a name.
+A grant names a global under `capabilities.globals`, apart from `capabilities.collections`, so a
+global and a collection may share a name.
 
 `expectedUpdatedAt` works as for collections, since Payload adds `updatedAt` to every global,
 except on a global that has never been saved; see [limitations.md](./limitations.md#known-gaps).
@@ -214,10 +213,10 @@ one update and one version, and the draft guard decides where it lands as for an
 draft where the collection has drafts, where publishing switches the file, and live otherwise.
 
 `getDocument` with `download: true` reads a document of a readable upload collection as usual and
-adds `download: { url, method: "GET", headers, expiresAt }`. The GET to that URL with those
-headers returns the file, served by the collection's own `/file/:filename` endpoint as the key's
-user, so it works where `access.read` is not public. It does not combine with `path`, `versionId`
-or `diffFrom`.
+adds `download: { url, method: "GET", headers, expiresAt }`. The GET to that URL with those headers
+returns the file, served by the collection's own `/file/:filename` endpoint as the connection's
+user, so it works where `access.read` is not public. It does not combine with `path`, `versionId` or
+`diffFrom`.
 
 An upload collection without `upload.mimeTypes` stays patch-only: `createDocument` leaves it out
 of its `collection` enum and says why in its description. The requirements and refusals are in
@@ -234,16 +233,17 @@ of its `collection` enum and says why in its description. The requirements and r
 | `true`  | `true`    | writes land as drafts, and `publishDocument` is exposed | writes change the live document |
 
 Writing needs reading. `write: true`, `publish: true` or `delete` with `read: false` is refused at
-startup, a `write` left at its default follows `read`, and a key's `write` counts only when its
-`read` is ticked. A write-only key could not learn the schema or find an id, and what a patch
+startup, a `write` left at its default follows `read`, and a preset's `write` counts only with
+`read`. A write-only client could not learn the schema or find an id, and what a patch
 reports would reveal what it may not read.
 
 `publish: true` on an entity without drafts, or with `write: false`, is refused at startup. So is
 `publish: false` on an entity without drafts: every write there goes live, so set `write: false`
-instead. Left at its default, `publish` is derived off. Without drafts there is no draft stage, so a write changes live
-content; that is the only way an MCP write reaches live content apart from `publishDocument`.
-Where it happens, the `patchDocument` and `createDocument` descriptions name those slugs for the
-key in question, so a client is not told its writes are drafts when they are not.
+instead. Left at its default, `publish` is derived off. Without drafts there is no draft stage, so a
+write changes live content; that is the only way an MCP write reaches live content apart from
+`publishDocument`. Where it happens, the `patchDocument` and `createDocument` descriptions name
+those slugs for the connection in question, so a client is not told its writes are drafts when they
+are not.
 
 A draft guard enforces this on the Payload operation rather than in the tools, so custom tools
 that pass the MCP `req` are covered too. [security.md](./security.md#the-draft-guard) describes it
@@ -284,40 +284,28 @@ blocker carries its `locale`. Because the hooks run, it carries no `readOnlyHint
 ## Deleting
 
 `delete` is off by default and exists on collections only. Where a collection sets
-`delete: true` and the key has the `read` and `delete` checkboxes, `deleteDocument` asks to delete one
-document. It runs every check, deletes nothing and returns a `confirmation` with an `id`, a
-`principal`, a `url` and `expiresAt`. The `url` opens the key's own edit view in the admin panel,
-where the key's user approves or rejects the waiting calls, one by one or all at once. A client
-authenticated through a [Payload auth strategy](./integration.md#capabilities-from-a-payload-auth-strategy)
-gets no `url`: its user decides wherever the app offers the
-[confirmations endpoint](./integration.md#waiting-calls). Approving runs nothing: the
-client then passes the ids to `runConfirmed`, which answers each id in the order given with
-`done` and the call's result, `pending`, `skipped` and a `reason`, or `refused`. A batch cleanup
-is one `deleteDocument` call per document and one `runConfirmed` call for all of them.
+`delete: true` and the connection's preset grants `read` and `delete`, `deleteDocument` deletes one
+document. It is refused when the document is unknown, already in trash, changed since
+`expectedUpdatedAt` or not deletable by the user. It returns the `collection`, the `id` and
+`movedToTrash`. A batch cleanup is one `deleteDocument` call per document.
 
 On a collection with `trash: true` the document moves to trash, as the admin's own delete does.
 Without trash it is deleted permanently, and an upload collection's file leaves storage. Set
-`trash` on every collection exposed with `delete`. [security.md](./security.md#confirmations)
-describes what is checked when.
-
-`delete: "unattended"`, allowed only on a collection with `trash: true`, lets a key's Delete control
-be set to Trash as well as Approval. Where a key is set to it, `deleteDocument`
-runs the same checks and moves the document to trash at once, returning the delete result instead
-of a confirmation. The client has no argument to choose this: the key decides. Every other key,
-and every collection without it, still needs approval.
+`trash` on every collection exposed with `delete`. Nobody approves a delete: the preset and
+Payload's access decide. See [security.md](./security.md#deletes).
 
 ## Versions and diffs
 
-Version history has no checkbox of its own. It follows the key's read on a collection or global
+Version history has no switch of its own. It follows the connection's read on a collection or global
 that has Payload `versions`, with or without drafts. `findVersions` lists the history newest first:
 `versionId`, timestamps, `status`, `latest` and `autosave`, without bodies. It follows the `read`
 capability. The document's `read` access is checked first, then Payload's `readVersions`, which
 defaults to any logged-in user; see [security.md](./security.md#version-history).
 
-A key that reaches no entity with Payload `versions` has no `findVersions`, and `getDocument` has no
-`versionId` or `diffFrom`, so a call that passes them is rejected as an unknown argument. Once the
-key reaches one such entity, those two arguments are refused for any other slug with
-`"<slug>" does not expose version history.` `status` is only offered while the key reaches an
+A connection that reaches no entity with Payload `versions` has no `findVersions`, and `getDocument`
+has no `versionId` or `diffFrom`, so a call that passes them is rejected as an unknown argument.
+Once the connection reaches one such entity, those two arguments are refused for any other slug with
+`"<slug>" does not expose version history.` `status` is only offered while the connection reaches an
 entity with drafts, since only drafts give a version a status. On an entity without drafts,
 `findVersions` refuses it.
 

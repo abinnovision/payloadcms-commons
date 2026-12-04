@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { strategyUsers } from "../fixtures/security.js";
 
-import type { Booted, KeyCapabilities } from "./helpers/payload.js";
+import type { Booted } from "./helpers/payload.js";
+import type { McpxCapabilities } from "../../src/index.js";
 
 const CACHE_KEY = "mcpx-integration-tools-list";
 
@@ -15,7 +16,8 @@ const CACHE_KEY = "mcpx-integration-tools-list";
  */
 const SNAPSHOTS = "./__snapshots__/tools-list";
 
-const KEYS: Record<string, KeyCapabilities> = {
+// One preset per connection, named after it.
+const KEYS: Record<string, McpxCapabilities> = {
 	full: {
 		collections: {
 			pages: { read: true, write: true, publish: true },
@@ -26,7 +28,7 @@ const KEYS: Record<string, KeyCapabilities> = {
 			media: { read: true },
 		},
 		globals: {
-			siteSettings: { read: true, write: true, publish: true },
+			"site-settings": { read: true, write: true, publish: true },
 			banner: { read: true, write: true },
 		},
 	},
@@ -39,7 +41,7 @@ const KEYS: Record<string, KeyCapabilities> = {
 			snippets: { read: true },
 			media: { read: true },
 		},
-		globals: { siteSettings: { read: true }, banner: { read: true } },
+		globals: { "site-settings": { read: true }, banner: { read: true } },
 	},
 	"collections-only": {
 		collections: {
@@ -61,7 +63,7 @@ const KEYS: Record<string, KeyCapabilities> = {
 	/* No collection: createDocument, findDocuments and findVersions are left out. */
 	"globals-only": {
 		globals: {
-			siteSettings: { read: true, write: true, publish: true },
+			"site-settings": { read: true, write: true, publish: true },
 			banner: { read: true, write: true },
 		},
 	},
@@ -149,10 +151,23 @@ describe("tools/list and initialize", () => {
 					banner: true,
 				},
 				tools: [],
+				presets: Object.fromEntries(
+					Object.entries(KEYS).map(([name, capabilities]) => [
+						name,
+						{ label: name, capabilities },
+					]),
+				),
 			},
 		});
 
-		({ keys, userId } = await seedKeysFor(booted.payload, KEYS));
+		keys = {};
+
+		for (const preset of Object.keys(KEYS)) {
+			const seeded = await seedConnection(booted.payload, { preset });
+
+			keys[preset] = seeded.key;
+			userId = seeded.userId;
+		}
 	});
 
 	afterAll(async () => {

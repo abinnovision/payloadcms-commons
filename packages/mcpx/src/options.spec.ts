@@ -50,11 +50,13 @@ describe("normalizeOptions", () => {
 		const normalized = normalize({ collections: { pages: true } });
 
 		expect(normalized).toMatchObject({
-			apiKeysSlug: "mcpx-api-keys",
+			legacyApiKeysSlug: "mcpx-api-keys",
 			endpointPath: "/mcpx",
 			limits: { maxLimit: 25, maxDepth: 1 },
 			userCollection: "users",
+			presets: {},
 			tools: [],
+			exposeAll: false,
 		});
 		expect(normalized.serverInfo.name).toBe("payloadcms-mcpx");
 		expect(normalized.diagnostics).toBe(true);
@@ -85,7 +87,6 @@ describe("normalizeOptions", () => {
 					hasDrafts: true,
 					hasVersions: true,
 					delete: false,
-					deleteUnattended: false,
 					isUpload: false,
 					fieldName: "pages",
 				},
@@ -103,7 +104,6 @@ describe("normalizeOptions", () => {
 					hasDrafts: false,
 					hasVersions: false,
 					delete: false,
-					deleteUnattended: false,
 					isUpload: false,
 					fieldName: "tags",
 				},
@@ -162,7 +162,6 @@ describe("normalizeOptions", () => {
 					hasDrafts: true,
 					hasVersions: true,
 					delete: false,
-					deleteUnattended: false,
 					isUpload: true,
 					fieldName: "media",
 				},
@@ -185,7 +184,6 @@ describe("normalizeOptions", () => {
 					hasDrafts: true,
 					hasVersions: true,
 					delete: false,
-					deleteUnattended: false,
 					isUpload: false,
 					fieldName: "siteSettings",
 				},
@@ -198,7 +196,6 @@ describe("normalizeOptions", () => {
 					hasDrafts: false,
 					hasVersions: false,
 					delete: false,
-					deleteUnattended: false,
 					isUpload: false,
 					fieldName: "banner",
 				},
@@ -240,10 +237,6 @@ describe("normalizeOptions", () => {
 				false,
 				true,
 			]);
-			expect(normalized.confirmations).toBe(true);
-			expect(normalize({ collections: { pages: true } }).confirmations).toBe(
-				false,
-			);
 		});
 
 		it("keeps drafts apart from the version history", () => {
@@ -358,27 +351,32 @@ describe("normalizeOptions", () => {
 			).toThrow(/unknown option "delete".*read, write, publish\./);
 		});
 
-		it("accepts unattended deletes only on a collection with trash", () => {
+		it("refuses the removed unattended delete", () => {
 			const bins: CollectionConfig = { slug: "bins", trash: true, fields: [] };
-			const config = rawConfig([users, pages, tags, bins]);
+			const unattended: Record<string, unknown> = { delete: "unattended" };
 
-			expect(
-				normalize({ collections: { bins: { delete: "unattended" } } }, config)
-					.collections[0],
-			).toMatchObject({ delete: true, deleteUnattended: true });
 			expect(() =>
-				normalize({ collections: { tags: { delete: "unattended" } } }, config),
-			).toThrow(/Collection "tags" has delete: "unattended" but no trash/);
+				normalize(
+					{ collections: { bins: unattended } },
+					rawConfig([users, bins]),
+				),
+			).toThrow(/delete: "unattended", which was removed in 3\.0/);
 		});
 
-		it("refuses delete with a custom auth.resolve", () => {
-			expect(() =>
-				normalize({
-					collections: { tags: { delete: true } },
-					auth: { resolve: () => Promise.resolve(null) },
-				}),
-			).toThrow(/custom auth\.resolve/);
-		});
+		it.each([
+			["userCollection", "users", /admin user collection/],
+			["apiKeys", { slug: "keys" }, /legacyApiKeys\.slug/],
+			["auth", { resolve: () => null }, /withMcpxAuth/],
+		])(
+			"refuses the removed %s option and names the replacement",
+			(name, value, hint) => {
+				const raw: unknown = { collections: {}, [name]: value };
+				const options = raw as McpxPluginOptions;
+
+				expect(() => normalize(options)).toThrow(hint);
+				expect(() => normalize(options)).toThrow(/upgrading-to-30/);
+			},
+		);
 
 		it("refuses an option that is not a boolean", () => {
 			for (const name of ["read", "write", "publish"]) {
@@ -489,11 +487,17 @@ describe("normalizeOptions", () => {
 			normalize(
 				{
 					collections: { pages: { write: true } },
-					apiKeys: { slug: "pages" },
+					legacyApiKeys: { slug: "pages" },
 				},
 				config,
 			),
-		).toThrow(/already taken/);
+		).toThrow(/"pages" is reserved for mcpx/);
+		expect(() =>
+			normalize(
+				{ collections: {} },
+				rawConfig([users, { slug: "mcpx-connections", fields: [] }]),
+			),
+		).toThrow(/"mcpx-connections" is reserved for mcpx/);
 	});
 
 	it("refuses write on a collection without timestamps", () => {
@@ -549,7 +553,6 @@ describe("normalizeOptions", () => {
 				hasDrafts: false,
 				hasVersions: false,
 				delete: false,
-				deleteUnattended: false,
 				isUpload: false,
 				fieldName: "payloadFolders",
 			});
@@ -705,13 +708,37 @@ describe("normalizeOptions", () => {
 		).toThrow(/another exposed global already uses/);
 	});
 
-	it("requires an existing auth user collection", () => {
-		expect(() =>
-			normalize({ collections: {}, userCollection: "nope" }),
-		).toThrow(/does not exist/);
-		expect(() =>
-			normalize({ collections: {}, userCollection: "tags" }),
-		).toThrow(/not an auth collection/);
+	it("requires admin.user to be an existing auth collection", () => {
+		const withAdminUser = (user: string): Config => ({
+			...rawConfig(),
+			admin: { user },
+		});
+
+		expect(() => normalize({ collections: {} }, withAdminUser("nope"))).toThrow(
+			/does not exist/,
+		);
+		expect(() => normalize({ collections: {} }, withAdminUser("tags"))).toThrow(
+			/not an auth collection/,
+		);
+	});
+
+	it("acts as the first auth collection without admin.user", () => {
+		const members: CollectionConfig = {
+			slug: "members",
+			auth: true,
+			fields: [],
+		};
+
+		expect(
+			normalize({ collections: {} }, rawConfig([pages, members, users]))
+				.userCollection,
+		).toBe("members");
+	});
+
+	it("refuses a config without any auth collection", () => {
+		expect(() => normalize({ collections: {} }, rawConfig([pages]))).toThrow(
+			"mcpx needs an auth collection; add one or set admin.user",
+		);
 	});
 
 	it("validates custom tool names", () => {
@@ -740,11 +767,183 @@ describe("normalizeOptions", () => {
 		).toThrow(/capability field/);
 	});
 
-	it("enables the setup guide by default", () => {
-		expect(normalize({ collections: {} }).setupGuide).toBe(true);
-		expect(
-			normalize({ collections: {}, apiKeys: { setupGuide: false } }).setupGuide,
-		).toBe(false);
+	describe("oauth", () => {
+		const withServer = (overrides: Partial<Config> = {}): Config => ({
+			...rawConfig(),
+			serverURL: "https://cms.example.com",
+			...overrides,
+		});
+
+		it("is on by default with serverURL and the database KV, and off with false", () => {
+			const on = normalize({ collections: {} }, withServer());
+			const off = normalize({ collections: {}, oauth: false }, withServer());
+
+			expect([on.oauth, on.oauthOff]).toEqual([{}, undefined]);
+			expect([off.oauth, off.oauthOff]).toEqual([undefined, undefined]);
+		});
+
+		it("leaves the default off with a reason without a usable serverURL", () => {
+			expect(normalize({ collections: {} })).toMatchObject({
+				oauth: undefined,
+				oauthOff: expect.stringMatching(/oauth needs serverURL/),
+			});
+			expect(
+				normalize(
+					{ collections: {} },
+					withServer({ serverURL: "https://cms.example.com/" }),
+				),
+			).toMatchObject({
+				oauth: undefined,
+				oauthOff: expect.stringMatching(/origin without a path/),
+			});
+		});
+
+		it("leaves the default off with a reason where config.kv replaces the database KV", () => {
+			expect(
+				normalize(
+					{ collections: {} },
+					withServer({ kv: {} as unknown as NonNullable<Config["kv"]> }),
+				),
+			).toMatchObject({
+				oauth: undefined,
+				oauthOff: expect.stringMatching(/database KV adapter/),
+			});
+		});
+
+		it("refuses an explicit oauth without serverURL", () => {
+			expect(() => normalize({ collections: {}, oauth: {} })).toThrow(
+				/oauth needs serverURL/,
+			);
+		});
+	});
+
+	describe("presets", () => {
+		const preset = {
+			label: "Tags only",
+			capabilities: { collections: { tags: { read: true } } },
+		};
+
+		it("keeps the app presets", () => {
+			expect(
+				normalize({ collections: {}, presets: { "tags-only": preset } })
+					.presets,
+			).toEqual({ "tags-only": preset });
+		});
+
+		it.each([["Tags"], ["1tags"], ["tags_only"], [""]])(
+			"refuses the preset name %j",
+			(name) => {
+				expect(() =>
+					normalize({ collections: {}, presets: { [name]: preset } }),
+				).toThrow(/must match/);
+			},
+		);
+
+		it.each([["read"], ["write"], ["everything"]])(
+			"refuses the built-in name %s",
+			(name) => {
+				expect(() =>
+					normalize({ collections: {}, presets: { [name]: preset } }),
+				).toThrow(/reserved for a built-in preset/);
+			},
+		);
+
+		it("refuses a preset without a label or capabilities", () => {
+			const broken = { label: "" } as unknown as typeof preset;
+
+			expect(() => normalize({ collections: {}, presets: { broken } })).toThrow(
+				/needs a label and a capabilities object/,
+			);
+		});
+	});
+
+	describe("default exposure", () => {
+		const hidden: CollectionConfig = {
+			slug: "hidden-things",
+			admin: { hidden: () => true },
+			fields: [],
+		};
+		const internal: CollectionConfig = { slug: "payload-custom", fields: [] };
+		const untimed: CollectionConfig = {
+			slug: "untimed",
+			timestamps: false,
+			fields: [],
+		};
+		const config = rawConfig([users, pages, tags, hidden, internal, untimed]);
+
+		it("exposes every collection that is not auth, hidden or internal, and every global", () => {
+			const normalized = normalize({}, config);
+
+			expect(normalized.exposeAll).toBe(true);
+			expect(normalized.collections.map(({ slug }) => slug)).toEqual([
+				"pages",
+				"tags",
+				"untimed",
+			]);
+			expect(normalized.globals.map(({ slug }) => slug)).toEqual([
+				"site-settings",
+				"banner",
+			]);
+			expect(
+				normalized.collections.find(({ slug }) => slug === "pages"),
+			).toMatchObject({
+				read: true,
+				write: true,
+				publish: true,
+				delete: false,
+			});
+		});
+
+		it("exposes a collection without timestamps read-only with a note, where an explicit entry throws", () => {
+			const normalized = normalize({}, config);
+
+			expect(
+				normalized.collections.find(({ slug }) => slug === "untimed"),
+			).toMatchObject({ read: true, write: false });
+			expect(normalized.exposureNotes).toEqual([
+				expect.stringMatching(/"untimed" has timestamps disabled/),
+			]);
+			expect(() =>
+				normalize({ collections: { untimed: true } }, config),
+			).toThrow(/timestamps/);
+		});
+
+		it("keeps a set collections option exact, and exposes no global by default then", () => {
+			const normalized = normalize({ collections: { tags: true } }, config);
+
+			expect(normalized.collections.map(({ slug }) => slug)).toEqual(["tags"]);
+			expect(normalized.globals).toEqual([]);
+			expect(normalized.exposureNotes).toEqual([]);
+		});
+
+		it("keeps a set globals option exact", () => {
+			expect(
+				normalize({ globals: { banner: true } }, config).globals.map(
+					({ slug }) => slug,
+				),
+			).toEqual(["banner"]);
+		});
+
+		it("names collections added after mcpx ran", () => {
+			const normalized = normalize({}, config);
+			const late = reconcileOptions(
+				config,
+				{
+					collections: [
+						...normalized.collections.map(({ slug }) => ({ slug })),
+						{ slug: "late-posts" },
+						{ slug: "mcpx-connections" },
+						{ slug: "payload-preferences" },
+					],
+					globals: [],
+				} as unknown as SanitizedConfig,
+				normalized,
+			);
+
+			expect(late).toEqual([
+				expect.stringMatching(/"late-posts" was added after mcpx ran/),
+			]);
+		});
 	});
 
 	it("validates limits", () => {

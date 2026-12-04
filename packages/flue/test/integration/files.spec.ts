@@ -15,7 +15,6 @@ import {
 } from "vitest";
 
 import {
-	API_KEYS_SLUG,
 	bootPayload,
 	login,
 	mcpRpc,
@@ -106,7 +105,11 @@ const PLAIN: FlueAgentConfig = {
 	capabilities: { collections: { pages: { read: true } } },
 };
 
-const users: CollectionConfig = { slug: "users", auth: true, fields: [] };
+const users: CollectionConfig = {
+	slug: "users",
+	auth: { useAPIKey: true },
+	fields: [],
+};
 
 const pages: CollectionConfig = {
 	slug: "pages",
@@ -474,28 +477,25 @@ describe("chat files", () => {
 			expect(String(await threadOf(doc.id))).toBe(String(thread));
 		});
 
-		it("leaves an mcpx API key alone", async () => {
-			const created = await booted.payload.create({
-				collection: API_KEYS_SLUG,
-				data: {
-					label: "Own key",
-					user: owner.id,
-					enabled: true,
-					capabilities: { collections: { [UPLOADS]: { read: true } } },
+		it("leaves a native API key alone", async () => {
+			const apiKey = randomUUID();
+
+			await booted.payload.update({
+				collection: "users",
+				id: owner.id,
+				data: { enableAPIKey: true, apiKey },
+				overrideAccess: true,
+			});
+			const { body } = await mcpRpc(
+				booted,
+				apiKey,
+				"tools/call",
+				{
+					name: "findDocuments",
+					arguments: { collection: UPLOADS, limit: 25 },
 				},
-				overrideAccess: true,
-			});
-			const { apiKey } = await booted.payload.findByID({
-				collection: API_KEYS_SLUG,
-				id: created.id,
-				depth: 0,
-				overrideAccess: true,
-				showHiddenFields: true,
-			});
-			const { body } = await mcpRpc(booted, String(apiKey), "tools/call", {
-				name: "findDocuments",
-				arguments: { collection: UPLOADS, limit: 25 },
-			});
+				"users API-Key",
+			);
 			const result = body["result"] as {
 				content: { text: string }[];
 			};

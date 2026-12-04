@@ -1,5 +1,5 @@
 Call the tools in this order:
-1. listCapabilities: what this key may access.
+1. listCapabilities: what this connection may access.
 2. describeSchema: the fields.
 3. findDocuments or getDocument: the content and its "updatedAt".
 

@@ -146,7 +146,6 @@ describe("flue-threads", () => {
 				apiRoute: "/api",
 				endpointPath: "/flue",
 				threadsSlug: THREADS_SLUG,
-				mcpxEndpointPath: "/mcpx",
 			});
 			const filter = { kind: "chat", agent: EDITOR.slug, title } as const;
 

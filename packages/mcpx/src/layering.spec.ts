@@ -21,36 +21,32 @@ const LAYERS: Record<string, number> = {
 	"strategy.ts": 0,
 	"entity.ts": 0,
 	"define-tool.ts": 0,
+	"keys.ts": 0,
 	"capabilities.ts": 1,
 	"options.ts": 1,
+	"user-collection.ts": 1,
 	"schema/": 1,
 	"write/": 2,
-	"api-keys/": 2,
+	"connections/": 3,
+	"oauth/": 3,
 	"upload/": 2,
 	"leases/": 2,
+	"legacy/": 2,
 	"auth/": 3,
 	"tools/": 3,
 	"endpoint/": 4,
 	"plugin.ts": 5,
 	"index.ts": 5,
 	"local.ts": 5,
+	"migrations/": 5,
 };
 
 /**
  * `./admin` ships to the browser, so it stands outside the layering and may
- * reach only these, all plain data and pure functions. The list is written
- * twice more: the `no-restricted-imports` rule in eslint.config.ts, and the
- * walk src/admin/module-boundary.spec.ts expects. A change belongs in all
- * three.
+ * reach nothing else in src/. The `no-restricted-imports` rule in
+ * eslint.config.ts says the same.
  */
 const ADMIN = "admin/";
-const ADMIN_MAY_IMPORT = [
-	"api-keys/capability-matrix.ts",
-	"api-keys/confirmation-view.ts",
-	"api-keys/setup-guide.ts",
-	"capabilities.ts",
-	"i18n.ts",
-];
 
 const pathOf = (file: string): string => relative(here, file);
 
@@ -92,12 +88,9 @@ const forbiddenImports = (file: string, layer: number): string[] =>
 		.filter((target) => isAdmin(target) || (layerOf(target) ?? 0) > layer)
 		.map((target) => `${pathOf(file)} -> ${pathOf(target)}`);
 
-const forbiddenAdminImports = (
-	file: string,
-	allowed: string[] = ADMIN_MAY_IMPORT,
-): string[] =>
+const forbiddenAdminImports = (file: string): string[] =>
 	importsOf(file)
-		.filter((target) => !isAdmin(target) && !allowed.includes(pathOf(target)))
+		.filter((target) => !isAdmin(target))
 		.map((target) => `${pathOf(file)} -> ${pathOf(target)}`);
 
 describe("layer boundaries", () => {
@@ -108,9 +101,7 @@ describe("layer boundaries", () => {
 
 	it("names only files and directories that exist", () => {
 		expect(
-			[...Object.keys(LAYERS), ...ADMIN_MAY_IMPORT].filter(
-				(path) => !existsSync(resolve(here, path)),
-			),
+			Object.keys(LAYERS).filter((path) => !existsSync(resolve(here, path))),
 		).toEqual([]);
 	});
 
@@ -153,12 +144,9 @@ describe("layer boundaries", () => {
 		);
 	});
 
-	it("sees an admin import outside the allowed list", () => {
-		expect(
-			forbiddenAdminImports(
-				resolve(here, "admin", "capability-matrix.tsx"),
-				[],
-			),
-		).toContain("admin/capability-matrix.tsx -> capabilities.ts");
+	it("sees an import outside admin", () => {
+		expect(forbiddenAdminImports(resolve(here, "local.ts"))).toContain(
+			"local.ts -> plugin.ts",
+		);
 	});
 });

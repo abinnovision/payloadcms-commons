@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
@@ -22,22 +22,35 @@ describe("live writes", () => {
 					tags: true,
 				},
 				globals: { banner: true },
-			},
-		});
-
-		const { keys } = await seedKeysFor(booted.payload, {
-			live: {
-				collections: {
-					pages: { read: true, write: true },
-					tags: { read: true, write: true },
+				presets: {
+					live: {
+						label: "Live",
+						capabilities: {
+							collections: {
+								pages: { read: true, write: true },
+								tags: { read: true, write: true },
+							},
+							globals: { banner: { read: true, write: true } },
+						},
+					},
+					"drafts-only": {
+						label: "Drafts only",
+						capabilities: {
+							collections: { pages: { read: true, write: true } },
+						},
+					},
 				},
-				globals: { banner: { read: true, write: true } },
 			},
-			draftsOnly: { collections: { pages: { read: true, write: true } } },
 		});
 
-		live = createMcpClient(booted, keys.live);
-		draftsOnly = createMcpClient(booted, keys.draftsOnly);
+		live = createMcpClient(
+			booted,
+			(await seedConnection(booted.payload, { preset: "live" })).key,
+		);
+		draftsOnly = createMcpClient(
+			booted,
+			(await seedConnection(booted.payload, { preset: "drafts-only" })).key,
+		);
 	});
 
 	afterAll(async () => {

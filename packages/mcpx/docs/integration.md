@@ -7,9 +7,9 @@ The plugin mounts the MCP endpoint at `endpoint.path` below Payload's API route,
 every request builds a fresh server, and no session is kept between requests. `GET` and `DELETE`
 on the same path answer 405.
 
-A request without a valid key or auth attached by a Payload auth strategy gets HTTP 401 with
-JSON-RPC code `-32001` and a `WWW-Authenticate: Bearer` header. The size limits are listed in
-[security.md](./security.md#limits).
+A request that no Payload auth strategy authenticated for MCP gets HTTP 401 with JSON-RPC code
+`-32001` and a `WWW-Authenticate: Bearer` header. With OAuth on, the header links the resource
+metadata. The size limits are listed in [security.md](./security.md#limits).
 
 ## Diagnostics
 
@@ -18,32 +18,49 @@ By default the server reports the repository as `websiteUrl` in its server info,
 repository and the issue tracker. A client can use it to file a useful bug report.
 `diagnostics: false` removes both.
 
+## What is exposed
+
+Without `collections`, the plugin exposes every collection that is not an auth collection, not
+`admin.hidden` (a function counts as hidden), not `payload-*` and not one of mcpx's own, plus every
+global that is not hidden. Each gets `read`, `write` and `publish` where the entity supports them,
+and never `delete`. An entity or operation the plugin cannot serve, such as a collection with
+`timestamps: false`, is skipped or reduced with one `info` line at startup instead of failing it.
+
+With `collections` set, it is an exact allow-list, and a mistake in it fails startup. `globals`
+then defaults to none. Set `globals` as well to expose some.
+
+Exposure is computed when the plugin runs. The plugin has `order: 100`, so it sees the collections
+of every plugin that runs before it. A collection added by a plugin with `order` above 100 is not
+exposed, because it has no draft guard; `onInit` logs such collections once. Give that plugin a
+lower `order` or list nothing for it.
+
 ## Startup validation
 
 The plugin checks its options when Payload builds the config and throws `InvalidConfiguration`
 for any of these:
 
-- a collection, global or user collection slug that does not exist, or a user collection that is
-  not an auth collection;
-- an exposed auth collection, read included, since its documents carry credentials such as the
-  decrypted Payload API key of every user;
-- an exposed `payload-*` collection or global other than Payload 3's folder collection, or the key
-  collection itself;
-- the removed `folders` option, see [Upgrading to 3.0](#upgrading-to-30);
+- a collection or global slug that does not exist, or an auth collection exposed under
+  `collections`, read included, since its documents carry credentials such as the decrypted
+  Payload API key of every user;
+- no auth collection and no `admin.user`: mcpx acts as the admin user collection, and Payload adds
+  its default `users` only after plugins ran;
+- an exposed `payload-*` collection or global other than Payload 3's folder collection, or an
+  mcpx collection;
+- a collection that already uses the `mcpx-connections` slug or the legacy key slug, or a user
+  collection with a field named `mcpxConnections`;
+- a removed option: `userCollection`, `apiKeys`, `auth` or `folders`, see
+  [Upgrading to 3.0](#upgrading-to-30);
 - an exposed Payload 3 folder collection that Payload does not add, because no collection has
   `folders: true`, or that has auth, trash, upload or versions from `folders.collectionOverrides`,
   checked in `onInit`;
 - `delete` on a folder collection, since deleting a folder also deletes its subfolders with full
   access; on Payload 4 this covers every collection with `folders`, `tags` or `hierarchy`, checked
   in `onInit`;
-- a key collection slug that another collection already uses;
 - an entity value that is not `true` or an object, including `false` (remove the entry to hide the
   entity), and an object key other than `read`, `write`, `publish` and, on a collection,
   `delete`;
 - a `read`, `write`, `publish` or `delete` value that is not `true` or `false`, including the
-  old `write: "draft"` and `write: "live"`, apart from `delete: "unattended"`;
-- `delete: "unattended"` on a collection without `trash: true`, since a delete without approval
-  must only move to trash;
+  old `write: "draft"` and `write: "live"` and the removed `delete: "unattended"`;
 - `publish: true` on an entity without `versions.drafts`, or with `write: false`;
 - `write: true`, `publish: true` or `delete` on an entity with `read: false`, since each needs read;
 - `publish: false` on an entity without `versions.drafts`, since every write there goes live;
@@ -52,91 +69,100 @@ for any of these:
   `experimental.localizeStatus` is on, which is not supported yet;
 - two exposed collections, or two exposed globals, whose slugs map to the same camelCase
   capability name;
+- a preset name that does not match `^[a-z][a-z0-9-]*$`, is `read`, `write` or `everything`, or
+  lacks a `label` and a `capabilities` object;
 - a custom tool name that does not start with a letter, holds anything other than letters and
   digits, repeats another, or reuses a builtin name;
 - `limits.maxLimit` below 1 or `limits.maxDepth` below 0, or either not an integer;
-- `delete: true` together with `auth.resolve`, since approval lives on the key document.
+- an `oauth` object without a `serverURL` that is a bare origin, and, in `onInit`, a replaced
+  database KV adapter.
 
-## API keys
+With the OAuth default, a missing or malformed `serverURL`, or a replaced KV adapter, does not fail
+startup: OAuth stays off and `onInit` logs one warning with the reason. Set `oauth: false` to
+silence it. An `oauth.secret` under 32 characters fails the config build, with an error from the
+OAuth library.
 
-Keys live in the `mcpx-api-keys` collection, shown in the admin panel under MCP > API Keys. Each
-key has a label, an `enabled` checkbox, an optional expiry, the user it acts as, the key itself,
-the time it was last used and its capability checkboxes.
+## Connections
 
-The key is generated on create: 32 random bytes, base64url encoded. It is stored encrypted with
-Payload's secret, next to an HMAC index used for lookup, the same way Payload stores its own API
-keys. Anyone who may read the key document sees the plaintext; by default that is the user who
-created it. A key is bound to the user who created it, and that binding cannot be changed.
-Unticking `enabled` refuses the key without deleting it.
+Every client that reaches MCP is a row in the `mcpx-connections` collection, shown in the admin
+panel under MCP > MCP Connections. The row says who the client acts as, how it connected, and
+what it may do. It also lists in a join field `mcpxConnections` on the user's own document.
 
-A key with `expiresAt` set is refused from that time on. Leave it empty for a key that never
-expires. `lastUsedAt` is read-only and set by the default key lookup on a successful request, at
-most once an hour, so a key that no longer shows recent use is a candidate for removal. The write
-also moves the key's `updatedAt`. A custom `auth.resolve` that does not call `resolveDefault`
-replaces this lookup, so it owns the expiry check and the `lastUsedAt` bookkeeping itself.
+| Field        | Meaning                                                                         |
+| ------------ | ------------------------------------------------------------------------------- |
+| `user`       | The user the client acts as. Read-only.                                         |
+| `source`     | `oauth`, `apiKey`, or `legacyKey` (a migrated 2.x key). Read-only.              |
+| `name`       | A label. For OAuth it is the client's name, for a native key "Payload API key". |
+| `preset`     | What the client may do, by name. See [Presets](#presets).                       |
+| `expiresAt`  | Optional. The connection is refused from then on.                               |
+| `lastUsedAt` | Read-only, updated at most once an hour.                                        |
 
-By default, users read, update and delete only their own keys. Use
-`apiKeys.overrideCollection` to change that, for example to let admins manage all keys, or to add
-fields. [security.md](./security.md#who-can-create-keys) shows how to restrict who may create
-keys.
+Users read and update only their own connections. Nobody creates a row by hand: OAuth consent and
+the first request with a Payload API key do. Trashing a row cuts the client off.
 
-### The capability matrix
+### Payload API keys
 
-The capabilities sit in their own tab on the key form. The checkboxes render as one table per
-namespace (collections, globals, tools), side by side where the form is wide enough. A row names
-the entity by its admin label, in the admin's language, with the slug beneath. It carries an
-Access control with the segments None, Read, Write and Publish, where each level includes the ones
-before it, and on collections a Delete checkbox. Each control explains itself in a tooltip. The
-"All" row above the entities offers the same controls and applies a pick to every row, capped at
-what each row exposes. While rows differ, it selects nothing. The tools table keeps a checkbox per
-tool.
+For clients that cannot run OAuth, such as a script or a headless agent, use Payload's own API key
+support on the admin user collection. mcpx documents this and does not enable it, because enabling
+`useAPIKey` also lets that key call Payload's REST and GraphQL API:
 
-A checked Delete shows a shield beside it. The shield on means the key's user approves each
-delete. Clicking it off moves documents to trash without approval, which is only possible where
-the collection sets `delete: "unattended"`; elsewhere the shield stays on. The "All" row has no
-shield, so no single click turns a whole namespace unattended.
+```ts
+{
+  slug: "users",
+  auth: { useAPIKey: true },
+  fields: [/* ... */],
+}
+```
 
-A segment the config does not expose is left out, so a `write: false` collection reads as a config
-decision rather than a refusal. Each grant needs the one before it: `publish` needs `write`, and
-`write` and `delete` need `read`. Checking Delete on a row without access raises it to Read, and
-setting access to None clears the delete. The Delete column appears only where a collection enables
-delete. The controls write the stored checkboxes, the same `read`, `write`, `publish`, `delete`
-and `deleteUnattended` flags.
+A user enables their key in their user document and sends it in Payload's header format:
 
-### Waiting calls
+```
+Authorization: users API-Key <key>
+```
 
-Where a collection sets `delete: true`, a saved key lists the calls waiting for approval above
-its tabs: one table per tool, a row per call with the collection, the document and a link to it,
-whether it moves to trash or is permanent, and the reason the client gave. The title is the
-published one, with the latest draft's title added where it differs, and the row names the
-document's status. Each row has Approve
-and Reject, and the footer approves or rejects every listed call. The `url` of a confirmation
-opens this view with its row highlighted. Nothing is listed while no call waits, and a decision
-never touches the key's form, so the key is not marked modified.
+`users` is the slug of the admin user collection. Saving a user with an API key creates the user's
+connection with the `read` preset, in the same transaction as the save, so the owner can raise it
+on the connection's edit view before the client connects. A key saved before mcpx did this gets
+its connection on its first MCP request instead. Payload allows one key per user, so a user has one
+headless client. Other sources of the key, and keys of a collection other than the admin user
+collection, get 401.
 
-The list and the decisions go through the confirmations endpoint with the admin session, so
-another UI can offer the same decisions:
+Deleting the row moves it to trash and MCP refuses the key, but the key still works on REST and
+GraphQL; to revoke a leaked key, regenerate or disable it in Payload. A trashed row is never
+re-created, and restoring it resets it to `read`. The key cannot manage its own row: its owner, a
+service user included, does that signed in to the admin panel. See
+[Connections](./security.md#connections).
 
-- `GET {routes.api}{endpoint.path}/confirmations?principal=<principal>&confirmation=<id>` lists
-  the pending calls of a principal as `{ confirmations: [{ handle, tool, group, highlighted,
-summary }] }`. `confirmation` is optional and marks the call with that id as highlighted.
-- `POST {routes.api}{endpoint.path}/confirmations` with `Content-Type: application/json` (else 415) and the body `{ principal, handles, decision }`, where `decision` is `"approved"` or `"rejected"` and
-  `handles` holds at most 50 handles from the list, answers `{ decided: [handle] }` with the
-  handles it changed.
+### Presets
 
-The principal is the key id as a string for a key, or the `principal` of a confirmation a
-strategy's client received. Only the user who requested a call sees and decides it, and a request
-whose user carries attached MCP auth gets 403. For a key principal, the session user must also own
-the key.
+A preset is a named set of capabilities, capped by the config and then by the user's Payload
+access. Three are built in:
 
-### Connect a client
+- `read`: read on every exposed collection and global;
+- `write`: also write and publish;
+- `everything`: also delete, and every custom tool.
 
-Saved keys have a "Connect a client" button next to Save. It opens a drawer showing the endpoint
-URL, the `Authorization` header and ready-to-paste configuration for Claude Code and Claude
-Desktop, with the key filled in and a copy button on each block. The button appears only once the
-key exists. The URL uses `serverURL` when the config sets one, and the browser's origin otherwise.
+Define more under `presets`, keyed by a name that matches `^[a-z][a-z0-9-]*$`:
 
-`apiKeys.setupGuide: false` removes the button.
+```ts
+mcpxPlugin({
+  presets: {
+    "tags-only": {
+      label: "Tags only",
+      capabilities: {
+        collections: { tags: { read: true, write: true } },
+        tools: { myCustomTool: true },
+      },
+    },
+  },
+});
+```
+
+`capabilities` takes the same shape as a strategy's, see
+[Capabilities from a Payload auth strategy](#capabilities-from-a-payload-auth-strategy). A
+connection stores only the name, so adding or removing a preset needs no migration. A connection
+whose preset was removed is refused with 401 and one warning in the log until its owner picks
+another.
 
 ### Connecting other clients
 
@@ -152,35 +178,159 @@ Claude Desktop cannot send headers itself, so it goes through `mcp-remote`:
         "mcp-remote",
         "http://localhost:3000/api/mcpx",
         "--header",
-        "Authorization: Bearer <key>"
+        "Authorization: users API-Key <key>"
       ]
     }
   }
 }
 ```
 
-To try the endpoint by hand, run `npx @modelcontextprotocol/inspector` and choose the Streamable
-HTTP transport with the same URL and header.
+Without the `--header` pair, `mcp-remote` connects through OAuth. To try the endpoint by hand, run
+`npx @modelcontextprotocol/inspector` and choose the Streamable HTTP transport with the same URL.
 
 ### Admin components
 
-The key form renders the capability matrix and the setup guide from
-`@abinnovision/payloadcms-mcpx/admin`, and the waiting calls where a collection sets
-`delete: true`, so they must be in the import map:
+The consent view comes from `@abinnovision/payloadcms-mcpx/admin`, so it must be in the import
+map:
 
 ```sh
 payload generate:importmap
 ```
 
-Without those entries Payload logs a missing-component error and renders nothing in their place.
-Without the setup guide entry, the key form loses its "Connect a client" button. Without the matrix
-entry, it loses the capability editor, so no key can be granted anything from the admin panel. The
+Without the entry the OAuth consent page is blank and no client can connect through OAuth. The
 endpoint is unaffected.
+
+## OAuth
+
+OAuth is on by default. MCP clients connect without a pasted key: the user signs in to the admin
+panel, picks a preset, and the client receives its own tokens.
+
+```ts
+export default buildConfig({
+  serverURL: process.env.SERVER_URL, // for example "https://cms.example.com"
+  admin: { user: "users" },
+  plugins: [
+    mcpxPlugin({
+      // oauth: false, // turns it off
+      // oauth: { secret: process.env.MCPX_OAUTH_SECRET, clientMetadataHosts: ["claude.ai"] },
+    }),
+  ],
+});
+```
+
+| Option                      | Default                         | Description                                                                    |
+| --------------------------- | ------------------------------- | ------------------------------------------------------------------------------ |
+| `oauth.secret`              | derived from the Payload secret | Seals the OAuth state. At least 32 characters.                                 |
+| `oauth.clientMetadataHosts` | any host                        | Hosts allowed to serve client metadata documents, for example `["claude.ai"]`. |
+
+It turns on when `serverURL` is a bare origin and Payload's database KV adapter is in use. Without
+those it stays off and `onInit` logs one warning with the reason. An `oauth` object turns it on
+explicitly and fails startup on a bad `serverURL`.
+
+Turning it on adds public endpoints, reachable without authentication. Paths below the API route,
+with the default `endpoint.path`:
+
+- `/mcpx/oauth/authorize`, `/token`, `/register`, `/revoke` and `/jwks`;
+- `/mcpx/oauth/.well-known/openid-configuration`, the authorization server metadata;
+- `/mcpx/oauth/.well-known/oauth-protected-resource`, the resource metadata;
+- `/mcpx/oauth/decide`, which the consent view posts to.
+
+Clients find everything from the MCP endpoint's 401: its `WWW-Authenticate` header links the
+resource metadata, which names the authorization server. Registration stores nothing: the client's
+data is sealed into its `client_id`. Fetches of client metadata documents share a global rate
+limit, and a row is written only after a signed-in user consents. The consent view is the admin
+view `/admin/mcp/authorize`. A client signing out can post its access or refresh token to
+`/revoke`, advertised as `revocation_endpoint`, which trashes the connection.
+
+### Requirements
+
+- `serverURL` set to a bare origin, without a path or trailing slash. The plugin checks it when
+  Payload builds the config, so it must also be set for every Payload CLI command
+  (`payload migrate:create`, `payload generate:importmap`, `payload generate:types`) and for
+  `next build`, in CI included.
+- Payload's database KV adapter, the default. A config that replaces `kv` turns the default off,
+  and an `oauth` object with it fails in `onInit`.
+- The `mcpx-connections` collection. On Postgres and SQLite, create its migration with
+  `payload migrate:create` and run it. Mongo needs no migration, but its connection writes are not
+  covered by CI.
+- The consent view in the import map. Rerun `payload generate:importmap`; without it the view is
+  blank.
+
+The consent view and the login are the admin user collection's.
+
+### OAuth connections
+
+Each approved consent creates one `oauth` row in `mcpx-connections`. Connecting the same client
+again creates another row, so there is one row per consent. Users see and change only their own
+connections. Delete a connection to revoke it: OAuth rows are the only ones that can be deleted
+permanently, and trashing one clears its tokens at once.
+
+The consent view offers the built-in presets and every app preset, as the config currently
+defines them.
+
+An access token lives 1 hour and a refresh token 30 days. Each refresh issues a new pair and
+starts the 30 days again, so a client used at least once a month stays connected. A connection
+unused for 30 days, or past its `expiresAt`, is refused, and deleted by the next purge, which runs
+when a connection is issued or refreshed. The purge touches only OAuth rows, trashed ones
+included, never a native-key row. `lastUsedAt` is updated on refresh, so it lags real use by up to
+an hour.
+
+### Cross-site connects
+
+Hosted clients, such as a web app on another domain, open `/authorize` from their own site.
+Payload drops its auth cookie on that cross-site request, so the user is asked to log in on every
+connect, even with an admin session. After the login, the flow completes.
+
+### Optional: root well-known paths
+
+Clients find the metadata below the issuer without any extra route. Clients that only try the
+root paths of RFC 8414 and RFC 9728 can be served with a rewrite in `next.config`:
+
+```ts
+const nextConfig = {
+  async rewrites() {
+    return [
+      {
+        source: "/.well-known/oauth-authorization-server/api/mcpx/oauth",
+        destination: "/api/mcpx/oauth/.well-known/openid-configuration",
+      },
+      {
+        source: "/.well-known/oauth-protected-resource/api/mcpx",
+        destination: "/api/mcpx/oauth/.well-known/oauth-protected-resource",
+      },
+    ];
+  },
+};
+```
+
+### Optional: framing headers
+
+The plugin cannot set headers on an admin view. To keep the consent view out of frames, add them
+in `next.config`:
+
+```ts
+const nextConfig = {
+  async headers() {
+    return [
+      {
+        source: "/admin/mcp/authorize",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        ],
+      },
+    ];
+  },
+};
+```
+
+Do not add `form-action` to that policy, and do not set `Referrer-Policy: no-referrer` on the
+admin. See [security.md](./security.md#oauth).
 
 ## Capabilities from a Payload auth strategy
 
 A Payload auth strategy on the user collection can hand capabilities to the endpoint, for example
-to authenticate an agent with a short-lived token instead of an API key. The strategy returns its
+to authenticate an agent with a short-lived token instead of a connection. The strategy returns its
 user through `withMcpxAuth`, with a principal and the capabilities it grants:
 
 ```ts
@@ -217,67 +367,31 @@ const agentStrategy: AuthStrategy = {
 };
 ```
 
-Add it to the user collection's `auth.strategies`. Payload runs it before any endpoint, so the MCP
-endpoint finds the attached auth on `req.user` and acts as that user. On Payload 3 the strategy
-sets `_strategy` itself.
+Add it to the admin user collection's `auth.strategies`. Payload runs it before any endpoint, so the
+MCP endpoint finds the attached auth on `req.user` and acts as that user. On Payload 3 the strategy
+sets `_strategy` itself. This is also the way to move 2.x `auth.resolve` logic: a strategy replaces
+the resolver.
 
 - `capabilities` is keyed by collection slug, global slug and tool name, and takes `read`,
-  `write`, `publish` and `delete` per entity. The config caps it as it caps a key.
-  `deleteUnattended` cannot be granted, so every delete waits for approval.
-- `principal` binds confirmations and upload grants. It must match
-  `^[a-z][a-z0-9-]*:[A-Za-z0-9_-]+$`, such as `agent:42`. Keep it stable for as long as approvals
-  should carry over, for example per conversation rather than per token. Name the source before
-  the colon after what issues it, such as `agent` or `flue-thread`, never something that reads as
-  a document id: logs and UIs show key principals as bare ids, and a source like `42` would read
-  as one.
-- A `deleteDocument` confirmation carries `id` and `principal` but no `url`. Your UI lists and
-  decides it through the [confirmations endpoint](#waiting-calls) with the user's session, which
-  must not carry the strategy's credential.
+  `write`, `publish` and `delete` per entity. The config caps it as it caps a preset.
+- `principal` binds upload grants. It must match `^[a-z][a-z0-9-]*:[A-Za-z0-9_-]+$`, such as
+  `agent:42`. Keep it stable for as long as a grant should carry over, for example per
+  conversation rather than per token. Name the source before the colon after what issues it, such
+  as `agent` or `flue-thread`. The `connection:` prefix is reserved for connections, and a
+  strategy that attaches it is refused and logged.
 - The upload PUT and download GET of a strategy's grant must send the strategy's credential again,
   so Payload resolves the same principal and user on them.
-- The strategy's user cannot use the API key collection, the confirmations endpoint refuses it,
-  and `strategyAuthOf(req.user)` tells your own code whether a request carries attached auth.
+- The strategy's user cannot use the connections collection. `strategyAuthOf(req.user)` tells your
+  own code whether a request carries attached auth.
 - The strategy's credential authenticates Payload's REST and GraphQL API as well, under the
   user's access control but outside the plugin's capabilities and draft guard. Guard it like a
   session.
 
-`req.context.mcpx` carries the principal and no `apiKeyId` on such a request.
+`req.context.mcpx` carries the principal on such a request.
 
-## Custom key resolution
-
-`auth.resolve` replaces the default lookup. It receives the request and `resolveDefault`, which
-runs the default lookup (attached strategy auth, then the bearer key), and returns an
-`McpxAuthResult` or `null` for a 401:
-
-```ts
-mcpxPlugin({
-  collections: { pages: true },
-  auth: {
-    resolve: async ({ req, resolveDefault }) => {
-      const result = await resolveDefault();
-
-      if (result) {
-        req.payload.logger.info(
-          `MCP request as ${String(result.apiKeyId ?? result.principal)}`,
-        );
-      }
-
-      return result;
-    },
-  },
-});
-```
-
-`McpxAuthResult` carries `user` (with its `collection`), either `apiKeyId` or `principal`, and
-`capabilities`, the capability group as stored on a key document. The capabilities still pass
-through the config, so a resolver cannot grant what the config does not expose. A result whose
-user has no `id` or is not from the user collection, or that has neither an `apiKeyId` nor a
-`principal` matching `^[a-z][a-z0-9-]*:[A-Za-z0-9_-]+$`, or both, is answered with 401. Do not
-authenticate from `req.user`; see [security.md](./security.md#custom-tools-and-custom-auth).
-
-The handler stamps `req.context.mcpx` with the principal, the key id where a key authenticated,
-and the resolved capabilities.
-`isMcpxRequest(req)` reads that stamp, so your own hooks can tell an MCP write from any other.
+mcpx also registers a strategy, `mcpx`, on the admin user collection for OAuth tokens (and 2.x
+keys until 4.0). It authenticates only requests that mcpx's own endpoint handlers marked, so an
+OAuth token never authenticates Payload's REST or GraphQL API.
 
 ## In-process client
 
@@ -303,17 +417,123 @@ const result = await client.callTool({ name: "getDocument", arguments: { ... } }
 await client.close();
 ```
 
-`capabilities` is keyed by collection slug, global slug and tool name, and takes `read`, `write`
-and `publish` per entity. The config caps it as it caps a key, so anything the config does not
-expose is ignored. Writes are drafts where the key's would be, and `req.context.mcpx` is stamped
-without a key id.
+`capabilities` takes the same shape as a strategy's. The config caps it as it caps a preset, so
+anything the config does not expose is ignored. Writes are drafts where a connection's would be,
+and `req.context.mcpx` is stamped without a principal.
+A grant with `delete: true` offers `deleteDocument`, which deletes without an approval step.
 
 The caller vouches for `user`: nothing authenticates it, and Payload's access control runs as that
 user. `user` must be from the user collection, carry its `collection` and have an `id`. Without a
-key there is nothing to approve or upload against, so `deleteDocument`, `runConfirmed` and file
-uploads are unavailable. Call `getPayload` first, as the client needs the plugin initialized.
+connection there is nothing to upload against, so file uploads are unavailable. Call `getPayload`
+first, as the client needs the plugin initialized.
 
 ## Upgrading to 3.0
+
+### Upgrading from 2.x
+
+3.0 replaces API keys with connections and authenticates only through Payload auth strategies.
+Existing keys keep working until 4.0 and are copied into connections by a migration. Do these in
+order:
+
+1. **Stay on Payload 3 until the migration ran.** 2.1.0 supports only Payload 3. Upgrade mcpx on
+   Payload 3, migrate, and only then move to Payload 4.
+2. **Upgrade the package** and remove the removed options: `userCollection`, `apiKeys`,
+   `auth.resolve` and `delete: "unattended"`. See the table below. If the config sets `apiKeys.slug`
+   or `apiKeys.overrideCollection`, move them to `legacyApiKeys: { slug, overrideCollection }`
+   before generating any migration; the old `apiKeys` option is refused at startup. The old
+   collection stays as a hidden, read-only table, so the schema migration does not drop its data.
+   Leave `legacyApiKeys` out when the slug was the default `mcpx-api-keys` and nothing was
+   overridden.
+3. **Create the schema migration.** Mongo has no schema migration and skips this step:
+
+   ```sh
+   payload migrate:create mcpx-connections
+   ```
+
+   It adds `mcpx_connections` and leaves the legacy table alone. Check that it drops nothing from
+   the legacy table.
+
+4. **Create a blank data migration** that sorts after it:
+
+   ```sh
+   payload migrate:create mcpx-legacy-keys
+   ```
+
+   Replace its body with a re-export:
+
+   ```ts
+   export { up, down } from "@abinnovision/payloadcms-mcpx/migrations";
+   ```
+
+   Make sure `migrations/index.ts` lists it, since `prodMigrations` imports that file.
+
+5. **Run `payload migrate`.**
+6. Regenerate the import map and types: `payload generate:importmap`, `payload generate:types`.
+
+`up` copies each enabled, unexpired 2.x key into a `legacyKey` connection through the local API,
+inside the migration's transaction. It logs each row, warns for each row whose rights it had to
+widen or narrow, and logs a summary. A key maps to the smallest preset that covers it: any custom
+tool or `delete` gives `everything`, else `write` or `publish` gives `write`, else `read`. Disabled
+and expired keys are skipped and logged. Running `up` again copies nothing, trashed slots included.
+Run the migration before changing `collections`, `globals` or `tools`: removing an entity drops its
+checkbox column, and unsetting `collections` drops them all. The mapping reads a dropped column as
+unticked, so a changed config can narrow a copied key and never widen it.
+
+`down` deletes exactly the connections that `up` copied, and nothing else. OAuth and native-key
+connections made after the upgrade stay. Preset edits made on copied rows are lost. Rows an owner
+trashed stay in trash, so a revoked key is never re-created.
+
+To cut off a migrated 2.x key, trash its connection rather than setting its `expiresAt`: `down`
+then `up` copies every untrashed key again from its 2.x row, and the expiry is lost.
+
+Until 4.0, a 2.x key works as a bearer token (`Authorization: Bearer <key>`) once its row exists,
+and logs one deprecation warning per row per process. A bearer key with no row gets 401 and a
+log line asking for the migration. 4.0 removes the legacy collection, the `legacyKey` source and
+`legacyApiKeys`. Move clients to OAuth or to a Payload API key before then.
+
+What else changes for your users:
+
+- **Every Payload API key gains read-only MCP.** Each key on the admin user collection gets a
+  connection at `read` when its user is saved, or on its first MCP request for a key saved before
+  the upgrade. Owners raise it on the connection. Hosts that do not want this keep `useAPIKey` off
+  until users are informed.
+- **One headless client per user**, since Payload allows one key per user.
+- **Upload grants are orphaned.** A grant's principal changed from the key id to
+  `connection:<id>`. Grants expire on their own, within 5 minutes. The per-client limit messages
+  say "This client" instead of "This key".
+- **OAuth is on by default** when `serverURL` and the database KV are present. This adds public
+  endpoints: the authorization server and resource metadata, `register`, `authorize`, `token`,
+  `revoke`, `jwks` and `decide`, under `{routes.api}{endpoint.path}/oauth`. Set `oauth: false` to keep it
+  off. See [OAuth](#oauth).
+- **The `mcpx-grants` collection never shipped**, so there is nothing to migrate from it.
+- **Deletes run without approval.** 3.0 removed the confirmation step, the confirmations endpoint,
+  the waiting-calls panel and `runConfirmed`, and pending confirmations are dropped. A connection
+  whose preset grants `delete` deletes directly. `deleteDocument` no longer takes `reason` and
+  returns `{ collection, id, movedToTrash }`. `delete: "unattended"` is refused at startup, and the
+  migration drops the unattended flag from copied keys and logs it.
+- **Deleting a connection moves it to trash**, and only OAuth connections can be deleted
+  permanently. Restoring a native-key connection brings it back at `read`.
+- **Deleting a user removes their connections first.** 2.x could not delete a user who had keys on
+  Postgres.
+- **The setup guide drawer and the capability matrix are gone**, and with them the stored
+  checkboxes. Code-defined presets replace them.
+- **`collections` is optional.** Unset exposes every exposable collection and global with `read`,
+  `write` and `publish`. A set `collections` stays an exact allow-list, so existing configs do not
+  widen.
+
+| 2.x                                          | 3.0                                                            |
+| -------------------------------------------- | -------------------------------------------------------------- |
+| `userCollection`                             | removed; `admin.user`, else the first auth collection          |
+| `apiKeys.slug`, `apiKeys.overrideCollection` | `legacyApiKeys.slug`, `legacyApiKeys.overrideCollection`       |
+| `apiKeys.setupGuide`                         | removed                                                        |
+| `auth.resolve`                               | a Payload auth strategy that returns `withMcpxAuth(user, ...)` |
+| `delete: "unattended"`                       | removed; use `delete: true`                                    |
+| key checkboxes and the matrix                | `presets` and the `preset` field of a connection               |
+| `McpxAuthResult`, `apiKeyId`                 | removed; `req.context.mcpx` carries `principal`                |
+| `McpxCapabilityMatrix`, `McpxSetupGuide`     | removed from `./admin`                                         |
+
+New exports: `mcpxUserCollection`, `mcpxExposureOf`, `MCPX_CONNECTIONS_SLUG`, the type
+`McpxPreset` and the `./migrations` entry point.
 
 ### Folder collections
 
@@ -357,9 +577,6 @@ or `hierarchy`.
 | `folders: { write: true }` | `"payload-folders": true`                      |
 | `folders: false`           | remove it, and leave the folder collection out |
 
-Where folders were read only, the key collection gains a write checkbox for them, so SQL database
-adapters need a migration for the new column.
-
 ### Versions on Payload 4
 
 Payload 4 keeps versions for every collection and global that does not set `versions: false`.
@@ -378,50 +595,30 @@ document that was published before is unchanged. The result gains `publishedLoca
 Payload 4 can store an upload under another name than the one sent. The plugin reports the name
 Payload stores, so read `filename` from the document instead of assuming the name you sent.
 
-### Confirmations are bound to a principal
-
-The confirmations endpoint takes `principal` instead of `key`, as `?principal=` on `GET` and in
-the `POST` body, always as a string. For a key, the principal is its id, so a UI that sent
-`key: id` now sends `principal: String(id)`. The admin panel's own view is updated.
-
-A confirmation result gains `principal`, and its `url` is present only for a key. Only the user
-who requested a call can decide it, and a request whose user carries attached MCP auth gets 403.
-Calls and upload grants stored before the upgrade carry no requesting user: they are not listed,
-cannot be decided and expire within 15 minutes (5 for grants). The KV keys of a key's calls and
-grants are unchanged.
-
-The per-client limit messages say "This client" instead of "This key".
-
 ### Payload auth strategies
 
-The default resolution now accepts auth that a Payload auth strategy attached with `withMcpxAuth`,
-before the bearer key. Cookie and JWT users still get 401. A request whose user carries attached
-auth gets 403 from the API key collection, for every operation. See
+MCP now authenticates only through Payload auth strategies, see
+[Authentication](./security.md#authentication). A strategy that attaches auth with `withMcpxAuth`
+is accepted as before. Cookie and JWT users still get 401. A request whose user carries attached
+auth gets 403 from the connections collection, for every operation. See
 [Capabilities from a Payload auth strategy](#capabilities-from-a-payload-auth-strategy).
 
 ### Capabilities follow Payload access
 
-A key's grants are narrowed per request to the user's Payload access: `read` needs `read`, `write`
-and `publish` need `update`, and `delete` needs `delete`. A grant the user's access denies outright
-no longer shows up in `tools/list` or `listCapabilities`. Access that answers with a query keeps the
-grant.
+A connection's rights are narrowed per request to the user's Payload access: `read` needs `read`,
+`write` and `publish` need `update`, and `delete` needs `delete`. A grant the user's access denies
+outright no longer shows up in `tools/list` or `listCapabilities`. Access that answers with a
+query keeps the grant.
 
 ### Explicit authentication
 
 The MCP, upload and download endpoints run Payload's auth strategies again with `admin.autoLogin`
-disabled, so a request without credentials is never treated as the autologin user, and a custom
-`auth.resolve` sees that user in `req.user`.
+disabled, so a request without credentials is never treated as the autologin user.
 
-### Keys after a secret rotation
+### Secret rotation
 
-On Payload 4 keys are looked up under every keyring secret, so keys created before a rotation to a
-new `secret` with the old one in `previousSecrets` keep working.
-
-### `McpxAuthResult` and `req.context.mcpx`
-
-`McpxAuthResult.apiKeyId` is optional, and a result may carry a `principal` instead. A custom
-`auth.resolve` that reads `apiKeyId` from `resolveDefault()` handles a result without one.
-`req.context.mcpx` gains `principal`; `apiKeyId` is set only where a key authenticated.
+On Payload 4, migrated 2.x keys are matched under every keyring secret, so a rotation to a new
+`secret` with the old one in `previousSecrets` keeps them working. Payload 3 has no keyring.
 
 ## Upgrading to 2.0
 
@@ -515,9 +712,9 @@ need. Custom tools are not filtered; see [security.md](./security.md#hidden-fiel
 
 ### `notApplied`
 
-`patchDocument` computes `notApplied` from a read with the user's access, so a field the user cannot read
-gives the same answer whatever value was sent. It is left out when the patch leaves the document
-unreadable to the user.
+`patchDocument` computes `notApplied` from a read with the user's access, so a field the user cannot
+read gives the same answer whatever value was sent. It is left out when the patch leaves the
+document unreadable to the user.
 
 ### Batches
 
@@ -531,6 +728,6 @@ text needs updating. The tools and their arguments are unchanged.
 
 ### Custom `auth.resolve`
 
-A result that fails the checks in [Custom key resolution](#custom-key-resolution) now gets a 401
+A result that fails the resolver checks now gets a 401
 and one logged error. Check that your resolver returns a user with `id` and `collection` and an
 `apiKeyId`.

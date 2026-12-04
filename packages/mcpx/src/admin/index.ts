@@ -1,3 +1,7 @@
-export * from "./capability-matrix.js";
-export * from "./confirmations.js";
-export * from "./setup-guide.js";
+/**
+ * No `"use client"` directive here: the consent view is a server component
+ * that receives `serverProps` from the plugin, which a client module would
+ * lose. Every client component carries its own directive.
+ */
+export * from "./consent-frame-guard.js";
+export * from "./consent-view.js";

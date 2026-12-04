@@ -19,7 +19,7 @@ export interface FlueCollectionGrant {
 	read?: boolean;
 	write?: boolean;
 	publish?: boolean;
-	/** Goes through mcpx confirmation: the thread's user approves each call. */
+	/** Deletes, or moves to trash where the collection enables it. */
 	delete?: boolean;
 }
 

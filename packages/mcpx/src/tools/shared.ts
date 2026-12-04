@@ -14,7 +14,7 @@ export type Operation =
 
 /**
  * A value outside the list fails schema validation before a handler runs, so a
- * client only ever sees what its key may touch.
+ * client only ever sees what its connection may touch.
  */
 export const stringEnum = (
 	values: string[],
@@ -55,7 +55,7 @@ export const slugsWhere = (
 };
 
 /**
- * Collections this key may write but not create in: upload collections whose
+ * Collections this connection may write but not create in: upload collections whose
  * files MCP does not accept. Nothing creates a global either way.
  */
 export const patchOnlySlugs = (scope: McpxToolScope): string[] => {
@@ -66,7 +66,7 @@ export const patchOnlySlugs = (scope: McpxToolScope): string[] => {
 
 /*
  * The supersets the shape helpers below produce. Which keys a helper emits
- * depends on the scope (`global` is left out when the key reaches no global,
+ * depends on the scope (`global` is left out when the request reaches no global,
  * `locale` when localization is off), so no single branch describes what a
  * handler must cope with. A tool's arguments are inferred from these types, so
  * shape and arguments cannot drift apart. The cross-field rules they cannot
@@ -270,7 +270,7 @@ export const depthShape = (scope: McpxToolScope): DepthShape => ({
 		.max(scope.limits.maxDepth)
 		.optional()
 		.describe(
-			"Default 0. A relationship into a collection this key cannot read stays an id.",
+			"Default 0. A relationship into a collection the client cannot read stays an id.",
 		),
 });
 

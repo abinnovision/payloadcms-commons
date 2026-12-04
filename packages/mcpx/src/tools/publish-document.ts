@@ -70,7 +70,7 @@ const wasPublished = async (
 
 /**
  * Publishes a draft. Available where the config exposes `publish` on an entity
- * with drafts and the key has both the `write` and `publish` checkboxes.
+ * with drafts and the connection has both the `write` and `publish` capabilities.
  */
 export const publishDocument = defineMcpxTool({
 	name: "publishDocument",

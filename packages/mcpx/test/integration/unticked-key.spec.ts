@@ -4,7 +4,7 @@ import { createMcpClient } from "./helpers/mcp.js";
 import {
 	bootPayload,
 	createDraft,
-	seedKeysFor,
+	seedConnection,
 	storedState,
 } from "./helpers/payload.js";
 
@@ -25,16 +25,24 @@ describe("a key with nothing ticked", () => {
 			plugin: {
 				collections: { pages: true, tags: true, snippets: true },
 				globals: { "site-settings": true, banner: true },
+				presets: {
+					empty: { label: "Empty", capabilities: {} },
+					"pages-read": {
+						label: "Read pages",
+						capabilities: { collections: { pages: { read: true } } },
+					},
+				},
 			},
 		});
 
-		const { keys } = await seedKeysFor(booted.payload, {
-			empty: {},
-			readOnly: { collections: { pages: { read: true } } },
-		});
-
-		mcp = createMcpClient(booted, keys.empty);
-		readOnly = createMcpClient(booted, keys.readOnly);
+		mcp = createMcpClient(
+			booted,
+			(await seedConnection(booted.payload, { preset: "empty" })).key,
+		);
+		readOnly = createMcpClient(
+			booted,
+			(await seedConnection(booted.payload, { preset: "pages-read" })).key,
+		);
 
 		const page = await createDraft<{ id: number | string }>(
 			booted.payload,

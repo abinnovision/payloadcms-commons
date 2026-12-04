@@ -1,2 +1,2 @@
 Call the tools in this order:
-1. listCapabilities: what this key may access.
+1. listCapabilities: what this connection may access.

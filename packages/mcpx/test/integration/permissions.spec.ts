@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, createKey } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
@@ -39,20 +39,11 @@ describe("capabilities narrowed to Payload permissions", () => {
 		});
 
 		const clientFor = async (email: string): Promise<McpClient> => {
-			const user = await booted.payload.create({
-				collection: "users",
-				data: { email, password: "permissions-secret" },
-				overrideAccess: true,
+			const { key } = await seedConnection(booted.payload, {
+				user: { email, password: "permissions-secret" },
 			});
 
-			return createMcpClient(
-				booted,
-				await createKey(booted.payload, {
-					userId: user.id,
-					label: email,
-					capabilities: { collections: { memos: { read: true, write: true } } },
-				}),
-			);
+			return createMcpClient(booted, key);
 		};
 
 		editor = await clientFor(EDITOR);

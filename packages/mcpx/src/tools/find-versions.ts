@@ -30,7 +30,7 @@ type StatusShape = {
 };
 
 /*
- * Only an entity with drafts has `_status` on its versions, so a key that
+ * Only an entity with drafts has `_status` on its versions, so a request that
  * reaches none never sees the argument.
  */
 const statusShape = (scope: McpxToolScope): StatusShape => {

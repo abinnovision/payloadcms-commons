@@ -66,9 +66,9 @@ and `SidecarError` messages never include the sidecar's response body.
 
 ## Agent tokens
 
-The plugin registers a `flue-token`
-[auth strategy](https://payloadcms.com/docs/authentication/custom-strategies) on mcpx's user
-collection. It replaces mcpx API keys for agents: flue creates no rows in mcpx's key collection.
+The plugin registers a `flue-token` [auth
+strategy](https://payloadcms.com/docs/authentication/custom-strategies) on mcpx's user collection.
+It replaces mcpx API keys for agents: flue creates no rows in mcpx's connections collection.
 
 - **Format.** `flue_` followed by 43 base64url characters, 32 random bytes. The exchange mints a
   fresh one on every call.
@@ -83,34 +83,31 @@ collection. It replaces mcpx API keys for agents: flue creates no rows in mcpx's
   authenticates checks that the window is open and still of the token's generation. A token of a
   stopped or logged-out window therefore stays refused after the next turn opens a new one.
 - **Thread binding.** The strategy hands mcpx the principal `flue-thread:<threadId>`. mcpx binds
-  confirmations and upload grants to it and to the thread's user, so a token of one thread cannot
-  run or claim another thread's calls, and an approved call survives the token being exchanged
-  again. `flueThreadScoped` reads the thread from the token too.
+  upload grants to it and to the thread's user, so a token of one thread cannot claim another
+  thread's uploads. `flueThreadScoped` reads the thread from the token too.
 - **Capabilities.** Read from the live agent config on every request, never from the KV row, and
-  capped by mcpx's config. A config change applies at once. `deleteUnattended` cannot be granted.
+  capped by mcpx's config. A config change applies at once. A delete runs without approval.
 - **Access.** For a chat thread, every request runs the agent's `access` again for the thread's
   user, as the exchange does, so a user the rule no longer admits loses their tokens at once.
 - **Header only.** The strategy reads `Authorization: Bearer flue_…` and nothing else. Any other
   header is ignored without a database read. Each token request reads the token row, the window and
   the user. A user who was deleted, is unverified or is locked out is refused.
 - **Refusals.** The flue session endpoints (agents, chat, conversation, abort) answer 403, the
-  refresh operation refuses to turn the token into a JWT, mcpx's confirmations endpoint refuses to
-  list or decide, and mcpx's key collection refuses every create, read, update and delete.
-  `GET /me` answers with the token's expiry.
+  refresh operation refuses to turn the token into a JWT, and mcpx's connections collection refuses
+  every create, read, update and delete. `GET /me` answers with the token's expiry.
 
 ### The token is a full user session over REST
 
 What mcpx enforces binds the model, which reaches Payload only through mcpx's tools: the agent's
-capabilities, approval of every delete, the draft guard and `publish: false`. None of it binds the
+capabilities, the draft guard and `publish: false`. None of it binds the
 token itself. Over Payload's REST and GraphQL APIs a token is a full session of the thread's user,
 held only by Payload access control. Code holding it can, wherever that access allows:
 
-- delete documents without any approval;
+- delete documents beyond the agent's grant;
 - publish, or write past the draft guard;
 - change the user's password or email;
 - enable a Payload API key on the user, which yields a credential that survives Stop, archive,
-  logout and the token's expiry, or obtain a cookie session through a changed password, which can
-  then approve the agent's own deletes;
+  logout and the token's expiry, or obtain a cookie session through a changed password;
 - log the user out of every session.
 
 The plugin blocks only the refresh operation, so a token cannot be turned into a JWT directly; the
@@ -180,20 +177,14 @@ The dispatch job runs as the agent user. Set Payload's `jobs.access.run` so that
 callers can run queued jobs and handle schedules through the REST API; by default any signed-in
 user can, which lets them start ambient runs at will.
 
-## Confirmations
+## Deletes
 
-mcpx makes every delete wait for the user it was made for to approve it. mcpx stores the call
-under the thread's principal and the acting user, and only that user, in a session without agent
-capabilities, may decide it. For a chat run that user is the person chatting. The panel's tool row
-offers Approve and Reject, which decide the call through mcpx's confirmations endpoints with the
-thread's principal. A token gets 403 there, so an agent cannot approve its own calls. A
-confirmation that carries a URL, as a key's does, also gets a review link, kept only when it leads
-into the admin's collections, so it never leaves the admin's origin.
-
-For reactive and ambient runs the acting user is the agent user, whom nobody signs in as. Their
-delete requests have no human approver and expire after mcpx's 15 minutes unless someone signs in
-as the agent user to decide them. The plugin warns at startup for an ambient agent that may
-delete; a reactive run of an agent with `delete` gets no warning.
+A flue grant with `delete` deletes without human approval, as any mcpx delete does: the agent's
+capabilities, mcpx's config, the acting user's Payload access and trash where the collection
+enables it are the only limits. For reactive and ambient runs the acting user is the agent user,
+so those deletes run with nobody watching. The plugin warns at startup for an ambient agent that
+may delete; a reactive run of an agent with `delete` gets no warning. Grant `delete` only on
+collections with `trash: true` where a mistaken delete must be recoverable.
 
 ## Attachments
 
@@ -248,7 +239,7 @@ do.
 - **Writes.** Put the helper on `update` and `delete` too where agents are granted `write` or
   `delete` on the collection. It does not belong on `create`, which has no document to narrow. A
   request without an
-  agent token, such as the admin's, an mcpx API key's or the in-process mcpx client's, gets the
+  agent token, such as the admin's, a native API key's or the in-process mcpx client's, gets the
   wrapped result unchanged.
 - **Agent uploads.** A file an agent creates is stored but belongs to no thread, so a
   thread-scoped collection does not show it to the agent.
@@ -285,8 +276,7 @@ agent sends no token with the PUT.
 
 ## CSRF and CORS
 
-The panel calls the plugin's endpoints, the threads REST API and mcpx's confirmations endpoints
-(`GET` and `POST /api/mcpx/confirmations` by default) with the admin's session cookie.
+The panel calls the plugin's endpoints and the threads REST API with the admin's session cookie.
 Payload accepts that cookie from a cross-origin request when its CSRF origin list is empty, and
 the list is empty unless `serverURL` or `csrf` is set. Set `serverURL`, which Payload adds to the
 list.

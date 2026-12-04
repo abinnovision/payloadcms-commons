@@ -47,10 +47,10 @@ if (databaseURI.startsWith("file:")) {
 }
 
 export default buildConfig({
-	// Required. Both JWT signing and the mcpx API key index derive from it.
+	// Required. JWT signing and Payload API keys derive from it.
 	secret: process.env.PAYLOAD_SECRET ?? "",
 	// Its origin is the `adminOrigin` the viewfinder bridge trusts, and it is
-	// what the mcpx setup guide prints as an absolute endpoint URL.
+	// the base URL mcpx uses for OAuth and upload links.
 	serverURL: process.env.PAYLOAD_URL ?? "http://localhost:3000",
 	db: sqliteAdapter({
 		client: { url: databaseURI },
@@ -136,20 +136,19 @@ export default buildConfig({
 
 		wayfinderPlugin({ checkDefaultPopulateOn: linkTargets.relationTo }),
 		/*
-		 * Everything is allowed, so every capability can be tried from a key,
-		 * including `deleteDocument`: it moves to the trash once approved on
-		 * the key's edit view, or at once where the key ticks "Delete without
-		 * approval".
+		 * Everything is allowed, so every capability can be tried from a
+		 * connection, including `deleteDocument`, which moves to the trash where
+		 * the collection enables it.
 		 */
 
 		mcpxPlugin({
 			collections: {
-				pages: { delete: "unattended" },
-				articles: { delete: "unattended" },
-				posts: { delete: "unattended" },
-				sections: { delete: "unattended" },
-				tags: { delete: "unattended" },
-				media: { delete: "unattended" },
+				pages: { delete: true },
+				articles: { delete: true },
+				posts: { delete: true },
+				sections: { delete: true },
+				tags: { delete: true },
+				media: { delete: true },
 			},
 			globals: {
 				"site-settings": true,

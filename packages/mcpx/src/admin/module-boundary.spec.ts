@@ -1,4 +1,5 @@
 import { walkModuleGraph } from "@internal/test-utils/module-graph";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -42,11 +43,22 @@ describe("./admin module boundary", () => {
 		const { bareSpecifiers, files } = walkModuleGraph(entry);
 		const names = [...files].map((file) => file.split("/").pop());
 
-		expect(names).toContain("capability-matrix.tsx");
-		expect(names).toContain("setup-guide.tsx");
-		expect(names).toContain("capability-matrix.ts");
-		expect(names).toContain("setup-guide.ts");
+		expect(names).toContain("consent-view.tsx");
+		expect(names).toContain("consent-frame-guard.tsx");
 		expect([...bareSpecifiers]).toContain("react");
 		expect([...bareSpecifiers]).toContain("@payloadcms/ui");
+	});
+
+	/*
+	 * A client module loses its `serverProps`, so the consent view and the
+	 * barrel that exports it must stay server modules.
+	 */
+	it("keeps the consent view a server component and its guard a client one", () => {
+		const startsWithUseClient = (name: string): boolean =>
+			readFileSync(resolve(here, name), "utf8").startsWith('"use client"');
+
+		expect(startsWithUseClient("index.ts")).toBe(false);
+		expect(startsWithUseClient("consent-view.tsx")).toBe(false);
+		expect(startsWithUseClient("consent-frame-guard.tsx")).toBe(true);
 	});
 });

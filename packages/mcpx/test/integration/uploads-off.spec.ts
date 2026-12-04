@@ -5,7 +5,7 @@ import { createMcpClient } from "./helpers/mcp.js";
 import {
 	bootPayload,
 	PIXEL,
-	seedKeysFor,
+	seedConnection,
 	storedState,
 } from "./helpers/payload.js";
 
@@ -29,16 +29,7 @@ describe("uploads with a KV outside the database", () => {
 			plugin: { collections: { pages: { publish: false }, media: true } },
 		});
 
-		const { keys } = await seedKeysFor(booted.payload, {
-			editor: {
-				collections: {
-					pages: { read: true, write: true },
-					media: { read: true, write: true },
-				},
-			},
-		});
-
-		mcp = createMcpClient(booted, keys.editor);
+		mcp = createMcpClient(booted, (await seedConnection(booted.payload)).key);
 	});
 
 	afterAll(async () => {

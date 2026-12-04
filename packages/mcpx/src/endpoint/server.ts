@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
-import { confirmationFor } from "./confirmations.js";
 import { toToolError } from "./errors.js";
 import { isToolEnabled, toolInputSchema } from "../define-tool.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
@@ -9,32 +8,19 @@ import { fileSlugs } from "../upload/file.js";
 import { MCPX_REPOSITORY_URL } from "../version.js";
 
 import type { NormalizedOptions } from "../options.js";
-import type {
-	McpxAnyTool,
-	McpxConfirmation,
-	McpxToolExtra,
-	McpxToolScope,
-} from "../types.js";
+import type { McpxAnyTool, McpxToolExtra, McpxToolScope } from "../types.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { PayloadRequest } from "payload";
 
-// May be built from the scope, to name the entities this key writes live.
+// May be built from the scope, to name the entities this connection writes live.
 const toolDescription = (tool: McpxAnyTool, scope: McpxToolScope): string =>
 	typeof tool.description === "function"
 		? tool.description(scope)
 		: tool.description;
 
-// Where no call can be stored, such as the upload endpoint.
-const NO_CONFIRMATION: McpxConfirmation = {
-	confirmed: false,
-	request: () =>
-		Promise.reject(new Error("No confirmation can be stored here.")),
-};
-
 /**
  * Runs one tool call. Payload's public errors become error results; anything
- * else is logged and reported as an internal error. A tool with `confirm`
- * gets `confirmation`.
+ * else is logged and reported as an internal error.
  */
 export const runTool = async (
 	tool: McpxAnyTool,
@@ -42,14 +28,9 @@ export const runTool = async (
 	scope: McpxToolScope,
 	req: PayloadRequest,
 	extra: McpxToolExtra,
-	confirmation: McpxConfirmation = NO_CONFIRMATION,
 ): Promise<CallToolResult> => {
-	const ctx = { args: args as never, scope, req, extra };
-
 	try {
-		return await (tool.confirm
-			? tool.handler({ ...ctx, confirmation })
-			: tool.handler(ctx));
+		return await tool.handler({ args: args as never, scope, req, extra });
 	} catch (error) {
 		return toToolError(error, req.payload.logger);
 	}
@@ -60,9 +41,9 @@ const WRITE_STEP = {
 	does: "the write",
 };
 
-/* The call order across tools. A step keeps only the tools this key has. */
+/* The call order across tools. A step keeps only the tools this connection has. */
 const WORKFLOW: { tools: string[]; does: string }[] = [
-	{ tools: ["listCapabilities"], does: "what this key may access" },
+	{ tools: ["listCapabilities"], does: "what this connection may access" },
 	{ tools: ["describeSchema"], does: "the fields" },
 	{
 		tools: ["findDocuments", "getDocument"],
@@ -84,7 +65,7 @@ const DRAFTS =
 const DRAFTS_ONLY = "Every write is saved as a draft.";
 
 /**
- * The workflow for the tools this key has, and what its writes reach.
+ * The workflow for the tools this connection has, and what its writes reach.
  */
 const serverInstructions = (scope: McpxToolScope): string => {
 	const enabled = new Set(
@@ -106,7 +87,7 @@ const serverInstructions = (scope: McpxToolScope): string => {
 	}).map((step, index) => `${String(index + 1)}. ${step}`);
 	const publishing = enabled.has("publishDocument")
 		? ""
-		: " This key cannot publish. A person publishes drafts in the admin panel.";
+		: " This connection cannot publish. A person publishes drafts in the admin panel.";
 	const drafts =
 		liveWriteSlugs(scope, "write").length === 0 ? DRAFTS_ONLY : DRAFTS;
 	const writes = enabled.has("patchDocument")
@@ -120,8 +101,8 @@ const serverInstructions = (scope: McpxToolScope): string => {
 
 /**
  * One server per request. Builtin and configured tools take the same route,
- * each registered against the key's capabilities, so `tools/list` shows exactly
- * what the key may call. The tool handlers of one JSON-RPC batch run one at a time,
+ * each registered against the connection's capabilities, so `tools/list` shows exactly
+ * what the connection may call. The tool handlers of one JSON-RPC batch run one at a time,
  * so a failed call cannot roll back a write another call reported as done.
  */
 export const createMcpServer = (
@@ -157,14 +138,7 @@ export const createMcpServer = (
 			(args, extra): Promise<CallToolResult> => {
 				const result = queue.then(
 					async (): Promise<CallToolResult> =>
-						await runTool(
-							tool,
-							args,
-							scope,
-							req,
-							extra,
-							confirmationFor(tool.name, scope, options),
-						),
+						await runTool(tool, args, scope, req, extra),
 				);
 
 				queue = result.catch(() => undefined);

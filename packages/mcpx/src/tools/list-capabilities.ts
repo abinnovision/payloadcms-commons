@@ -10,7 +10,7 @@ import { MCPX_ISSUES_URL, MCPX_REPOSITORY_URL } from "../version.js";
 import type { McpxToolScope } from "../types.js";
 import type { LabelFunction, StaticLabel } from "payload";
 
-const DESCRIPTION = `Lists what this key may do. Call it first. Returns each collection and global the key can read or write, with whether it can create, publish, has drafts and exposes versions to findVersions, and a collection's "idType". Also returns the locales, the "limits" on page size and depth, and the enabled custom tools.`;
+const DESCRIPTION = `Lists what this connection may do. Call it first. Returns each collection and global the connection can read or write, with whether it can create, publish, has drafts and exposes versions to findVersions, and a collection's "idType". Also returns the locales, the "limits" on page size and depth, and the enabled custom tools.`;
 
 const DIAGNOSTICS = ` Its "server" block holds the server version with repository and issue links, for a bug report.`;
 
@@ -26,7 +26,7 @@ const translateLabel = (
 };
 
 /**
- * Registered for every key, even one with no capabilities ticked, so a client
+ * Registered for every connection, even one with no capabilities, so a client
  * always has a tool to call and gets an empty surface described instead of an
  * empty tool list. The response comes from the request scope and the sanitized
  * config, not the content model, so it stays the same size as a deployment

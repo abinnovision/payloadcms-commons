@@ -1157,64 +1157,6 @@ a.flue-files__name {
 	overflow-wrap: anywhere;
 }
 
-.flue-approval {
-	display: flex;
-	flex-direction: column;
-	gap: var(--spacer-2);
-	padding: var(--spacer-2) var(--spacer-2-5);
-	border-radius: var(--radius-medium);
-	background: var(--color-bg-warning-tertiary);
-	color: var(--color-text);
-}
-
-.flue-approval[data-state="approved"] {
-	background: var(--color-bg-success-tertiary);
-}
-
-.flue-approval:is(
-		[data-state="loading"],
-		[data-state="rejected"],
-		[data-state="closed"],
-		[data-state="readOnly"]
-	) {
-	background: var(--color-bg-secondary);
-}
-
-.flue-approval__status,
-.flue-approval__error {
-	margin: 0;
-}
-
-.flue-approval__status {
-	font-weight: var(--text-body-medium-bold-font-weight);
-}
-
-.flue-approval__error {
-	color: var(--color-text-danger);
-}
-
-.flue-approval__footer {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--spacer-2);
-	align-items: center;
-}
-
-.flue-approval__actions {
-	display: flex;
-	gap: var(--spacer-2);
-}
-
-.flue-approval__actions + .flue-approval__review {
-	margin-inline-start: auto;
-}
-
-.flue-approval__review {
-	color: inherit;
-	text-decoration: underline;
-	text-underline-offset: 0.2em;
-}
-
 .flue-composer {
 	display: flex;
 	flex: none;

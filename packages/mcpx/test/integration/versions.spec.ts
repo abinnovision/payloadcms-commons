@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { section } from "../builders/blocks.js";
 
 import type { McpClient } from "./helpers/mcp.js";
@@ -39,26 +39,45 @@ describe("version history", () => {
 				globals: {
 					"site-settings": true,
 				},
-			},
-		});
-
-		const { keys } = await seedKeysFor(booted.payload, {
-			editor: {
-				collections: {
-					pages: { read: true, write: true, publish: true },
-					snippets: { read: true, write: true },
+				presets: {
+					editor: {
+						label: "Editor",
+						capabilities: {
+							collections: {
+								pages: { read: true, write: true, publish: true },
+								snippets: { read: true, write: true },
+							},
+							globals: {
+								"site-settings": { read: true, write: true, publish: true },
+							},
+						},
+					},
+					"posts-only": {
+						label: "Posts only",
+						capabilities: { collections: { posts: { read: true } } },
+					},
+					"tags-only": {
+						label: "Tags only",
+						capabilities: { collections: { tags: { read: true } } },
+					},
+					"snippets-only": {
+						label: "Snippets only",
+						capabilities: { collections: { snippets: { read: true } } },
+					},
 				},
-				globals: { siteSettings: { read: true, write: true, publish: true } },
 			},
-			postsOnly: { collections: { posts: { read: true } } },
-			tagsOnly: { collections: { tags: { read: true } } },
-			snippetsOnly: { collections: { snippets: { read: true } } },
 		});
 
-		editor = createMcpClient(booted, keys.editor);
-		postsOnly = createMcpClient(booted, keys.postsOnly);
-		tagsOnly = createMcpClient(booted, keys.tagsOnly);
-		snippetsOnly = createMcpClient(booted, keys.snippetsOnly);
+		const clientOn = async (preset: string): Promise<McpClient> =>
+			createMcpClient(
+				booted,
+				(await seedConnection(booted.payload, { preset })).key,
+			);
+
+		editor = await clientOn("editor");
+		postsOnly = await clientOn("posts-only");
+		tagsOnly = await clientOn("tags-only");
+		snippetsOnly = await clientOn("snippets-only");
 
 		const created = await editor.call("createDocument", {
 			collection: "pages",

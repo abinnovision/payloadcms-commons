@@ -26,7 +26,6 @@ const api = flueApi({
 	apiRoute: "/api",
 	endpointPath: "/flue",
 	threadsSlug: "flue-threads",
-	mcpxEndpointPath: "/mcpx",
 });
 
 const own: ThreadDoc = {

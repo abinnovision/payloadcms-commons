@@ -1,13 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { getAccessResults } from "payload";
 
-import {
-	authenticateRequest,
-	isValidAuthResult,
-	principalOf,
-	resolveApiKeyAuth,
-	resolveStrategyAuth,
-} from "../auth/resolve.js";
+import { authenticateRequest, resolveStrategyAuth } from "../auth/resolve.js";
 import {
 	narrowToPermissions,
 	resolveCapabilities,
@@ -16,7 +10,10 @@ import {
 import { jsonRpcError } from "./errors.js";
 import { leasesAvailable, readCapped } from "./http.js";
 import { createMcpServer } from "./server.js";
+import { resolveApiKeyConnection } from "../connections/api-key.js";
+import { connectionAuthOf } from "../connections/strategy.js";
 
+import type { McpxAuthlet } from "../oauth/authlet.js";
 import type { NormalizedOptions } from "../options.js";
 import type {
 	McpxAuthResult,
@@ -30,7 +27,7 @@ const BODY_BYTES_LIMIT = 4 * 1024 * 1024;
 const BATCH_MESSAGES_LIMIT = 10;
 
 /**
- * The scope the tools of one request see: the key's resolved capabilities, the
+ * The scope the tools of one request see: the resolved capabilities, the
  * slugs they reach, and the locales and limits of the config.
  */
 export const buildScope = (
@@ -52,7 +49,7 @@ export const buildScope = (
 				}
 			: null,
 		limits: options.limits,
-		uploads: leasesAvailable(req, options) !== undefined,
+		uploads: leasesAvailable(req) !== undefined,
 		diagnostics: options.diagnostics ? options.serverInfo : null,
 		exposure: { collections: options.collections, globals: options.globals },
 	};
@@ -76,9 +73,9 @@ export const actAs = (
 };
 
 /**
- * Makes `req` act as the authenticated user, with the capabilities its key or
- * strategy resolves to, narrowed to the user's Payload permissions and bound
- * to its principal.
+ * Makes `req` act as the authenticated user, with the capabilities its
+ * connection or strategy resolves to, narrowed to the user's Payload
+ * permissions and bound to its principal.
  */
 export const authenticateAs = async (
 	req: PayloadRequest,
@@ -90,13 +87,40 @@ export const authenticateAs = async (
 	const permissions = await getAccessResults({ req });
 
 	return actAs(req, options, auth.user, {
-		...(auth.apiKeyId === undefined ? {} : { apiKeyId: auth.apiKeyId }),
-		principal: principalOf(auth),
+		principal: auth.principal,
 		capabilities: narrowToPermissions(
 			resolveCapabilities(options, auth.capabilities),
 			permissions,
 		),
 	});
+};
+
+/**
+ * Who an MCP request acts as, once the strategies ran on marked headers: a
+ * connection mcpx's strategy attached (OAuth), auth a host strategy attached
+ * with `withMcpxAuth`, or a Payload API key of the admin user collection
+ * through its connection. A user from cookies or a JWT alone is none.
+ */
+export const resolveRequestAuth = async (
+	req: PayloadRequest,
+	options: NormalizedOptions,
+): Promise<McpxAuthResult | null> => {
+	const { user } = req;
+
+	if (!user) {
+		return null;
+	}
+
+	const auth = connectionAuthOf(user) ?? resolveStrategyAuth(req, options);
+
+	if (auth) {
+		return auth;
+	}
+
+	return user["_strategy"] === "api-key" &&
+		user.collection === options.userCollection
+		? await resolveApiKeyConnection(req.payload, options, user.id)
+		: null;
 };
 
 /**
@@ -114,36 +138,30 @@ export const methodNotAllowed: PayloadHandler = () =>
 /**
  * The MCP endpoint. Authenticates the request, sets `req.user` and the
  * request marker, then serves the JSON-RPC body with a fresh server and
- * transport. The auth strategies run again without admin autologin, and only
- * auth a strategy attached or an API key authenticates here: a user from
- * cookies or a JWT alone is ignored.
+ * transport. The auth strategies run again without admin autologin; see
+ * {@link resolveRequestAuth}. With `authlet`, the 401 carries its challenge,
+ * which points OAuth clients at the resource metadata.
  */
 export const createMcpxHandler =
-	(options: NormalizedOptions): PayloadHandler =>
+	(options: NormalizedOptions, authlet?: McpxAuthlet): PayloadHandler =>
 	async (req) => {
-		await authenticateRequest(req);
+		await authenticateRequest(req, options);
 
-		const resolveDefault = async (): Promise<McpxAuthResult | null> =>
-			resolveStrategyAuth(req, options) ??
-			(await resolveApiKeyAuth(req, options));
+		const auth = await resolveRequestAuth(req, options);
 
-		// Typed as unknown because a custom resolver's result is not trusted.
-		const auth: unknown = options.auth?.resolve
-			? await options.auth.resolve({ req, resolveDefault })
-			: await resolveDefault();
-
-		if (!isValidAuthResult(auth, options)) {
-			if (auth) {
-				req.payload.logger.error(
-					"[payloadcms-mcpx] auth.resolve returned an invalid result: it needs a user of the user collection with an id, and either an apiKeyId or a principal.",
-				);
-			}
-
+		if (!auth) {
 			return jsonRpcError({
 				status: 401,
 				code: -32001,
-				message: "Unauthorized: a valid API key is required.",
-				headers: { "www-authenticate": "Bearer" },
+				message: authlet
+					? "Unauthorized: a valid Payload API key or OAuth access token is required."
+					: "Unauthorized: a valid Payload API key is required.",
+				headers: {
+					"www-authenticate":
+						authlet
+							?.challenge(req as unknown as Request)
+							.headers.get("www-authenticate") ?? "Bearer",
+				},
 			});
 		}
 

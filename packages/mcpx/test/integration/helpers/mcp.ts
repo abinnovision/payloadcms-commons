@@ -6,6 +6,10 @@ const ENDPOINT = "http://localhost/api/mcpx";
 
 let nextId = 0;
 
+// A full header value (`users API-Key …`) passes as is, a bare token as a bearer.
+const authorization = (key: string): string =>
+	key.includes(" ") ? key : `Bearer ${key}`;
+
 interface PostArgs {
 	key?: string | undefined;
 	body?: unknown;
@@ -30,7 +34,9 @@ export const mcpPost = (
 	const headers: Record<string, string> = {
 		accept: "application/json, text/event-stream",
 		"content-type": "application/json",
-		...(args.key === undefined ? {} : { authorization: `Bearer ${args.key}` }),
+		...(args.key === undefined
+			? {}
+			: { authorization: authorization(args.key) }),
 		...args.headers,
 	};
 	const body =

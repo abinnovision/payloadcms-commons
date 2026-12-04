@@ -21,7 +21,7 @@ const DESCRIPTION = `Lists what still blocks publishing one document or global, 
  * Gated on write, which implies read, because publish blockers only mean
  * something to a caller who can act on them.
  *
- * It reads the document twice on purpose: once under the key's own access to
+ * It reads the document twice on purpose: once under the connection's own access to
  * refuse a caller who may not see it, then privileged, so the check covers every
  * field and not only those the user can read. It has no `readOnlyHint` because
  * the traversal fires field hooks.
@@ -41,7 +41,7 @@ export const validateDocument = defineMcpxTool({
 		const { localization } = scope;
 		const locale = localeOf(scope, args.locale);
 
-		// The first read checks the key's access; the second sees every field.
+		// The first read checks the connection's access; the second sees every field.
 		await readDraft(scope, { target, locale });
 
 		const doc = await readDraft(scope, {

@@ -56,7 +56,6 @@ const render = (): string =>
 	renderToStaticMarkup(
 		<FlueProvider
 			endpointPath="/flue"
-			mcpxEndpointPath="/mcpx"
 			threadsSlug="flue-threads"
 			userCollection="users"
 		>
@@ -125,7 +124,6 @@ const mountProvider = async (): Promise<() => void> => {
 		root.render(
 			<FlueProvider
 				endpointPath="/flue"
-				mcpxEndpointPath="/mcpx"
 				threadsSlug="flue-threads"
 				userCollection="users"
 			/>,

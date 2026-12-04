@@ -31,7 +31,7 @@ import { PANEL_ID, PANEL_WIDTH, clampWidth } from "./layout.js";
 import { useReadOnly } from "./runtime.js";
 import { agentLabel, runMeta } from "./thread-row.js";
 import { ThreadsView } from "./threads-view.js";
-import { ConfirmableToolRow, DELETE_TOOL, ToolRow } from "./tools.js";
+import { ToolRow } from "./tools.js";
 import { FILE_PART } from "../protocol/events.js";
 
 import type { AgentSummary, FlueApi } from "./api.js";
@@ -103,7 +103,7 @@ const Reasoning: ReasoningMessagePartComponent = () => (
 const ASSISTANT_PARTS = {
 	Text: Markdown,
 	Reasoning,
-	tools: { by_name: { [DELETE_TOOL]: ConfirmableToolRow }, Fallback: ToolRow },
+	tools: { Fallback: ToolRow },
 	data: { by_name: { [FILE_PART]: FileCard } },
 };
 

@@ -43,10 +43,8 @@ export default defineConfig([
 								"./admin ships to the browser through the admin import map, so nothing server-side may reach it.",
 						},
 						{
-							regex:
-								"^\\.\\./(?!(?:api-keys/capability-matrix|api-keys/confirmation-view|api-keys/setup-guide|capabilities|i18n)\\.js$)",
-							message:
-								"./admin may import only api-keys/capability-matrix, api-keys/confirmation-view, api-keys/setup-guide, capabilities and i18n from the rest of src/, which are plain data and pure functions.",
+							regex: "^\\.\\./",
+							message: "./admin may not import from the rest of src/.",
 						},
 					],
 				},

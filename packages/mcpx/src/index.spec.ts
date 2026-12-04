@@ -6,7 +6,6 @@ import * as local from "./local.js";
 
 import type {
 	McpxAnyTool,
-	McpxAuthResult,
 	McpxCapabilities,
 	McpxCapabilityGrant,
 	McpxCollectionOptions,
@@ -15,6 +14,7 @@ import type {
 	McpxExposedEntity,
 	McpxGlobalOptions,
 	McpxPluginOptions,
+	McpxPreset,
 	McpxRequestContext,
 	McpxResolvedCapabilities,
 	McpxScopeSlugs,
@@ -31,12 +31,15 @@ import type {
 describe('the "." entrypoint', () => {
 	it("exports exactly the documented runtime names", () => {
 		expect(Object.keys(entry).sort()).toEqual([
+			"MCPX_CONNECTIONS_SLUG",
 			"defineMcpxTool",
 			"errorResult",
 			"isMcpxRequest",
 			"jsonResult",
+			"mcpxExposureOf",
 			"mcpxPlugin",
 			"mcpxReadRequest",
+			"mcpxUserCollection",
 			"strategyAuthOf",
 			"withMcpxAuth",
 		]);
@@ -49,7 +52,6 @@ describe('the "." entrypoint', () => {
 	 */
 	it("keeps the documented type names exported", () => {
 		expectTypeOf<McpxAnyTool>().not.toBeAny();
-		expectTypeOf<McpxAuthResult>().not.toBeAny();
 		expectTypeOf<McpxCapabilities>().not.toBeAny();
 		expectTypeOf<McpxCapabilityGrant>().not.toBeAny();
 		expectTypeOf<McpxCollectionOptions>().not.toBeAny();
@@ -58,6 +60,7 @@ describe('the "." entrypoint', () => {
 		expectTypeOf<McpxExposedEntity>().not.toBeAny();
 		expectTypeOf<McpxGlobalOptions>().not.toBeAny();
 		expectTypeOf<McpxPluginOptions>().not.toBeAny();
+		expectTypeOf<McpxPreset>().not.toBeAny();
 		expectTypeOf<McpxRequestContext>().not.toBeAny();
 		expectTypeOf<McpxResolvedCapabilities>().not.toBeAny();
 		expectTypeOf<McpxScopeSlugs>().not.toBeAny();
@@ -80,11 +83,16 @@ describe('the "./local" entrypoint', () => {
 });
 
 describe("package exports", () => {
-	it("lists only the root, admin and local entrypoints", () => {
+	it("lists only the root, admin, local and migrations entrypoints", () => {
 		const { exports } = JSON.parse(
 			readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 		) as { exports: Record<string, unknown> };
 
-		expect(Object.keys(exports)).toEqual([".", "./admin", "./local"]);
+		expect(Object.keys(exports)).toEqual([
+			".",
+			"./admin",
+			"./local",
+			"./migrations",
+		]);
 	});
 });

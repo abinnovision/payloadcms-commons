@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient, mcpPost } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { ledgers } from "../fixtures/security.js";
 
 import type { McpClient } from "./helpers/mcp.js";
@@ -48,11 +48,7 @@ describe("json-rpc batches", () => {
 			plugin: { collections: { ledgers: { publish: false } } },
 		});
 
-		key = (
-			await seedKeysFor(booted.payload, {
-				batch: { collections: { ledgers: { read: true, write: true } } },
-			})
-		).keys.batch;
+		key = (await seedConnection(booted.payload)).key;
 		mcp = createMcpClient(booted, key);
 	});
 

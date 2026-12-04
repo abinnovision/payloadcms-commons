@@ -5,7 +5,7 @@ import {
 	bootPayload,
 	createDraft,
 	readDraft,
-	seedKeys,
+	seedConnection,
 } from "./helpers/payload.js";
 import { hero, section } from "../builders/blocks.js";
 
@@ -33,7 +33,7 @@ describe("patchDocument on fields and blocks", () => {
 
 	beforeAll(async () => {
 		booted = await bootPayload();
-		mcp = createMcpClient(booted, (await seedKeys(booted.payload)).keys.full);
+		mcp = createMcpClient(booted, (await seedConnection(booted.payload)).key);
 	});
 
 	afterAll(async () => {

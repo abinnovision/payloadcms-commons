@@ -1,61 +1,48 @@
 import { describe, expect, it } from "vitest";
 
-import { capabilityFields, validateGrants } from "./grants.js";
-import { EDITOR, fixtureConfig, RESTRICTED } from "../test/fixtures/config.js";
+import { validateGrants } from "./grants.js";
+import { EDITOR, RESTRICTED } from "../test/fixtures/config.js";
 
 import type { NormalizedFiles } from "./options.js";
 import type { FlueAgentConfig } from "./types.js";
-import type { CollectionConfig, Config } from "payload";
+import type { mcpxExposureOf } from "@abinnovision/payloadcms-mcpx";
 
-const API_KEYS = "mcpx-api-keys";
+type Exposure = ReturnType<typeof mcpxExposureOf>;
+type Entity = Exposure["collections"][number];
 
-const keysOf = (config: Config): CollectionConfig => {
-	const keys = config.collections?.find(
-		(collection) => collection.slug === API_KEYS,
-	);
-
-	if (!keys) {
-		throw new Error("No key collection.");
-	}
-
-	return keys;
-};
-
-// The plugin functions in registration order, as buildConfig runs them.
-const applyPlugins = async (count?: number): Promise<Config> => {
-	let config = fixtureConfig({ sidecarUrl: "http://127.0.0.1:3101" });
-
-	for (const plugin of (config.plugins ?? []).slice(0, count)) {
-		// Each plugin takes the config the previous one returned.
-		// eslint-disable-next-line no-await-in-loop
-		config = await plugin(config);
-	}
-
-	return config;
-};
-
-describe("capabilityFields", () => {
-	it("maps each slug to mcpx's group and checkboxes", async () => {
-		expect(capabilityFields(keysOf(await applyPlugins()))).toEqual({
-			collections: {
-				pages: { field: "pages", operations: ["read", "write", "publish"] },
-				posts: { field: "posts", operations: ["read", "write", "delete"] },
-			},
-			globals: {},
-			tools: [],
-		});
-	});
+const entity = (slug: string, operations: Partial<Entity>): Entity => ({
+	slug,
+	read: true,
+	write: false,
+	publish: false,
+	delete: false,
+	hasDrafts: false,
+	hasVersions: false,
+	liveWrite: false,
+	isUpload: false,
+	fieldName: slug,
+	...operations,
 });
 
+// What mcpx exposes in the fixture config: pages with drafts, posts with delete.
+const EXPOSURE: Exposure = {
+	collections: [
+		entity("pages", { write: true, publish: true, hasDrafts: true }),
+		entity("posts", { write: true, delete: true }),
+	],
+	globals: [],
+	tools: [],
+};
+
 describe("validateGrants", () => {
-	const validate = async (
+	const validate = (
 		agent: FlueAgentConfig,
 		files: false | NormalizedFiles = false,
-	): Promise<string[]> => {
+	): string[] => {
 		const warnings: string[] = [];
 
 		validateGrants(
-			capabilityFields(keysOf(await applyPlugins())),
+			EXPOSURE,
 			{ agents: [agent], files },
 			{
 				warn: (message) => {
@@ -73,9 +60,9 @@ describe("validateGrants", () => {
 		deliver: () => "reference",
 	});
 
-	it("accepts an agent taking files of a collection mcpx offers read for", async () => {
+	it("accepts an agent taking files of a collection mcpx exposes", () => {
 		expect(
-			await validate(
+			validate(
 				{
 					...RESTRICTED,
 					files: true,
@@ -86,46 +73,42 @@ describe("validateGrants", () => {
 		).toEqual([]);
 	});
 
-	it("refuses an agent taking files when mcpx offers no read checkbox for the collection", async () => {
-		await expect(
+	it("refuses an agent taking files when mcpx does not expose the collection", () => {
+		expect(() =>
 			validate({ ...RESTRICTED, files: true }, files("uploads")),
-		).rejects.toThrow(
+		).toThrow(
 			/Agent "restricted" takes files, but mcpx does not expose "uploads"\. Add "uploads": \{\} to mcpxPlugin\(\{ collections \}\) so agents with files can read it\./,
 		);
 	});
 
-	it("accepts the fixture agents without warnings", async () => {
-		expect(await validate(EDITOR)).toEqual([]);
-		expect(await validate(RESTRICTED)).toEqual([]);
+	it("accepts the fixture agents without warnings", () => {
+		expect(validate(EDITOR)).toEqual([]);
+		expect(validate(RESTRICTED)).toEqual([]);
 	});
 
-	it("refuses an operation mcpx offers no checkbox for", async () => {
-		await expect(
+	it("refuses an operation mcpx does not expose", () => {
+		expect(() =>
 			validate({
 				slug: "editor",
 				capabilities: {
 					collections: { posts: { read: true, write: true, publish: true } },
 				},
 			}),
-		).rejects.toThrow(
-			/Agent "editor": capabilities\.collections\.posts\.publish/,
-		);
+		).toThrow(/Agent "editor": capabilities\.collections\.posts\.publish/);
 	});
 
-	it("refuses publish without write", async () => {
-		await expect(
+	it("refuses publish without write", () => {
+		expect(() =>
 			validate({
 				slug: "editor",
 				capabilities: { collections: { pages: { read: true, publish: true } } },
 			}),
-		).rejects.toThrow(
-			/collections\.pages\.publish needs collections\.pages\.write/,
-		);
+		).toThrow(/collections\.pages\.publish needs collections\.pages\.write/);
 	});
 
-	it("warns on delete for an ambient agent", async () => {
+	it("warns on delete for an ambient agent", () => {
 		expect(
-			await validate({
+			validate({
 				...EDITOR,
 				ambient: { cron: "0 * * * *", message: "Tidy up." },
 			}),

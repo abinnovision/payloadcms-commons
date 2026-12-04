@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
 	narrowToPermissions,
+	presetCapabilities,
 	resolveCapabilities,
 	scopeSlugs,
 	storedCapabilities,
@@ -186,32 +187,6 @@ describe("resolveCapabilities", () => {
 		expect(scopeSlugs(resolved.collections).deletable).toEqual(["pages"]);
 	});
 
-	it("grants an unattended delete only with delete granted and the config allowing it", () => {
-		const withDelete = {
-			collections: [
-				entity("pages", { delete: true, deleteUnattended: true }),
-				entity("posts", { delete: true, deleteUnattended: true }),
-				entity("tags", { delete: true }),
-			],
-			globals: [],
-			tools: [],
-		} as unknown as NormalizedOptions;
-		const unattended = { read: true, delete: true, deleteUnattended: true };
-		const resolved = resolveCapabilities(withDelete, {
-			collections: {
-				pages: unattended,
-				posts: { read: true, deleteUnattended: true },
-				tags: unattended,
-			},
-		});
-
-		expect(
-			Object.entries(resolved.collections)
-				.filter(([, value]) => value.deleteUnattended)
-				.map(([slug]) => slug),
-		).toEqual(["pages"]);
-	});
-
 	it("survives keys without any capabilities", () => {
 		expect(
 			scopeSlugs(resolveCapabilities(options, undefined).collections).readable,
@@ -233,7 +208,7 @@ describe("resolveCapabilities", () => {
 describe("storedCapabilities", () => {
 	const withDelete = {
 		collections: [
-			entity("pages", { delete: true, deleteUnattended: true }),
+			entity("pages", { delete: true }),
 			entity("my-tags", { fieldName: "myTags" }),
 		],
 		globals: [entity("banner")],
@@ -258,23 +233,88 @@ describe("storedCapabilities", () => {
 			write: false,
 			publish: false,
 			delete: true,
-			deleteUnattended: false,
 		});
 		expect(resolved.collections["my-tags"]?.write).toBe(true);
 		expect(resolved.globals["banner"]?.read).toBe(true);
 		expect(resolved.tools).toEqual({ echo: true });
 	});
+});
 
-	it("never grants an unattended delete", () => {
-		// A variable, so the extra property passes the type as it would from JS.
-		const pages = { read: true, delete: true, deleteUnattended: true };
-		const resolved = resolveCapabilities(
-			withDelete,
-			storedCapabilities(withDelete, { collections: { pages } }),
-		);
+describe("presetCapabilities", () => {
+	const exposed = {
+		collections: [
+			entity("pages", { publish: true, delete: true }),
+			entity("my-tags", { fieldName: "myTags", write: false }),
+		],
+		globals: [entity("banner", { publish: true })],
+		tools: [{ name: "echo" }],
+		presets: {
+			"pages-only": {
+				label: "Pages only",
+				capabilities: { collections: { pages: { read: true, write: true } } },
+			},
+		},
+	} as unknown as NormalizedOptions;
 
-		expect(resolved.collections["pages"]?.deleteUnattended).toBe(false);
+	const resolve = (name: string) =>
+		resolveCapabilities(exposed, presetCapabilities(exposed, name));
+
+	const only = (granted: string[]) => ({
+		read: granted.includes("read"),
+		write: granted.includes("write"),
+		publish: granted.includes("publish"),
+		delete: granted.includes("delete"),
 	});
+
+	it("grants read only for read", () => {
+		const resolved = resolve("read");
+
+		expect(resolved.collections["pages"]).toEqual(only(["read"]));
+		expect(resolved.globals["banner"]).toEqual(only(["read"]));
+		expect(resolved.tools).toEqual({ echo: false });
+	});
+
+	it("grants read, write and publish for write", () => {
+		const resolved = resolve("write");
+
+		expect(resolved.collections["pages"]).toEqual(
+			only(["read", "write", "publish"]),
+		);
+		expect(resolved.globals["banner"]).toEqual(
+			only(["read", "write", "publish"]),
+		);
+		expect(resolved.tools).toEqual({ echo: false });
+	});
+
+	it("adds delete and every tool for everything", () => {
+		const resolved = resolve("everything");
+
+		expect(resolved.collections["pages"]).toEqual(
+			only(["read", "write", "publish", "delete"]),
+		);
+		expect(resolved.tools).toEqual({ echo: true });
+	});
+
+	it("stays within what the config exposes", () => {
+		expect(resolve("everything").collections["my-tags"]).toEqual(
+			only(["read"]),
+		);
+	});
+
+	it("resolves an app preset by its slug-keyed capabilities", () => {
+		const resolved = resolve("pages-only");
+
+		expect(resolved.collections["pages"]).toEqual(only(["read", "write"]));
+		expect(resolved.collections["my-tags"]).toEqual(only([]));
+		expect(resolved.tools).toEqual({ echo: false });
+	});
+
+	it.each([undefined, 1, "custom", "constructor"])(
+		"is undefined for the unknown preset %j",
+		(name) => {
+			expect(presetCapabilities(exposed, name)).toBeUndefined();
+		},
+	);
 });
 
 describe("narrowToPermissions", () => {
@@ -283,11 +323,10 @@ describe("narrowToPermissions", () => {
 		write: true,
 		publish: true,
 		delete: true,
-		deleteUnattended: true,
 	};
 	const capabilities = {
 		collections: { pages: all, posts: all, notes: all },
-		globals: { banner: { ...all, delete: false, deleteUnattended: false } },
+		globals: { banner: { ...all, delete: false } },
 		tools: { echo: true },
 	};
 

@@ -1,17 +1,28 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient, mcpPost } from "./helpers/mcp.js";
-import { bootPayload, seedKeys, USER } from "./helpers/payload.js";
+import {
+	bootPayload,
+	seedConnection,
+	trashConnection,
+	USER,
+} from "./helpers/payload.js";
 
-import type { Booted, Seeded } from "./helpers/payload.js";
+import type { Booted } from "./helpers/payload.js";
 
 describe("mcp endpoint authentication", () => {
 	let booted: Booted;
-	let seeded: Seeded;
+	let full: string;
+	let trashed: string;
 
 	beforeAll(async () => {
 		booted = await bootPayload();
-		seeded = await seedKeys(booted.payload);
+		full = (await seedConnection(booted.payload, { user: USER })).key;
+
+		const seeded = await seedConnection(booted.payload);
+
+		await trashConnection(booted.payload, seeded.connectionId);
+		trashed = seeded.key;
 	});
 
 	afterAll(async () => {
@@ -42,19 +53,16 @@ describe("mcp endpoint authentication", () => {
 		expect(status).toBe(401);
 	});
 
-	it("refuses a disabled key", async () => {
-		const { status } = await createMcpClient(booted, seeded.keys.disabled).rpc(
-			"tools/list",
-		);
+	it("refuses a trashed connection", async () => {
+		const { status } = await createMcpClient(booted, trashed).rpc("tools/list");
 
 		expect(status).toBe(401);
 	});
 
 	it("accepts a valid key", async () => {
-		const { status, body } = await createMcpClient(
-			booted,
-			seeded.keys.full,
-		).rpc("tools/list");
+		const { status, body } = await createMcpClient(booted, full).rpc(
+			"tools/list",
+		);
 
 		expect(status).toBe(200);
 		expect(body.result?.tools?.length).toBeGreaterThan(0);
@@ -82,7 +90,7 @@ describe("mcp endpoint authentication", () => {
 	it("answers GET and DELETE with 405", async () => {
 		for (const method of ["GET", "DELETE"]) {
 			const response = await mcpPost(booted, {
-				key: seeded.keys.full,
+				key: full,
 				method,
 			});
 
@@ -93,7 +101,7 @@ describe("mcp endpoint authentication", () => {
 
 	it("answers malformed JSON with a parse error", async () => {
 		const response = await mcpPost(booted, {
-			key: seeded.keys.full,
+			key: full,
 			rawBody: "{not json",
 		});
 		const body = (await response.json()) as { error?: { code: number } };
@@ -108,7 +116,7 @@ describe("mcp endpoint authentication", () => {
 			overrideAccess: true,
 		});
 
-		const response = await mcpPost(booted, { key: seeded.keys.full });
+		const response = await mcpPost(booted, { key: full });
 		const body = (await response.json()) as { error?: { code: number } };
 
 		expect(response.status).toBe(400);

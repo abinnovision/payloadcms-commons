@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient, responseText } from "./helpers/mcp.js";
-import { bootPayload, createKey } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { diaries } from "../fixtures/security.js";
 
 import type { McpClient } from "./helpers/mcp.js";
@@ -35,15 +35,14 @@ describe("keys of users with different read access", () => {
 
 		const seed = async (name: string): Promise<Seeded> => {
 			const { payload } = booted;
-			const user = await payload.create({
-				collection: "users",
-				data: { email: `${name}@example.com`, password: "diary-secret" },
-				overrideAccess: true,
+			const { userId, key } = await seedConnection(payload, {
+				preset: "read",
+				user: { email: `${name}@example.com`, password: "diary-secret" },
 			});
 			const title = `${name}'s private diary`;
 			const diary = await payload.create({
 				collection: "diaries" as never,
-				data: { title: `${title} (first)`, owner: user.id },
+				data: { title: `${title} (first)`, owner: userId },
 				overrideAccess: true,
 			});
 
@@ -62,14 +61,7 @@ describe("keys of users with different read access", () => {
 			});
 
 			return {
-				mcp: createMcpClient(
-					booted,
-					await createKey(payload, {
-						userId: user.id,
-						label: name,
-						capabilities: { collections: { diaries: { read: true } } },
-					}),
-				),
+				mcp: createMcpClient(booted, key),
 				diaryId: diary.id,
 				versionId: versions.docs[0]?.id as number | string,
 				title,

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { mcpPost } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor } from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { defineMcpxTool } from "../../src/index.js";
 
 import type { Booted } from "./helpers/payload.js";
@@ -26,11 +26,7 @@ describe("internal errors", () => {
 			plugin: { tools: [explodeTool] },
 		});
 
-		key = (
-			await seedKeysFor(booted.payload, {
-				errors: { tools: { explode: true } },
-			})
-		).keys.errors;
+		key = (await seedConnection(booted.payload)).key;
 	});
 
 	afterAll(async () => {

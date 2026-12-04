@@ -4,8 +4,8 @@ import type { McpxCapabilities } from "./types.js";
 const AUTH = Symbol.for("@abinnovision/payloadcms-mcpx/auth");
 
 /**
- * The format of a principal a strategy attaches. It always contains a colon,
- * which a document id never does, so it cannot collide with an API key's.
+ * The format of a principal a strategy attaches, `<source>:<id>`. The
+ * `connection:` source is mcpx's own and refused from a strategy.
  */
 export const STRATEGY_PRINCIPAL = /^[a-z][a-z0-9-]*:[A-Za-z0-9_-]+$/;
 
@@ -18,7 +18,7 @@ export const isStrategyPrincipal = (value: unknown): value is string =>
  */
 export interface McpxStrategyAuth {
 	/**
-	 * What confirmations and upload grants are bound to, such as
+	 * What upload grants are bound to, such as
 	 * `my-agent:42`. Must match {@link STRATEGY_PRINCIPAL}.
 	 */
 	principal: string;

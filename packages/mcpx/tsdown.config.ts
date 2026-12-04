@@ -10,7 +10,12 @@ const { version } = JSON.parse(
 export default defineConfig({
 	attw: { profile: "esm-only", level: "error" },
 	publint: true,
-	entry: ["src/index.ts", "src/admin/index.ts", "src/local.ts"],
+	entry: [
+		"src/index.ts",
+		"src/admin/index.ts",
+		"src/local.ts",
+		"src/migrations/index.ts",
+	],
 	unbundle: true,
 	format: ["esm"],
 	clean: true,

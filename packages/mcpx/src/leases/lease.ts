@@ -1,7 +1,7 @@
 import { APIError, ValidationError } from "payload";
 
-import { generateApiKey, hashApiKey } from "../api-keys/key.js";
 import { isPlainObject } from "../guards.js";
+import { generateApiKey, hashApiKey } from "../keys.js";
 
 import type { DocumentId } from "../entity.js";
 import type {
@@ -28,12 +28,11 @@ export type FallbackLocale = Exclude<
 >;
 
 /**
- * Who a lease belongs to: the principal it is bound to, the key behind it
- * when one authenticated the request, and the acting user at issue.
+ * Who a lease belongs to: the principal it is bound to and the acting user at
+ * issue.
  */
 export interface LeaseOwner {
 	principal: string;
-	apiKeyId?: DocumentId;
 	user: { collection: string; id: DocumentId };
 }
 
@@ -57,15 +56,14 @@ export interface LeaseRow<T = unknown> {
 }
 
 /**
- * The key prefixes of a kind of lease: waiting leases and the markers of used
- * ones.
+ * The key prefixes of a principal's grants: waiting ones and the markers of
+ * used ones.
  */
 export const leasePrefixes = (
-	kind: "confirmation" | "grant",
 	principal: string,
 ): { prefix: string; usedPrefix: string } => ({
-	prefix: `mcpx-${kind}:${principal}:`,
-	usedPrefix: `mcpx-${kind}-used:${principal}:`,
+	prefix: `mcpx-grant:${principal}:`,
+	usedPrefix: `mcpx-grant-used:${principal}:`,
 });
 
 /**
@@ -219,7 +217,7 @@ export const leaseContext = (
 	req: PayloadRequest,
 ): LeaseOwner & { slug: string } => {
 	const slug = leaseKvSlug(req.payload.config);
-	const { principal, apiKeyId } = req.context.mcpx ?? {};
+	const { principal } = req.context.mcpx ?? {};
 
 	if (slug === undefined || principal === undefined || !req.user) {
 		throw new Error("A lease needs a database KV and a principal.");
@@ -228,22 +226,9 @@ export const leaseContext = (
 	return {
 		slug,
 		principal,
-		...(apiKeyId === undefined ? {} : { apiKeyId }),
 		user: { collection: req.user.collection, id: req.user.id },
 	};
 };
-
-/**
- * Whether a lease was issued to `user`. A row without a stored user belongs
- * to nobody.
- */
-export const issuedTo = (
-	owner: { user?: unknown },
-	user: LeaseOwner["user"],
-): boolean =>
-	isPlainObject(owner.user) &&
-	owner.user["collection"] === user.collection &&
-	String(owner.user["id"]) === String(user.id);
 
 /**
  * The data of `row` when it has not expired at `now`, otherwise `undefined`.

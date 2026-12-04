@@ -137,7 +137,6 @@ const server = (rows: ThreadDoc[] = chats()): Server => {
 		apiRoute: "/api",
 		endpointPath: "/flue",
 		threadsSlug: "flue-threads",
-		mcpxEndpointPath: "/mcpx",
 	});
 	const threads = vi.fn(
 		(

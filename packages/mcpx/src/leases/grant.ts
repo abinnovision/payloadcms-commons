@@ -72,7 +72,7 @@ export const issueGrant = async (
 	grant: Omit<DownloadGrant, "exp"> | Omit<UploadGrant, "exp">,
 ): Promise<{ id: string; exp: number }> =>
 	await issueLease(payload, slug, {
-		...leasePrefixes("grant", grant.principal),
+		...leasePrefixes(grant.principal),
 		cap: GRANTS_PER_PRINCIPAL,
 		capMessage: `This client already has ${String(GRANTS_PER_PRINCIPAL)} uploads or downloads waiting. Use or abandon them first; each expires 5 minutes after it was issued.`,
 		ttlMs: GRANT_TTL_MS,
@@ -107,7 +107,7 @@ export const claimGrant = async <Accepted>(
 		return undefined;
 	}
 
-	const prefixes = leasePrefixes("grant", grant.principal);
+	const prefixes = leasePrefixes(grant.principal);
 
 	if (row.key !== `${prefixes.prefix}${handle}`) {
 		return undefined;

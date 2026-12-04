@@ -119,17 +119,12 @@ export interface ChatResult {
 	submissionId: string;
 }
 
-/** A decision on a call waiting for approval, as mcpx takes it. */
-export type ConfirmationDecision = "approved" | "rejected";
-
 export interface FlueApiOptions {
 	serverURL: string;
 	/** `config.routes.api`. */
 	apiRoute: string;
 	endpointPath: string;
 	threadsSlug: string;
-	/** mcpx's endpoint path, below which its confirmations endpoints sit. */
-	mcpxEndpointPath: string;
 }
 
 /**
@@ -253,22 +248,20 @@ const json = (method: "PATCH" | "POST", body: unknown): RequestInit => ({
 });
 
 /**
- * The plugin's endpoints, the threads collection's REST API and mcpx's
- * confirmations endpoints, as the signed-in admin user calls them. Each call
- * throws with the server's message when it is refused.
+ * The plugin's endpoints and the threads collection's REST API, as the
+ * signed-in admin user calls them. Each call throws with the server's message
+ * when it is refused.
  */
 export const flueApi = ({
 	serverURL,
 	apiRoute,
 	endpointPath,
 	threadsSlug,
-	mcpxEndpointPath,
 }: FlueApiOptions) => {
 	const api = `${serverURL.replace(/\/+$/, "")}${apiRoute}`;
 	const plugin = (path: string): string => `${api}${endpointPath}${path}`;
 	const row = (id: ThreadId): string =>
 		`${api}/${threadsSlug}/${encodeURIComponent(String(id))}`;
-	const confirmations = `${api}${mcpxEndpointPath}/confirmations`;
 
 	return {
 		agents: async (): Promise<AgentsAnswer> => {
@@ -425,35 +418,6 @@ export const flueApi = ({
 		/** Marks the thread read up to `readAt`, its last message's time. */
 		markRead: (thread: ThreadId, readAt: string): Promise<unknown> =>
 			request(row(thread), json("PATCH", { lastReadAt: readAt })),
-
-		/**
-		 * The handle mcpx decides a pending call by, or undefined once the call
-		 * is no longer pending. Only the user the call was made for may read it.
-		 */
-		confirmationHandle: async (
-			principal: string,
-			confirmation: string,
-		): Promise<string | undefined> => {
-			const params = new URLSearchParams({ principal, confirmation });
-			const { confirmations: pending } = await request<{
-				confirmations: { handle: string; highlighted: boolean }[];
-			}>(`${confirmations}?${params.toString()}`);
-
-			return pending.find((entry) => entry.highlighted)?.handle;
-		},
-
-		/** Resolves to whether mcpx recorded the decision. */
-		decide: async (
-			principal: string,
-			handle: string,
-			decision: ConfirmationDecision,
-		): Promise<boolean> =>
-			(
-				await request<{ decided: string[] }>(
-					confirmations,
-					json("POST", { principal, handles: [handle], decision }),
-				)
-			).decided.includes(handle),
 	};
 };
 

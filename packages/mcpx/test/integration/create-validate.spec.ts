@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeys, storedState } from "./helpers/payload.js";
+import { bootPayload, seedConnection, storedState } from "./helpers/payload.js";
 import { hero, section } from "../builders/blocks.js";
 import { bulletList } from "../builders/lexical.js";
 
@@ -14,7 +14,7 @@ describe("createDocument and validateDocument", () => {
 
 	beforeAll(async () => {
 		booted = await bootPayload();
-		mcp = createMcpClient(booted, (await seedKeys(booted.payload)).keys.full);
+		mcp = createMcpClient(booted, (await seedConnection(booted.payload)).key);
 	});
 
 	afterAll(async () => {

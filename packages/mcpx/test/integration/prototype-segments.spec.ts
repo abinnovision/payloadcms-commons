@@ -1,11 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient, mcpPost } from "./helpers/mcp.js";
-import {
-	bootPayload,
-	FULL_CAPABILITIES,
-	seedKeysFor,
-} from "./helpers/payload.js";
+import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { paragraph } from "../builders/lexical.js";
 
 import type { McpClient } from "./helpers/mcp.js";
@@ -45,8 +41,7 @@ describe("prototype segments in writes", () => {
 	beforeAll(async () => {
 		booted = await bootPayload({ key: CACHE_KEY });
 
-		key = (await seedKeysFor(booted.payload, { proto: FULL_CAPABILITIES })).keys
-			.proto;
+		key = (await seedConnection(booted.payload)).key;
 		mcp = createMcpClient(booted, key);
 
 		const post = await booted.payload.create({

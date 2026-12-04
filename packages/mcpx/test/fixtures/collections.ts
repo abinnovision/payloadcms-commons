@@ -38,6 +38,15 @@ const postContentEditor = lexicalEditor({
 
 export const users: CollectionConfig = {
 	slug: "users",
+	auth: { useAPIKey: true },
+	fields: [],
+};
+
+/**
+ * A second auth collection, whose users are not admin users.
+ */
+export const customers: CollectionConfig = {
+	slug: "customers",
 	auth: true,
 	fields: [],
 };

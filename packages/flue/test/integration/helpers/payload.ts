@@ -16,7 +16,7 @@ import type { FakeSidecar } from "./sidecar.js";
 import type { FluePluginOptions } from "../../../src/index.js";
 import type { Config, Payload, SanitizedConfig, Where } from "payload";
 
-export const API_KEYS_SLUG = "mcpx-api-keys";
+export const CONNECTIONS_SLUG = "mcpx-connections";
 export const THREADS_SLUG = "flue-threads";
 
 /** The submission the recordings settle. */
@@ -181,6 +181,7 @@ export const mcpRpc = async (
 	key: string,
 	method: string,
 	params?: unknown,
+	scheme = "Bearer",
 ): Promise<{ status: number; body: Record<string, unknown> }> => {
 	const response = await handleEndpoints({
 		config: booted.config,
@@ -190,7 +191,7 @@ export const mcpRpc = async (
 			headers: {
 				accept: "application/json, text/event-stream",
 				"content-type": "application/json",
-				authorization: `Bearer ${key}`,
+				authorization: `${scheme} ${key}`,
 			},
 			body: JSON.stringify({
 				jsonrpc: "2.0",

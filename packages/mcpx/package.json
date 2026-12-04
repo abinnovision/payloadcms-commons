@@ -2,7 +2,7 @@
 	"$schema": "https://json.schemastore.org/package.json",
 	"name": "@abinnovision/payloadcms-mcpx",
 	"version": "2.1.0",
-	"description": "Payload CMS plugin exposing a fixed, schema-aware MCP tool surface with draft-only writes and per-API-key capabilities.",
+	"description": "Payload CMS plugin exposing a fixed, schema-aware MCP tool surface with draft-only writes and per-connection capability presets.",
 	"keywords": [
 		"payload",
 		"payloadcms",
@@ -34,6 +34,10 @@
 		"./local": {
 			"types": "./dist/local.d.mts",
 			"default": "./dist/local.mjs"
+		},
+		"./migrations": {
+			"types": "./dist/migrations/index.d.mts",
+			"default": "./dist/migrations/index.mjs"
 		}
 	},
 	"files": [
@@ -64,7 +68,10 @@
 	"prettier": "@abinnovision/prettier-config",
 	"dependencies": {
 		"@modelcontextprotocol/sdk": "^1.32.0",
+		"authlet": "0.1.0-beta.8",
+		"ipaddr.js": "2.2.0",
 		"rfc6902": "^5.3.0",
+		"undici": "7.30.2",
 		"zod": "^4.6.5"
 	},
 	"devDependencies": {

@@ -8,7 +8,6 @@ import { getDocument } from "./get-document.js";
 import { listCapabilities } from "./list-capabilities.js";
 import { patchDocument } from "./patch-document.js";
 import { publishDocument } from "./publish-document.js";
-import { createRunConfirmed } from "./run-confirmed.js";
 import { validateDocument } from "./validate-document.js";
 
 import type { McpxAnyTool } from "../types.js";
@@ -16,8 +15,8 @@ import type { McpxAnyTool } from "../types.js";
 /**
  * The builtin tools, in registration order. The set is fixed, so adding a
  * collection, block or field never changes it. They differ from custom tools
- * only in `isEnabled`, which derives from the key's capabilities instead of a
- * checkbox of its own.
+ * only in `isEnabled`, which derives from the connection's capabilities instead
+ * of a tool grant of its own.
  */
 export const BUILTIN_TOOLS: McpxAnyTool[] = [
 	listCapabilities,
@@ -31,6 +30,4 @@ export const BUILTIN_TOOLS: McpxAnyTool[] = [
 	validateDocument,
 	publishDocument,
 	deleteDocument,
-	// Read lazily, since the list holds the tool itself.
-	createRunConfirmed(() => BUILTIN_TOOLS),
 ];

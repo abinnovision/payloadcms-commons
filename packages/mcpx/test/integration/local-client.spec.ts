@@ -31,7 +31,16 @@ describe("createMcpxClient", () => {
 		(await client.listTools()).tools.map((tool) => tool.name);
 
 	beforeAll(async () => {
-		booted = await bootPayload({ key: CACHE_KEY });
+		booted = await bootPayload({
+			key: CACHE_KEY,
+			plugin: {
+				collections: {
+					pages: { publish: false },
+					posts: { publish: false },
+					tags: { write: false, delete: true },
+				},
+			},
+		});
 
 		const created = await booted.payload.create({
 			collection: "users",
@@ -65,7 +74,6 @@ describe("createMcpxClient", () => {
 			expect.arrayContaining(["getDocument", "patchDocument", "echo"]),
 		);
 		expect(listed).not.toContain("deleteDocument");
-		expect(listed).not.toContain("runConfirmed");
 		expect(listed).not.toContain("whichCollection");
 	});
 
@@ -84,6 +92,36 @@ describe("createMcpxClient", () => {
 		const notes = await call("findDocuments", { collection: "notes" });
 
 		expect(notes.isError).toBe(true);
+	});
+
+	it("deletes where the capabilities grant it", async () => {
+		const tag = await booted.payload.create({
+			collection: "tags",
+			data: { name: "Local delete" },
+			overrideAccess: true,
+		});
+		const deleter = await createMcpxClient(booted.payload, {
+			user,
+			capabilities: { collections: { tags: { read: true, delete: true } } },
+		});
+
+		try {
+			const result = (await deleter.callTool({
+				name: "deleteDocument",
+				arguments: { collection: "tags", id: tag.id },
+			})) as CallToolResult;
+
+			expect(result.isError).toBeFalsy();
+			expect(
+				await booted.payload.count({
+					collection: "tags",
+					where: { id: { equals: tag.id } },
+					overrideAccess: true,
+				}),
+			).toEqual({ totalDocs: 0 });
+		} finally {
+			await deleter.close();
+		}
 	});
 
 	it("acts as the user without a key", async () => {

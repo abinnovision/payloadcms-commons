@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
-import { bootPayload, seedKeysFor, storedState } from "./helpers/payload.js";
+import { bootPayload, seedConnection, storedState } from "./helpers/payload.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
@@ -42,21 +42,25 @@ describe("duplicateDocument", () => {
 			collections: [handbooks, stamps],
 			plugin: {
 				collections: { handbooks: true, stamps: true, media: true, tags: true },
-			},
-		});
-
-		const { keys } = await seedKeysFor(booted.payload, {
-			editor: {
-				collections: {
-					handbooks: { read: true, write: true },
-					stamps: { read: true, write: true },
-					media: { read: true, write: true },
-					tags: { read: true },
+				presets: {
+					editor: {
+						label: "Editor",
+						capabilities: {
+							collections: {
+								handbooks: { read: true, write: true },
+								stamps: { read: true, write: true },
+								media: { read: true, write: true },
+								tags: { read: true },
+							},
+						},
+					},
 				},
 			},
 		});
 
-		mcp = createMcpClient(booted, keys.editor);
+		const { key } = await seedConnection(booted.payload, { preset: "editor" });
+
+		mcp = createMcpClient(booted, key);
 	});
 
 	afterAll(async () => {
