@@ -1,3 +1,4 @@
+import type { McpxAction } from "./action.js";
 import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import type {
 	CallToolResult,
@@ -130,6 +131,10 @@ export interface McpxToolScope {
 	exposure: {
 		collections: McpxExposedEntity[];
 		globals: McpxExposedEntity[];
+		/**
+		 * The endpoint actions of exposed entities. Empty while `actions` is off.
+		 */
+		actions: McpxAction[];
 	};
 }
 
@@ -286,6 +291,11 @@ export type McpxPluginOptions = {
 		maxDepth?: number;
 	};
 	tools?: McpxAnyTool[];
+	/**
+	 * Expose collection and global endpoints annotated with `custom.mcpx`
+	 * through the `runAction` tool. Default `false`.
+	 */
+	actions?: boolean;
 	serverInfo?: { name?: string; version?: string };
 	/**
 	 * Expose the server version plus repository and issue links to clients. Default `true`.

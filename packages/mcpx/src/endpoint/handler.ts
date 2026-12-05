@@ -51,7 +51,11 @@ export const buildScope = (
 		limits: options.limits,
 		uploads: leasesAvailable(req) !== undefined,
 		diagnostics: options.diagnostics ? options.serverInfo : null,
-		exposure: { collections: options.collections, globals: options.globals },
+		exposure: {
+			collections: options.collections,
+			globals: options.globals,
+			actions: options.actions,
+		},
 	};
 };
 

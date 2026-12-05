@@ -1,5 +1,6 @@
 import { definePlugin, InvalidConfiguration } from "payload";
 
+import { collectActions } from "./actions/collect.js";
 import { createConnectionsCollection } from "./connections/collection.js";
 import { withConnections } from "./connections/user-collection.js";
 import { createMcpxHandler, methodNotAllowed } from "./endpoint/handler.js";
@@ -191,7 +192,15 @@ export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 					);
 				}
 
-				for (const note of [...normalized.exposureNotes, ...late]) {
+				const collected = await collectActions(payload.config, normalized);
+
+				normalized.actions = collected.actions;
+
+				for (const note of [
+					...normalized.exposureNotes,
+					...late,
+					...collected.notes,
+				]) {
 					payload.logger.info(`[payloadcms-mcpx] ${note}`);
 				}
 

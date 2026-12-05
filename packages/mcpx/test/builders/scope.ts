@@ -38,6 +38,7 @@ export const scopeFor = (
 		collections: [],
 		globals: [],
 		tools: [],
+		actions: [],
 		limits: { maxLimit: 25, maxDepth: 1 },
 		...options,
 	};

@@ -1,16 +1,19 @@
 import { hasDraftValidationEnabled } from "payload/shared";
 
 import { globalConfig } from "./document.js";
-import { slugsFor } from "./shared.js";
+import { reachableActions, slugsFor } from "./shared.js";
 import { defineMcpxTool } from "../define-tool.js";
 import { translateStatic, translatorFor } from "../i18n.js";
 import { jsonResult } from "../result.js";
 import { MCPX_ISSUES_URL, MCPX_REPOSITORY_URL } from "../version.js";
 
+import type { McpxAction } from "../action.js";
 import type { McpxToolScope } from "../types.js";
 import type { LabelFunction, StaticLabel } from "payload";
 
 const DESCRIPTION = `Lists what this connection may do. Call it first. Returns each collection and global the connection can read or write, with whether it can create, publish, has drafts and exposes versions to findVersions, and a collection's "idType". Also returns the locales, the "limits" on page size and depth, and the enabled custom tools.`;
+
+const ACTIONS = ` An entry's "actions" lists what runAction can run on it.`;
 
 const DIAGNOSTICS = ` Its "server" block holds the server version with repository and issue links, for a bug report.`;
 
@@ -25,6 +28,29 @@ const translateLabel = (
 	return translateStatic(resolved, i18n) ?? fallback;
 };
 
+// Omitted where the entity has no action this request may run.
+const actionsField = (
+	actions: McpxAction[],
+	kind: McpxAction["kind"],
+	slug: string,
+) => {
+	const own = actions.filter(
+		(action) => action.kind === kind && action.slug === slug,
+	);
+
+	return own.length === 0
+		? {}
+		: {
+				actions: own.map((action) => ({
+					name: action.name,
+					scope: action.scope,
+					method: action.method,
+					requires: action.requires,
+					description: action.description,
+				})),
+			};
+};
+
 /**
  * Registered for every connection, even one with no capabilities, so a client
  * always has a tool to call and gets an empty surface described instead of an
@@ -35,7 +61,7 @@ const translateLabel = (
 export const listCapabilities = defineMcpxTool({
 	name: "listCapabilities",
 	description: (scope) =>
-		scope.diagnostics ? `${DESCRIPTION}${DIAGNOSTICS}` : DESCRIPTION,
+		`${DESCRIPTION}${reachableActions(scope).length > 0 ? ACTIONS : ""}${scope.diagnostics ? DIAGNOSTICS : ""}`,
 	annotations: { readOnlyHint: true, openWorldHint: false },
 	isEnabled: () => true,
 	inputSchema: () => ({}),
@@ -43,6 +69,7 @@ export const listCapabilities = defineMcpxTool({
 		const { payload } = scope.req;
 		const translate = translatorFor(scope.req.i18n);
 		const creatable = slugsFor(scope, "create").collections;
+		const actions = reachableActions(scope);
 
 		const collections = scope.exposure.collections.flatMap((entry) => {
 			const capability = scope.capabilities.collections[entry.slug];
@@ -78,6 +105,7 @@ export const listCapabilities = defineMcpxTool({
 					versions: entry.hasVersions,
 					draftValidation: hasDraftValidationEnabled(config),
 					idType: collection.customIDType ?? payload.db.defaultIDType,
+					...actionsField(actions, "collection", entry.slug),
 				},
 			];
 		});
@@ -105,6 +133,7 @@ export const listCapabilities = defineMcpxTool({
 					versions: entry.hasVersions,
 					draftValidation: hasDraftValidationEnabled(config),
 					// No idType: a global is a singleton with no id.
+					...actionsField(actions, "global", entry.slug),
 				},
 			];
 		});

@@ -1,17 +1,27 @@
+import { APIError } from "payload";
 import { z } from "zod";
 
 import { resolveEntity } from "./document.js";
-import { entityShape, reaches } from "./shared.js";
+import {
+	entityShape,
+	reachableActions,
+	reaches,
+	stringEnum,
+	widen,
+} from "./shared.js";
 import { defineMcpxTool } from "../define-tool.js";
 import { translatorFor } from "../i18n.js";
 import { jsonResult } from "../result.js";
 import {
+	describeFields,
 	nodeDescriber,
 	nodePropertiesFor,
 	REACHABLE_PATHS_LIMIT,
 	reachableSchemaPaths,
 	SchemaError,
 } from "../schema/index.js";
+
+import type { McpxToolScope } from "../types.js";
 
 const DESCRIPTION = `Describes the fields of a collection or global, one node at a time. Use it before a query or a write.
 
@@ -21,7 +31,29 @@ When the response contains a rich text field, the response also carries a "nodeP
 
 id, _status, createdAt and updatedAt are not listed and cannot be written. A field marked "readOnly" cannot be written either.`;
 
+const ACTIONS = `
+
+With "action" it describes the "args" of an action listCapabilities lists instead, as "fields" in the same form.`;
+
 const PATHS_LIMIT = 400;
+
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+type ActionShape = { action: z.ZodOptional<ReturnType<typeof stringEnum>> };
+
+// Only where the request may run an action.
+const actionShape = (scope: McpxToolScope): ActionShape => {
+	const names = [
+		...new Set(reachableActions(scope).map((action) => action.name)),
+	];
+
+	return names.length === 0
+		? widen<ActionShape>({})
+		: {
+				action: stringEnum(names)
+					.optional()
+					.describe('An action name. Not combined with "paths" or "expand".'),
+			};
+};
 
 /**
  * Describes each requested path independently and returns a per-path error
@@ -32,7 +64,10 @@ const PATHS_LIMIT = 400;
  */
 export const describeSchema = defineMcpxTool({
 	name: "describeSchema",
-	description: DESCRIPTION,
+	description: (scope) =>
+		reachableActions(scope).length > 0
+			? `${DESCRIPTION}${ACTIONS}`
+			: DESCRIPTION,
 	annotations: { readOnlyHint: true, openWorldHint: false },
 	isEnabled: (scope) => reaches(scope, "read"),
 	inputSchema: (scope) => ({
@@ -48,9 +83,37 @@ export const describeSchema = defineMcpxTool({
 			.describe(
 				'Return the top-level node and every node below it in one response, instead of "paths".',
 			),
+		...actionShape(scope),
 	}),
 	handler: ({ args, scope }) => {
 		const ref = resolveEntity(scope, args, "read");
+
+		if (args.action !== undefined) {
+			if (args.paths !== undefined || args.expand !== undefined) {
+				throw new APIError('Pass "action" without "paths" or "expand".', 400);
+			}
+
+			const action = reachableActions(scope).find(
+				(candidate) =>
+					candidate.kind === ref.kind &&
+					candidate.slug === ref.slug &&
+					candidate.name === args.action,
+			);
+
+			if (!action) {
+				throw new APIError(
+					`The ${ref.kind} "${ref.slug}" has no action "${args.action}" this connection may run.`,
+					400,
+				);
+			}
+
+			return jsonResult({
+				[ref.kind]: ref.slug,
+				action: action.name,
+				scope: action.scope,
+				fields: describeFields(action.fields, translatorFor(scope.req.i18n)),
+			});
+		}
 
 		const { config } = scope.req.payload;
 		const describeNode = nodeDescriber(translatorFor(scope.req.i18n));

@@ -52,6 +52,10 @@ const WORKFLOW: { tools: string[]; does: string }[] = [
 	WRITE_STEP,
 	{ tools: ["validateDocument"], does: "what blocks publishing" },
 	{ tools: ["publishDocument"], does: "make the draft public" },
+	{
+		tools: ["runAction"],
+		does: 'an action listCapabilities lists; describeSchema with "action" gives its args',
+	},
 ];
 
 const UPLOAD_STEP =

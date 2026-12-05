@@ -9,6 +9,7 @@ import type {
 	CollectionConfig,
 	Config,
 	DatabaseAdapterObj,
+	GlobalConfig,
 	KVAdapterResult,
 	Payload,
 	SanitizedConfig,
@@ -44,6 +45,7 @@ export const bootPayload = async (
 		plugin?: Partial<McpxPluginOptions>;
 		users?: CollectionConfig;
 		collections?: CollectionConfig[];
+		globals?: GlobalConfig[];
 		db?: DatabaseAdapterObj;
 		kv?: KVAdapterResult;
 		admin?: Config["admin"];
@@ -59,6 +61,7 @@ export const bootPayload = async (
 		...(args.collections === undefined
 			? {}
 			: { collections: args.collections }),
+		...(args.globals === undefined ? {} : { globals: args.globals }),
 		...(args.db === undefined ? {} : { db: args.db }),
 		...(args.kv === undefined ? {} : { kv: args.kv }),
 		...(args.admin === undefined ? {} : { admin: args.admin }),

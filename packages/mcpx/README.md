@@ -121,6 +121,7 @@ Claude Desktop and the MCP Inspector are covered in
 | `endpoint.path`              | `/mcpx`                                                       | Endpoint path below the API route.                                                                                 |
 | `limits.maxLimit`            | `25`                                                          | Highest `limit` a client may pass to a list tool.                                                                  |
 | `limits.maxDepth`            | `1`                                                           | Highest `depth` a client may pass to a read tool.                                                                  |
+| `actions`                    | `false`                                                       | Expose annotated endpoints through `runAction`, see [`docs/actions.md`](./docs/actions.md).                        |
 | `tools`                      | `[]`                                                          | Custom tools, see [`docs/custom-tools.md`](./docs/custom-tools.md).                                                |
 | `serverInfo`                 | `payloadcms-mcpx` and the package version                     | `{ name, version }` reported to clients.                                                                           |
 | `diagnostics`                | `true`                                                        | Expose the server version plus repository and issue links.                                                         |
@@ -253,6 +254,7 @@ migration steps for existing API keys. From 1.x:
 - [`docs/integration.md`](./docs/integration.md): the endpoint, startup validation, connections,
   Payload API keys, OAuth, auth strategies, and the in-process client.
 - [`docs/custom-tools.md`](./docs/custom-tools.md): defining your own tools.
+- [`docs/actions.md`](./docs/actions.md): exposing annotated Payload endpoints through `runAction`.
 - [`docs/security.md`](./docs/security.md): authentication, connections, access, limits and known
   limitations.
 - [`docs/limitations.md`](./docs/limitations.md): what the plugin does not do.

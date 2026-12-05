@@ -115,6 +115,7 @@ export default buildConfig({
 		 * collection enables it.
 		 */
 		mcpxPlugin({
+			actions: true,
 			collections: {
 				pages: { delete: true },
 				articles: { delete: true },
