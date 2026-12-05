@@ -6,6 +6,7 @@ import { isPlainObject } from "./guards.js";
 import { mcpxUserCollection } from "./user-collection.js";
 import { MCPX_VERSION } from "./version.js";
 
+import type { McpxAction } from "./action.js";
 import type {
 	McpxAnyTool,
 	McpxExposedEntity,
@@ -64,6 +65,11 @@ export interface NormalizedOptions {
 	endpointPath: string;
 	limits: { maxLimit: number; maxDepth: number };
 	tools: McpxAnyTool[];
+	actionsEnabled: boolean;
+	/**
+	 * Collected at `onInit`, from the sanitized config.
+	 */
+	actions: McpxAction[];
 	serverInfo: { name: string; version: string };
 	diagnostics: boolean;
 	/**
@@ -766,6 +772,8 @@ export const normalizeOptions = (
 		endpointPath: options.endpoint?.path ?? DEFAULT_ENDPOINT_PATH,
 		limits: normalizeLimits(options.limits),
 		tools,
+		actionsEnabled: options.actions === true,
+		actions: [],
 		serverInfo: {
 			name: options.serverInfo?.name ?? "payloadcms-mcpx",
 			version: options.serverInfo?.version ?? MCPX_VERSION,

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { acceptsFiles } from "../upload/file.js";
 
+import type { McpxAction } from "../action.js";
 import type { DocumentId } from "../entity.js";
 import type {
 	McpxExposedEntity,
@@ -146,6 +147,18 @@ export const reaches = (
 
 	return collections.length + globals.length > 0;
 };
+
+/**
+ * The actions this request may run: their entity grants the operation each
+ * one requires.
+ */
+export const reachableActions = (scope: McpxToolScope): McpxAction[] =>
+	scope.exposure.actions.filter(
+		(action) =>
+			scope.capabilities[
+				action.kind === "collection" ? "collections" : "globals"
+			][action.slug]?.[action.requires] === true,
+	);
 
 /**
  * Slugs reachable by `operation` whose writes go live, because they have no

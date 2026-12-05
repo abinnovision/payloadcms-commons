@@ -8,6 +8,7 @@ import { getDocument } from "./get-document.js";
 import { listCapabilities } from "./list-capabilities.js";
 import { patchDocument } from "./patch-document.js";
 import { publishDocument } from "./publish-document.js";
+import { runAction } from "./run-action.js";
 import { validateDocument } from "./validate-document.js";
 
 import type { McpxAnyTool } from "../types.js";
@@ -30,4 +31,5 @@ export const BUILTIN_TOOLS: McpxAnyTool[] = [
 	validateDocument,
 	publishDocument,
 	deleteDocument,
+	runAction,
 ];

@@ -7,6 +7,8 @@ every custom tool, and an app preset lists the ones it wants under `tools`.
 The examples need `zod` v4 installed in the app. It is a dependency of the plugin, not a peer, so
 a strict package manager does not expose it.
 
+For a fixed tool surface that reuses Payload endpoints, see [actions](./actions.md).
+
 ```ts
 import { defineMcpxTool } from "@abinnovision/payloadcms-mcpx";
 import { z } from "zod";
@@ -50,7 +52,8 @@ strategy](./integration.md#capabilities-from-a-payload-auth-strategy) attached.
 `McpxScopeSlugs`), the full resolved
 `capabilities`, the configured `localization` (`locales` and `defaultLocale`, or `null` when
 localization is off), the `limits` in force, and the exposed collections and globals under
-`exposure`.
+`exposure`. `scope.exposure.actions` is internal to the `runAction` builtin and not a stable
+contract.
 
 A custom tool is trusted code. Pass `overrideAccess: false` and `req` to every Local API call, as
 above: Payload's Local API skips access control by default, and the draft guard only recognises

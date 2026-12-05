@@ -7,6 +7,7 @@ export { strategyAuthOf, withMcpxAuth } from "./strategy.js";
 export { mcpxReadRequest } from "./tools/read-request.js";
 export { mcpxUserCollection } from "./user-collection.js";
 
+export type { McpxActionMeta } from "./action.js";
 export type { DocumentId as McpxDocumentId } from "./entity.js";
 export type { McpxStrategyAuth } from "./strategy.js";
 export type {

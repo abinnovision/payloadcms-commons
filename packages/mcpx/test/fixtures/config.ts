@@ -23,6 +23,7 @@ import type {
 	Config,
 	DatabaseAdapterObj,
 	FlattenedField,
+	GlobalConfig,
 	KVAdapterResult,
 	SanitizedConfig,
 } from "payload";
@@ -145,8 +146,8 @@ const keyringOf = (previousSecrets: string[] | undefined): object =>
  * A sanitized config with the plugin applied. `sqliteAdapter` only connects
  * in `init`, so this is safe for unit tests that never call `getPayload`.
  *
- * `users` replaces the fixture user collection, `collections` is appended to
- * the fixture collections, `db` replaces the in-memory adapter, `kv`
+ * `users` replaces the fixture user collection, `collections` and `globals`
+ * are appended to the fixture ones, `db` replaces the in-memory adapter, `kv`
  * Payload's database KV, `admin` the admin options, `routes` the admin and
  * API routes, `serverURL` the public origin and `previousSecrets` the
  * keyring's older secrets, which only Payload 4 reads; without them the config
@@ -157,6 +158,7 @@ export const buildFixtureConfig = (
 		plugin?: Partial<McpxPluginOptions>;
 		users?: CollectionConfig;
 		collections?: CollectionConfig[];
+		globals?: GlobalConfig[];
 		db?: DatabaseAdapterObj;
 		kv?: KVAdapterResult;
 		admin?: Config["admin"];
@@ -194,7 +196,7 @@ export const buildFixtureConfig = (
 		 * default plugin exposes collections only. Globals and upload specs opt
 		 * in through `overrides.plugin`.
 		 */
-		globals: [siteSettings, banner],
+		globals: [siteSettings, banner, ...(overrides.globals ?? [])],
 		plugins: [mcpxPlugin({ ...defaultPluginOptions, ...overrides.plugin })],
 		typescript: { autoGenerate: false },
 		graphQL: { disable: true },

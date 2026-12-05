@@ -52,3 +52,15 @@ operations rather than a move.
 The security limitations are listed in [security.md](./security.md#known-limitations): filtering
 through a relation into a readable collection, rich text that is not walked, `admin.hidden` on
 containers, and custom tools that are not stripped of hidden fields.
+
+## Actions
+
+Actions are covered in [actions.md](./actions.md). They run under the draft guard:
+
+- An action cannot publish. A publish from a handler is saved as a draft (collections) or refused
+  (globals with drafts).
+- A bulk `update` with `where` fails, because the guard strips `where`.
+- A bulk `delete` with `where` runs unguarded, limited only by the user's Payload delete access.
+- Deletes are not guarded.
+- `required` inside array rows of an action's input is not enforced. The handler validates nested
+  values.

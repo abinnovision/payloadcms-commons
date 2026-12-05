@@ -455,6 +455,19 @@ Custom authentication is a Payload auth strategy. Do not trust `req.user` in a t
 `strategyAuthOf(req.user)` says it carries attached MCP auth: Payload sets it from cookies before
 the handler runs, and the handler replaces it with the user the connection or strategy resolved.
 
+## Actions
+
+An action is an annotated Payload endpoint that `runAction` calls, see [actions.md](./actions.md).
+`requires` gates entry only. Inside, the handler acts with whatever access its own Local API calls request: other collections, deletes
+and external calls. Payload 3's Local API skips access checks unless `overrideAccess: false` is
+passed, so pass `req` and `overrideAccess: false`. The draft guard forces drafts for writes that
+pass `req` on entities with drafts enabled; on entities without drafts, writes go live. Deletes are
+not guarded.
+
+Once `actions: true` is set, existing entity grants cover actions without a new consent: a
+connection with `write` on `posts` reaches every write-level `posts` action. Annotate only
+endpoints you would hand to that user over REST.
+
 ## Known limitations
 
 - `findDocuments` lets a `where` or `sort` go through a relation into a collection the connection

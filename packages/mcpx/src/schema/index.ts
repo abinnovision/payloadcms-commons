@@ -21,6 +21,7 @@ export { EMPTY_ROOT, validateWriteValue } from "./shape.js";
 export {
 	blockForRow,
 	classifyKey,
+	describeFields,
 	descriptorsUnder,
 	findFieldAt,
 	RESERVED_FIELD_NAMES,
