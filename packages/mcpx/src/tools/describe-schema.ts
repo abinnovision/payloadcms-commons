@@ -1,4 +1,5 @@
 import { APIError } from "payload";
+import * as payloadInternal from "payload/internal";
 import { z } from "zod";
 
 import { resolveEntity } from "./document.js";
@@ -22,12 +23,24 @@ import {
 } from "../schema/index.js";
 
 import type { McpxToolScope } from "../types.js";
+import type { PayloadRequest } from "payload";
+
+// Payload 4 only: Payload 3 exports `payload/internal` without this helper.
+const { getLLMInstructions } = payloadInternal as unknown as {
+	getLLMInstructions?: (args: {
+		slug: string;
+		type: "collection" | "global";
+		req: PayloadRequest;
+	}) => Promise<string>;
+};
 
 const DESCRIPTION = `Describes the fields of a collection or global, one node at a time. Use it before a query or a write.
 
 Without "paths" it returns the top-level node. A node has a "schemaPath", its "fields" and "next". Each field has a "path" relative to its node, a "type" and constraints such as "required", "localized", "readOnly", "options" and "relationTo". A "blocks" field lists the block slugs it accepts, and a "richText" field lists its node types in "nodes". "next" holds the schema paths of the blocks and rich text node types with fields below the node, e.g. "/layout/sections/sectionWrapper" or "/content/block/callout". Pass them as "paths" to describe those nodes. A block can accept different children at another position, so describe it at the schema path where it is used.
 
 When the response contains a rich text field, the response also carries a "nodeProperties" entry: the properties each node type must carry. Build every rich text node from it. Upload nodes have no schema path.
+
+The top-level node carries "instructions" where the collection or global has them. Follow them when querying or writing.
 
 id, _status, createdAt and updatedAt are not listed and cannot be written. A field marked "readOnly" cannot be written either.`;
 
@@ -85,7 +98,7 @@ export const describeSchema = defineMcpxTool({
 			),
 		...actionShape(scope),
 	}),
-	handler: ({ args, scope }) => {
+	handler: async ({ args, scope }) => {
 		const ref = resolveEntity(scope, args, "read");
 
 		if (args.action !== undefined) {
@@ -127,13 +140,23 @@ export const describeSchema = defineMcpxTool({
 		const failures: unknown[] = [];
 		const nodeTypes: string[] = [];
 
+		const instructions = requested.includes("")
+			? await getLLMInstructions?.({
+					slug: ref.slug,
+					type: ref.kind,
+					req: scope.req,
+				})
+			: undefined;
+
 		const nodes: unknown[] = requested.map((schemaPath) => {
 			try {
 				const node = describeNode(config, ref, schemaPath);
 
 				nodeTypes.push(...node.fields.flatMap((field) => field.nodes ?? []));
 
-				return node;
+				return schemaPath === "" && instructions
+					? { ...node, instructions }
+					: node;
 			} catch (error) {
 				if (error instanceof SchemaError) {
 					return { error: error.message, schemaPath };
