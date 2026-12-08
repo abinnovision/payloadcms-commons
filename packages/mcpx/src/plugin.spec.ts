@@ -16,6 +16,15 @@ const consentViewOf = (config: SanitizedConfig): unknown =>
 		"mcpxOAuthConsent"
 	];
 
+const loadConsentOf = (config: SanitizedConfig) =>
+	(
+		consentViewOf(config) as {
+			Component: {
+				serverProps: { loadConsent: (h: unknown, c: string) => unknown };
+			};
+		}
+	).Component.serverProps.loadConsent;
+
 const endpointsOf = (config: SanitizedConfig): string[] =>
 	config.endpoints.map(({ method, path }) => `${method.toUpperCase()} ${path}`);
 
@@ -73,18 +82,18 @@ describe("mcpxPlugin", () => {
 		]);
 	});
 
-	it("registers the consent view only with oauth", async () => {
-		const without = await buildFixtureConfig({
-			serverURL: SERVER_URL,
-			plugin: { oauth: false },
-		});
+	it("registers the consent view with and without oauth", async () => {
 		const config = await buildFixtureConfig({
 			serverURL: SERVER_URL,
 			plugin: { oauth: {} },
 		});
+		const without = await buildFixtureConfig({ plugin: {} });
 		const view = consentViewOf(config);
 
-		expect(consentViewOf(without)).toBe(undefined);
+		expect(consentViewOf(without)).toMatchObject({
+			Component: { exportName: "McpxConsentView" },
+		});
+		expect(await loadConsentOf(without)("", "")).toBe(null);
 		expect(view).toMatchObject({
 			path: "/mcp/authorize",
 			exact: true,
