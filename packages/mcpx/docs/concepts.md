@@ -68,6 +68,8 @@ root in one response. `expand` stops after 400 nodes and says so.
 - Field and collection `admin.description` values are included, so guidance written for editors
   reaches the client. A locale-keyed description resolves to the request's language, then the
   configured fallback language, then the first entry. Functions and components are dropped.
+- On Payload 4, the top-level node carries `instructions`: the collection or global's configured
+  `llmInstructions` plus the saved additional instructions the user may read. Payload 3 has none.
 - Fields Payload maintains (`id`, `_status`, `createdAt`, `updatedAt`, `deletedAt`) are never
   listed and cannot be written. `readOnly` fields are listed and refused on write.
 - Fields with `admin.hidden`, `hidden`, `admin.disabled` or `virtual`, and join fields, are not
