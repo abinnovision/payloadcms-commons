@@ -197,6 +197,9 @@ map:
 payload generate:importmap
 ```
 
+The plugin registers the view whatever its options and environment, so the import map is the same
+wherever it is generated.
+
 Without the entry the OAuth consent page is blank and no client can connect through OAuth. The
 endpoint is unaffected.
 

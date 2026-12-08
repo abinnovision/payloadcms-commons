@@ -113,10 +113,10 @@ const pluginOptions = (args: object): McpxPluginOptions => {
 };
 
 /**
- * Mounts the MCP, upload and download endpoints, plus the OAuth endpoints and
- * consent view where OAuth is on. Adds the connection collection, the
- * read-only 2.x key collection and mcpx's strategy on the admin user
- * collection, and installs the draft guard on every collection and global.
+ * Mounts the MCP, upload and download endpoints, plus the OAuth endpoints
+ * where OAuth is on, and registers the consent view. Adds the connection
+ * collection, the read-only 2.x key collection and mcpx's strategy on the
+ * admin user collection, and installs the draft guard on every collection and global.
  * Checks the options against the sanitized config in `onInit`.
  */
 export const mcpxPlugin = definePlugin<McpxPluginOptions>({
@@ -142,33 +142,30 @@ export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 
 		return {
 			...config,
-			...(authlet && {
-				admin: {
-					...config.admin,
-					components: {
-						...config.admin?.components,
-						views: {
-							...config.admin?.components?.views,
-							mcpxOAuthConsent: {
-								path: "/mcp/authorize",
-								exact: true,
-								Component: {
-									path: "@abinnovision/payloadcms-mcpx/admin",
-									exportName: "McpxConsentView",
-									serverProps: {
-										loadConsent: createConsentLoader(
-											config,
-											normalized,
-											authlet,
-										),
-										decideUrl: `${config.routes?.api ?? "/api"}${normalized.endpointPath}/oauth/decide`,
-									},
+			// Registered whatever the options, so the import map Payload generates does not depend on the environment.
+			admin: {
+				...config.admin,
+				components: {
+					...config.admin?.components,
+					views: {
+						...config.admin?.components?.views,
+						mcpxOAuthConsent: {
+							path: "/mcp/authorize",
+							exact: true,
+							Component: {
+								path: "@abinnovision/payloadcms-mcpx/admin",
+								exportName: "McpxConsentView",
+								serverProps: {
+									loadConsent: authlet
+										? createConsentLoader(config, normalized, authlet)
+										: () => Promise.resolve(null),
+									decideUrl: `${config.routes?.api ?? "/api"}${normalized.endpointPath}/oauth/decide`,
 								},
 							},
 						},
 					},
 				},
-			}),
+			},
 			collections: installDraftGuards([
 				...withConnections(config.collections ?? [], normalized),
 				createConnectionsCollection(normalized),
