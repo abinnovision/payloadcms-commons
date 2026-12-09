@@ -33,14 +33,12 @@ const LAYERS: Record<string, number> = {
 	"oauth/": 3,
 	"upload/": 2,
 	"leases/": 2,
-	"legacy/": 2,
 	"auth/": 3,
 	"tools/": 3,
 	"endpoint/": 4,
 	"plugin.ts": 5,
 	"index.ts": 5,
 	"local.ts": 5,
-	"migrations/": 5,
 };
 
 /**

@@ -50,7 +50,6 @@ describe("normalizeOptions", () => {
 		const normalized = normalize({ collections: { pages: true } });
 
 		expect(normalized).toMatchObject({
-			legacyApiKeysSlug: "mcpx-api-keys",
 			endpointPath: "/mcpx",
 			limits: { maxLimit: 25, maxDepth: 1 },
 			userCollection: "users",
@@ -365,7 +364,7 @@ describe("normalizeOptions", () => {
 
 		it.each([
 			["userCollection", "users", /admin user collection/],
-			["apiKeys", { slug: "keys" }, /legacyApiKeys\.slug/],
+			["apiKeys", { slug: "keys" }, /Payload API keys/],
 			["auth", { resolve: () => null }, /withMcpxAuth/],
 		])(
 			"refuses the removed %s option and names the replacement",
@@ -483,15 +482,6 @@ describe("normalizeOptions", () => {
 		expect(() => normalize({ collections: { users: true } }, config)).toThrow(
 			/Auth collection/,
 		);
-		expect(() =>
-			normalize(
-				{
-					collections: { pages: { write: true } },
-					legacyApiKeys: { slug: "pages" },
-				},
-				config,
-			),
-		).toThrow(/"pages" is reserved for mcpx/);
 		expect(() =>
 			normalize(
 				{ collections: {} },

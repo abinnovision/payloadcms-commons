@@ -63,12 +63,10 @@ describe("fluePlugin", () => {
 	it("leaves the bridge out of the threads and mcpx collections", async () => {
 		const config = await applyPlugins({ sidecar: SIDECAR });
 		const own = config.collections?.filter((entry) =>
-			["flue-threads", "mcpx-connections", "mcpx-api-keys"].includes(
-				entry.slug,
-			),
+			["flue-threads", "mcpx-connections"].includes(entry.slug),
 		);
 
-		expect(own).toHaveLength(3);
+		expect(own).toHaveLength(2);
 		for (const entry of own ?? []) {
 			expect(controlsOf(entry) ?? []).not.toContainEqual(BRIDGE);
 		}

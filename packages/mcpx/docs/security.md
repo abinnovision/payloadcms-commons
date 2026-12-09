@@ -13,8 +13,7 @@ handler, and the MCP handler accepts these results:
    `withMcpxAuth(user, { principal, capabilities })` hands that user and those capabilities to the
    endpoint. See [Capabilities from a Payload auth
    strategy](./integration.md#capabilities-from-a-payload-auth-strategy).
-2. **mcpx's own strategy, `mcpx`.** It resolves OAuth access tokens, and 2.x API keys until 4.0, to
-   their connection. See [OAuth](#oauth).
+2. **mcpx's own strategy, `mcpx`.** It resolves OAuth access tokens to their connection. See [OAuth](#oauth).
 3. **A Payload API key.** With `auth.useAPIKey` on the admin user collection, a request with
    `Authorization: <slug> API-Key <key>` resolves to its user through Payload's own strategy. The
    handler looks up that user's `apiKey` connection. Saving the user with a key creates it at
@@ -32,7 +31,7 @@ Payload lets an endpoint skip its own auth pass, the strategies run twice on the
 
 ### The credential boundary
 
-OAuth tokens and 2.x keys are never credentials for Payload itself. The `mcpx` strategy answers
+OAuth tokens are never credentials for Payload itself. The `mcpx` strategy answers
 only for the `Headers` object that the MCP handler created and marked in a closure-held `WeakSet`.
 Any other caller, such as `/api/users/me`, a REST read, GraphQL or the admin, gets no user from it,
 whatever the token. If Payload ever passed a copy of the headers, the strategy would fail closed.
@@ -78,8 +77,7 @@ connections over MCP.
 
 ## Connections
 
-A connection is one row of `mcpx-connections`: the user, the source (`oauth`, `apiKey` or
-`legacyKey`) and a preset by name. Users read and update only their own rows. Nobody creates one
+A connection is one row of `mcpx-connections`: the user, the source (`oauth` or `apiKey`) and a preset by name. Users read and update only their own rows. Nobody creates one
 through the API: consent, saving a user with a native key, and a first native-key request do, on
 the server.
 
@@ -88,7 +86,7 @@ the server.
   Payload's REST and GraphQL API, and its owner can regenerate it at any time. To revoke a leaked
   key, regenerate or disable it in Payload (clear `enableAPIKey` or regenerate in the user's
   document).
-- **Native-key rows can only be trashed.** An `apiKey` or `legacyKey` row is never permanently
+- **Native-key rows can only be trashed.** An `apiKey` row is never permanently
   deleted by its owner, so its slot is never forgotten and the key is not re-created at `read` by
   the next request. Restoring a native-key row resets it to `read`. OAuth rows can be deleted
   permanently, and trashing one clears its tokens.

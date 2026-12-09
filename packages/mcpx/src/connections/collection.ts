@@ -19,10 +19,10 @@ import type {
 export const CONNECTION_PRINCIPAL = "connection:";
 
 /**
- * Where a connection comes from: an OAuth client, a Payload API key of its
- * user, or a migrated 2.x key.
+ * Where a connection comes from: an OAuth client or a Payload API key of its
+ * user.
  */
-const CONNECTION_SOURCES = ["oauth", "apiKey", "legacyKey"] as const;
+const CONNECTION_SOURCES = ["oauth", "apiKey"] as const;
 
 /**
  * Access for fields only the server writes.
@@ -129,9 +129,8 @@ const HIDDEN_TOKEN = { hidden: true, access: SERVER_ONLY } as const;
  *
  * Trash invariants, which any raw `payload.db` write must keep too:
  * - `delete` access: trashing (`data.deletedAt` set) is allowed on own rows,
- *   a permanent delete only on own `oauth` rows, so an `apiKey` or
- *   `legacyKey` slot is never forgotten and never re-created at first use or
- *   by a migration.
+ *   a permanent delete only on own `oauth` rows, so an `apiKey` slot is
+ *   never forgotten and never re-created at first use.
  * - The OAuth purge deletes only `source: "oauth"` rows, with `trash: true`.
  * - Token fields are cleared on trash and on restore (`guardTokenFields`).
  * - The user collection's join lists only rows without `deletedAt`.
@@ -217,7 +216,7 @@ export const createConnectionsCollection = (
 					`Must be one of ${CONNECTION_SOURCES.join(", ")}.`,
 				admin: { readOnly: true, position: "sidebar" },
 			},
-			// What a connection is found by: `apiKey:<userId>`, `oauth:<random>` or `legacy:<keyIndex>`.
+			// What a connection is found by: `apiKey:<userId>` or `oauth:<random>`.
 			{
 				name: "slot",
 				type: "text",
@@ -271,8 +270,6 @@ export const createConnectionsCollection = (
 				condition: (data: Record<string, unknown>) =>
 					Boolean(data["redirectHost"]),
 			}),
-			// The HMAC index of a migrated 2.x key.
-			serverText("keyIndex", { hidden: true }),
 			{ name: "accessHash", type: "text", ...HIDDEN_TOKEN },
 			{ name: "accessExpiresAt", type: "date", ...HIDDEN_TOKEN },
 			{ name: "refreshHash", type: "text", ...HIDDEN_TOKEN },

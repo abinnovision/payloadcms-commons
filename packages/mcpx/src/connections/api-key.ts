@@ -24,7 +24,7 @@ const apiKeySlot = (userId: DocumentId): string => `apiKey:${String(userId)}`;
  * The connection in one of `slots`, trashed rows included: a trashed slot
  * refuses rather than starting over.
  */
-export const findBySlots = async (
+const findBySlots = async (
 	payload: Payload,
 	slots: string[],
 	req?: PayloadRequest,
@@ -97,7 +97,7 @@ const createRow = async (
  * Records a use of `row` at most once an hour. Through the adapter, which runs
  * no hooks, and without `req`. A failed write must not refuse the request.
  */
-export const touchConnection = async (
+const touchConnection = async (
 	payload: Payload,
 	row: ConnectionRow,
 ): Promise<void> => {

@@ -828,25 +828,6 @@ without it.
 
 ### Upgrading from managed keys
 
-Earlier versions authenticated agents with mcpx API keys they managed, marked by a `managedBy`
-field on mcpx's key collection. Those rows are no longer locked once you upgrade: mcpx 3's data
-migration copies every enabled, unexpired one into a `legacyKey` connection of its user, valid
-until its `expiresAt`. Delete them while the field still exists, on the version you upgrade from:
-
-```ts
-await payload.delete({
-  collection: "mcpx-api-keys",
-  where: { managedBy: { exists: true } },
-  overrideAccess: true,
-});
-```
-
-On a SQL database you can delete them after the upgrade instead, before running the migrations,
-which drop the column and copy the rows: `DELETE FROM mcpx_api_keys WHERE managed_by IS NOT NULL;`.
-Then create a migration with `payload migrate:create`, which drops the `managed_by` column.
-
-Also note:
-
 - `keyTtlMs` is replaced by `tokenTtlMs`, and the default lifetime drops from 2 hours to 1 hour.
   Startup fails when `dispatch.wait.maxWaitMs` exceeds it.
 - Payload's database KV adapter, the default `kv`, is now required; startup fails without it.

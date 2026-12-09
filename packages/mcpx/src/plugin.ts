@@ -9,11 +9,10 @@ import {
 	createUploadHandler,
 } from "./endpoint/upload.js";
 import { leaseKvSlug } from "./leases/lease.js";
-import { createLegacyApiKeysCollection } from "./legacy/api-keys-collection.js";
 import { createConsentLoader, createMcpxAuthlet } from "./oauth/authlet.js";
 import { decideEndpoint } from "./oauth/decide.js";
 import { oauthEndpoints } from "./oauth/endpoints.js";
-import { MCPX_OPTIONS, normalizeOptions, reconcileOptions } from "./options.js";
+import { normalizeOptions, reconcileOptions } from "./options.js";
 import { BUILTIN_TOOLS } from "./tools/builtin.js";
 import {
 	installDraftGuards,
@@ -115,8 +114,7 @@ const pluginOptions = (args: object): McpxPluginOptions => {
 /**
  * Mounts the MCP, upload and download endpoints, plus the OAuth endpoints
  * where OAuth is on, and registers the consent view. Adds the connection
- * collection, the read-only 2.x key collection and mcpx's strategy on the
- * admin user collection, and installs the draft guard on every collection and global.
+ * collection and mcpx's strategy on the admin user collection, and installs the draft guard on every collection and global.
  * Checks the options against the sanitized config in `onInit`.
  */
 export const mcpxPlugin = definePlugin<McpxPluginOptions>({
@@ -169,10 +167,8 @@ export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 			collections: installDraftGuards([
 				...withConnections(config.collections ?? [], normalized),
 				createConnectionsCollection(normalized),
-				createLegacyApiKeysCollection(normalized),
 			]),
 			globals: installGlobalDraftGuards(config.globals ?? []),
-			custom: { ...config.custom, [MCPX_OPTIONS]: normalized },
 			onInit: async (payload) => {
 				const late = reconcileOptions(config, payload.config, normalized);
 
