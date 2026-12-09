@@ -46,7 +46,7 @@ for any of these:
   its default `users` only after plugins ran;
 - an exposed `payload-*` collection or global other than Payload 3's folder collection, or an
   mcpx collection;
-- a collection that already uses the `mcpx-connections` slug or the legacy key slug, or a user
+- a collection that already uses the `mcpx-connections` slug, or a user
   collection with a field named `mcpxConnections`;
 - a removed option: `userCollection`, `apiKeys`, `auth` or `folders`, see
   [Upgrading to 3.0](#upgrading-to-30);
@@ -91,7 +91,7 @@ what it may do. It also lists in a join field `mcpxConnections` on the user's ow
 | Field        | Meaning                                                                         |
 | ------------ | ------------------------------------------------------------------------------- |
 | `user`       | The user the client acts as. Read-only.                                         |
-| `source`     | `oauth`, `apiKey`, or `legacyKey` (a migrated 2.x key). Read-only.              |
+| `source`     | `oauth` or `apiKey`. Read-only.                                                 |
 | `name`       | A label. For OAuth it is the client's name, for a native key "Payload API key". |
 | `preset`     | What the client may do, by name. See [Presets](#presets).                       |
 | `expiresAt`  | Optional. The connection is refused from then on.                               |
@@ -392,8 +392,7 @@ the resolver.
 
 `req.context.mcpx` carries the principal on such a request.
 
-mcpx also registers a strategy, `mcpx`, on the admin user collection for OAuth tokens (and 2.x
-keys until 4.0). It authenticates only requests that mcpx's own endpoint handlers marked, so an
+mcpx also registers a strategy, `mcpx`, on the admin user collection for OAuth tokens. It authenticates only requests that mcpx's own endpoint handlers marked, so an
 OAuth token never authenticates Payload's REST or GraphQL API.
 
 ## In-process client
@@ -435,64 +434,21 @@ first, as the client needs the plugin initialized.
 ### Upgrading from 2.x
 
 3.0 replaces API keys with connections and authenticates only through Payload auth strategies.
-Existing keys keep working until 4.0 and are copied into connections by a migration. Do these in
-order:
+Do these in order:
 
-1. **Stay on Payload 3 until the migration ran.** 2.1.0 supports only Payload 3. Upgrade mcpx on
-   Payload 3, migrate, and only then move to Payload 4.
-2. **Upgrade the package** and remove the removed options: `userCollection`, `apiKeys`,
-   `auth.resolve` and `delete: "unattended"`. See the table below. If the config sets `apiKeys.slug`
-   or `apiKeys.overrideCollection`, move them to `legacyApiKeys: { slug, overrideCollection }`
-   before generating any migration; the old `apiKeys` option is refused at startup. The old
-   collection stays as a hidden, read-only table, so the schema migration does not drop its data.
-   Leave `legacyApiKeys` out when the slug was the default `mcpx-api-keys` and nothing was
-   overridden.
-3. **Create the schema migration.** Mongo has no schema migration and skips this step:
+1. **Upgrade the package** and remove the removed options: `userCollection`, `apiKeys`,
+   `auth.resolve` and `delete: "unattended"`. See the table below. The old `apiKeys` option is
+   refused at startup.
+2. **Create the schema migration.** Mongo has no schema migration and skips this step:
 
    ```sh
    payload migrate:create mcpx-connections
    ```
 
-   It adds `mcpx_connections` and leaves the legacy table alone. Check that it drops nothing from
-   the legacy table.
+   It adds `mcpx_connections`. Review it before running it.
 
-4. **Create a blank data migration** that sorts after it:
-
-   ```sh
-   payload migrate:create mcpx-legacy-keys
-   ```
-
-   Replace its body with a re-export:
-
-   ```ts
-   export { up, down } from "@abinnovision/payloadcms-mcpx/migrations";
-   ```
-
-   Make sure `migrations/index.ts` lists it, since `prodMigrations` imports that file.
-
-5. **Run `payload migrate`.**
-6. Regenerate the import map and types: `payload generate:importmap`, `payload generate:types`.
-
-`up` copies each enabled, unexpired 2.x key into a `legacyKey` connection through the local API,
-inside the migration's transaction. It logs each row, warns for each row whose rights it had to
-widen or narrow, and logs a summary. A key maps to the smallest preset that covers it: any custom
-tool or `delete` gives `everything`, else `write` or `publish` gives `write`, else `read`. Disabled
-and expired keys are skipped and logged. Running `up` again copies nothing, trashed slots included.
-Run the migration before changing `collections`, `globals` or `tools`: removing an entity drops its
-checkbox column, and unsetting `collections` drops them all. The mapping reads a dropped column as
-unticked, so a changed config can narrow a copied key and never widen it.
-
-`down` deletes exactly the connections that `up` copied, and nothing else. OAuth and native-key
-connections made after the upgrade stay. Preset edits made on copied rows are lost. Rows an owner
-trashed stay in trash, so a revoked key is never re-created.
-
-To cut off a migrated 2.x key, trash its connection rather than setting its `expiresAt`: `down`
-then `up` copies every untrashed key again from its 2.x row, and the expiry is lost.
-
-Until 4.0, a 2.x key works as a bearer token (`Authorization: Bearer <key>`) once its row exists,
-and logs one deprecation warning per row per process. A bearer key with no row gets 401 and a
-log line asking for the migration. 4.0 removes the legacy collection, the `legacyKey` source and
-`legacyApiKeys`. Move clients to OAuth or to a Payload API key before then.
+3. **Run `payload migrate`.**
+4. Regenerate the import map and types: `payload generate:importmap`, `payload generate:types`.
 
 What else changes for your users:
 
@@ -512,8 +468,7 @@ What else changes for your users:
 - **Deletes run without approval.** 3.0 removed the confirmation step, the confirmations endpoint,
   the waiting-calls panel and `runConfirmed`, and pending confirmations are dropped. A connection
   whose preset grants `delete` deletes directly. `deleteDocument` no longer takes `reason` and
-  returns `{ collection, id, movedToTrash }`. `delete: "unattended"` is refused at startup, and the
-  migration drops the unattended flag from copied keys and logs it.
+  returns `{ collection, id, movedToTrash }`. `delete: "unattended"` is refused at startup.
 - **Deleting a connection moves it to trash**, and only OAuth connections can be deleted
   permanently. Restoring a native-key connection brings it back at `read`.
 - **Deleting a user removes their connections first.** 2.x could not delete a user who had keys on
@@ -527,7 +482,7 @@ What else changes for your users:
 | 2.x                                          | 3.0                                                            |
 | -------------------------------------------- | -------------------------------------------------------------- |
 | `userCollection`                             | removed; `admin.user`, else the first auth collection          |
-| `apiKeys.slug`, `apiKeys.overrideCollection` | `legacyApiKeys.slug`, `legacyApiKeys.overrideCollection`       |
+| `apiKeys.slug`, `apiKeys.overrideCollection` | removed                                                        |
 | `apiKeys.setupGuide`                         | removed                                                        |
 | `auth.resolve`                               | a Payload auth strategy that returns `withMcpxAuth(user, ...)` |
 | `delete: "unattended"`                       | removed; use `delete: true`                                    |
@@ -536,7 +491,7 @@ What else changes for your users:
 | `McpxCapabilityMatrix`, `McpxSetupGuide`     | removed from `./admin`                                         |
 
 New exports: `mcpxUserCollection`, `mcpxExposureOf`, `MCPX_CONNECTIONS_SLUG`, the type
-`McpxPreset` and the `./migrations` entry point.
+`McpxPreset`.
 
 ### Folder collections
 
@@ -617,11 +572,6 @@ query keeps the grant.
 
 The MCP, upload and download endpoints run Payload's auth strategies again with `admin.autoLogin`
 disabled, so a request without credentials is never treated as the autologin user.
-
-### Secret rotation
-
-On Payload 4, migrated 2.x keys are matched under every keyring secret, so a rotation to a new
-`secret` with the old one in `previousSecrets` keeps them working. Payload 3 has no keyring.
 
 ## Upgrading to 2.0
 

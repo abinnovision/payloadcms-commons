@@ -80,9 +80,9 @@ const declaredBlocks = (
 	field: FlattenedBlocksField,
 ): (FlattenedBlock | string)[] => {
 	const raw: unknown = field;
-	const legacy = raw as { blockReferences?: (FlattenedBlock | string)[] };
+	const referenced = raw as { blockReferences?: (FlattenedBlock | string)[] };
 
-	return legacy.blockReferences ?? field.blocks;
+	return referenced.blockReferences ?? field.blocks;
 };
 
 export const blockSlugsOf = (field: FlattenedBlocksField): string[] => [

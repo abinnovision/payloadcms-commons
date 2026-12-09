@@ -173,7 +173,7 @@ describe("connections", () => {
 
 	const seedRow = async (
 		owner: McpxUser,
-		source: "legacyKey" | "oauth",
+		source: "apiKey" | "oauth",
 	): Promise<Row> => {
 		const tag = `${source}-${String(++seq)}`;
 		const later = new Date(Date.now() + HOUR).toISOString();
@@ -182,18 +182,16 @@ describe("connections", () => {
 			data: {
 				user: owner.id,
 				source,
-				slot: source === "oauth" ? `oauth:${tag}` : `legacy:${tag}`,
+				slot: source === "oauth" ? `oauth:${tag}` : `apiKey:${tag}`,
 				name: tag,
 				preset: "read",
-				...(source === "oauth"
-					? {
-							clientId: `client-${tag}`,
-							accessHash: `access-${tag}`,
-							accessExpiresAt: later,
-							refreshHash: `refresh-${tag}`,
-							refreshExpiresAt: later,
-						}
-					: { keyIndex: tag }),
+				...(source === "oauth" && {
+					clientId: `client-${tag}`,
+					accessHash: `access-${tag}`,
+					accessExpiresAt: later,
+					refreshHash: `refresh-${tag}`,
+					refreshExpiresAt: later,
+				}),
 			},
 			overrideAccess: true,
 		});
@@ -589,31 +587,31 @@ describe("connections", () => {
 			expect(after?.["refreshHash"]).toBe(row["refreshHash"]);
 		});
 
-		it("deletes OAuth rows permanently and only trashes migrated 2.x keys", async () => {
+		it("deletes OAuth rows permanently and only trashes API key rows", async () => {
 			const alice = await makeUser();
 			const session = await sessionOf(alice);
 			const oauth = await seedRow(alice, "oauth");
-			const legacy = await seedRow(alice, "legacyKey");
+			const apiKey = await seedRow(alice, "apiKey");
 			const path = (row: Row) => `/${MCPX_CONNECTIONS_SLUG}/${String(row.id)}`;
 
 			expect((await rest("DELETE", path(oauth), session)).status).toBe(200);
 			expect(await stored(oauth.id)).toBeNull();
 
-			expect((await rest("DELETE", path(legacy), session)).status).not.toBe(
+			expect((await rest("DELETE", path(apiKey), session)).status).not.toBe(
 				200,
 			);
-			expect(await stored(legacy.id)).not.toBeNull();
+			expect(await stored(apiKey.id)).not.toBeNull();
 			expect(
 				(
-					await rest("PATCH", path(legacy), session, {
+					await rest("PATCH", path(apiKey), session, {
 						deletedAt: new Date().toISOString(),
 					})
 				).status,
 			).toBe(200);
 			expect(
-				(await rest("DELETE", `${path(legacy)}?trash=true`, session)).status,
+				(await rest("DELETE", `${path(apiKey)}?trash=true`, session)).status,
 			).not.toBe(200);
-			expect(await stored(legacy.id)).toMatchObject({
+			expect(await stored(apiKey.id)).toMatchObject({
 				deletedAt: expect.any(String),
 			});
 		});
@@ -689,7 +687,7 @@ describe("connections", () => {
 		);
 	});
 
-	it("deletes a user's connections and 2.x keys with the user", async () => {
+	it("deletes a user's connections with the user", async () => {
 		const alice = await makeUser();
 		const key = `users API-Key ${alice.apiKey}`;
 
@@ -699,10 +697,6 @@ describe("connections", () => {
 
 		await trashConnection(payload, apiKeyRow!.id);
 		await seedRow(alice, "oauth");
-		await payload.db.create({
-			collection: "mcpx-api-keys",
-			data: { user: alice.id, label: "2.x key", enabled: true },
-		});
 
 		await payload.delete({
 			collection: "users",
@@ -711,12 +705,5 @@ describe("connections", () => {
 		});
 
 		expect(await rowsOf(alice.id)).toEqual([]);
-		expect(
-			await payload.count({
-				collection: "mcpx-api-keys" as never,
-				where: { user: { equals: alice.id } },
-				overrideAccess: true,
-			}),
-		).toEqual({ totalDocs: 0 });
 	});
 });

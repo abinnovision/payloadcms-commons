@@ -117,7 +117,6 @@ Claude Desktop and the MCP Inspector are covered in
 | `globals`                    | every global not `admin.hidden`, where `collections` is unset | Globals to expose, with `read`, `write` and `publish`. With `collections` set, unset means none.                   |
 | `presets`                    | none                                                          | App presets next to `read`, `write` and `everything`, see [Presets](#presets).                                     |
 | `oauth`                      | on with `serverURL` and the database KV                       | `false` turns it off. An object sets `secret` and `clientMetadataHosts`, see [OAuth](./docs/integration.md#oauth). |
-| `legacyApiKeys`              | none                                                          | `{ slug, overrideCollection }` of the 2.x key collection, for its migration. Removed in 4.0.                       |
 | `endpoint.path`              | `/mcpx`                                                       | Endpoint path below the API route.                                                                                 |
 | `limits.maxLimit`            | `25`                                                          | Highest `limit` a client may pass to a list tool.                                                                  |
 | `limits.maxDepth`            | `1`                                                           | Highest `depth` a client may pass to a read tool.                                                                  |
@@ -245,8 +244,7 @@ or collapsible does not reach the fields inside it. Details:
 
 ## Documentation
 
-Upgrading from 2.x: [Upgrading to 3.0](./docs/integration.md#upgrading-to-30), with the
-migration steps for existing API keys. From 1.x:
+Upgrading from 2.x: [Upgrading to 3.0](./docs/integration.md#upgrading-to-30). From 1.x:
 [Upgrading to 2.0](./docs/integration.md#upgrading-to-20).
 
 - [`docs/concepts.md`](./docs/concepts.md): tool arguments, schema paths and pointers, patching,

@@ -21,21 +21,10 @@ import type {
 } from "payload";
 
 /**
- * Slug of the connection collection: one row per OAuth client, Payload API
- * key user, or migrated 2.x key.
+ * Slug of the connection collection: one row per OAuth client or Payload
+ * API key user.
  */
 export const CONNECTIONS_SLUG = "mcpx-connections";
-/**
- * Default slug of the 2.x API key collection, kept read-only until 4.0.
- */
-const DEFAULT_LEGACY_API_KEYS_SLUG = "mcpx-api-keys";
-/**
- * Key of the normalized options on `config.custom`, for code that runs
- * without `onInit`, such as migrations.
- */
-export const MCPX_OPTIONS: unique symbol = Symbol.for(
-	"@abinnovision/payloadcms-mcpx/options",
-);
 const DEFAULT_ENDPOINT_PATH = "/mcpx";
 const DEFAULT_FOLDERS_SLUG = "payload-folders";
 const DEFAULT_MAX_LIMIT = 25;
@@ -60,8 +49,6 @@ export interface NormalizedOptions {
 	 * The app presets, without the built-in ones.
 	 */
 	presets: Record<string, McpxPreset>;
-	legacyApiKeysSlug: string;
-	legacyApiKeys: McpxPluginOptions["legacyApiKeys"];
 	endpointPath: string;
 	limits: { maxLimit: number; maxDepth: number };
 	tools: McpxAnyTool[];
@@ -472,7 +459,7 @@ export const reconcileOptions = (
 	options: NormalizedOptions,
 ): string[] => {
 	const rawSlugs = new Set((raw.collections ?? []).map(({ slug }) => slug));
-	const pluginSlugs = [CONNECTIONS_SLUG, options.legacyApiKeysSlug];
+	const pluginSlugs = [CONNECTIONS_SLUG];
 	// Exposure is fixed at plugin time, where the draft guard is installed.
 	const late = options.exposeAll
 		? config.collections
@@ -645,7 +632,7 @@ const REMOVED_OPTIONS: Record<string, string> = {
 	userCollection:
 		"The userCollection option was removed in 3.0; mcpx acts as the admin user collection (admin.user, else the first auth collection).",
 	apiKeys:
-		"The apiKeys option was removed in 3.0; new clients use Payload API keys (auth.useAPIKey on the admin user collection) or OAuth. Set legacyApiKeys.slug and legacyApiKeys.overrideCollection to keep the old key collection for its migration.",
+		"The apiKeys option was removed in 3.0; new clients use Payload API keys (auth.useAPIKey on the admin user collection) or OAuth.",
 	auth: "The auth option was removed in 3.0; authenticate in a Payload auth strategy that returns withMcpxAuth(user, ...).",
 };
 
@@ -705,11 +692,9 @@ export const normalizeOptions = (
 	}
 
 	const userCollection = mcpxUserCollection(config);
-	const legacyApiKeysSlug =
-		options.legacyApiKeys?.slug ?? DEFAULT_LEGACY_API_KEYS_SLUG;
 	const collectionConfigs = bySlug(config.collections ?? []);
 	// The collections the plugin adds, which cannot be exposed.
-	const pluginSlugs = [CONNECTIONS_SLUG, legacyApiKeysSlug];
+	const pluginSlugs = [CONNECTIONS_SLUG];
 
 	for (const slug of pluginSlugs) {
 		if (collectionConfigs.has(slug)) {
@@ -767,8 +752,6 @@ export const normalizeOptions = (
 		),
 		userCollection,
 		presets: normalizePresets(options.presets),
-		legacyApiKeysSlug,
-		legacyApiKeys: options.legacyApiKeys,
 		endpointPath: options.endpoint?.path ?? DEFAULT_ENDPOINT_PATH,
 		limits: normalizeLimits(options.limits),
 		tools,

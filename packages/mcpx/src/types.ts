@@ -6,12 +6,7 @@ import type {
 	ServerRequest,
 	ToolAnnotations,
 } from "@modelcontextprotocol/sdk/types.js";
-import type {
-	CollectionConfig,
-	CollectionSlug,
-	GlobalSlug,
-	PayloadRequest,
-} from "payload";
+import type { CollectionSlug, GlobalSlug, PayloadRequest } from "payload";
 import type { z } from "zod";
 
 declare module "payload" {
@@ -319,20 +314,6 @@ export type McpxPluginOptions = {
 				 */
 				clientMetadataHosts?: string[];
 		  };
-	/**
-	 * The API key collection of mcpx 2.x, kept read-only until 4.0 so its keys
-	 * can be migrated into connections.
-	 */
-	legacyApiKeys?: {
-		/**
-		 * Its slug. Default `mcpx-api-keys`.
-		 */
-		slug?: string;
-		/**
-		 * Applied to the kept collection last, for fields a host added.
-		 */
-		overrideCollection?: (collection: CollectionConfig) => CollectionConfig;
-	};
 };
 
 /**

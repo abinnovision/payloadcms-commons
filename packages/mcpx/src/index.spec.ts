@@ -83,16 +83,11 @@ describe('the "./local" entrypoint', () => {
 });
 
 describe("package exports", () => {
-	it("lists only the root, admin, local and migrations entrypoints", () => {
+	it("lists only the root, admin and local entrypoints", () => {
 		const { exports } = JSON.parse(
 			readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 		) as { exports: Record<string, unknown> };
 
-		expect(Object.keys(exports)).toEqual([
-			".",
-			"./admin",
-			"./local",
-			"./migrations",
-		]);
+		expect(Object.keys(exports)).toEqual([".", "./admin", "./local"]);
 	});
 });

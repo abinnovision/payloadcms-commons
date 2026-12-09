@@ -111,10 +111,7 @@ export const fluePlugin = definePlugin<FluePluginOptions>({
 
 		const collections = (config.collections ?? []).map(
 			(collection): CollectionConfig => {
-				if (
-					collection.slug === MCPX_CONNECTIONS_SLUG ||
-					collection.slug === settings.mcpx.legacyApiKeysSlug
-				) {
+				if (collection.slug === MCPX_CONNECTIONS_SLUG) {
 					return collection;
 				}
 

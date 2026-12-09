@@ -71,7 +71,6 @@ describe("mcpxSettings", () => {
 	it("restates mcpx's defaults", () => {
 		expect(mcpxSettings(config(), plugins())).toEqual({
 			userCollection: "users",
-			legacyApiKeysSlug: "mcpx-api-keys",
 			endpointPath: "/mcpx",
 			mcpPath: "/api/mcpx",
 		});
@@ -89,7 +88,6 @@ describe("mcpxSettings", () => {
 			mcpxSettings(config(), { "@abinnovision/payloadcms-mcpx": mcpx }),
 		).toEqual({
 			userCollection: "users",
-			legacyApiKeysSlug: "mcpx-api-keys",
 			endpointPath: "/mcpx",
 			mcpPath: "/api/mcpx",
 		});
@@ -117,14 +115,10 @@ describe("mcpxSettings", () => {
 		expect(
 			mcpxSettings(
 				config({ admin: { user: "admins" } }),
-				plugins({
-					endpoint: { path: "/mcp" },
-					legacyApiKeys: { slug: "old-keys" },
-				}),
+				plugins({ endpoint: { path: "/mcp" } }),
 			),
 		).toEqual({
 			userCollection: "admins",
-			legacyApiKeysSlug: "old-keys",
 			endpointPath: "/mcp",
 			mcpPath: "/api/mcp",
 		});

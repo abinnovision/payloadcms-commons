@@ -28,14 +28,11 @@ const MAX_FILES_PER_TURN = { default: 10, max: 20 };
 /** The subset of mcpx's options flue reads. */
 interface McpxOptions {
 	endpoint?: { path?: string };
-	legacyApiKeys?: { slug?: string };
 }
 
 /** What flue needs to know about the installed mcpx plugin. */
 export interface McpxSettings {
 	userCollection: string;
-	/** The slug of mcpx's read-only 2.x key collection. */
-	legacyApiKeysSlug: string;
 	endpointPath: string;
 	/** `endpointPath` below the API route, as a client requests it. */
 	mcpPath: string;
@@ -86,7 +83,7 @@ export const invalid = (message: string): InvalidConfiguration =>
 	new InvalidConfiguration(`[payloadcms-flue] ${message}`);
 
 /**
- * mcpx's user collection, 2.x key collection and endpoint, with the defaults
+ * mcpx's user collection and endpoint, with the defaults
  * restated because mcpx does not export its resolver. Throws where mcpx is not
  * installed.
  */
@@ -108,7 +105,6 @@ export const mcpxSettings = (
 
 	return {
 		userCollection: mcpxUserCollection(config as Config),
-		legacyApiKeysSlug: options.legacyApiKeys?.slug ?? "mcpx-api-keys",
 		endpointPath,
 		mcpPath: `${config.routes?.api ?? "/api"}${endpointPath}`,
 	};

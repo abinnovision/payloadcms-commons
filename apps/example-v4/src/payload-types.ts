@@ -82,7 +82,6 @@ export type LexicalNodes_63DC8413 =
 			| "posts"
 			| "tags"
 			| "mcpx-connections"
-			| "mcpx-api-keys"
 			| "flue-threads"
 			| "payload-kv"
 			| "payload-jobs"
@@ -114,7 +113,6 @@ export type LexicalNodes_F4A31824 =
 			| "posts"
 			| "tags"
 			| "mcpx-connections"
-			| "mcpx-api-keys"
 			| "flue-threads"
 			| "payload-kv"
 			| "payload-jobs"
@@ -162,7 +160,6 @@ export interface Config {
 		documents: Document;
 		"chat-uploads": ChatUpload;
 		"mcpx-connections": McpxConnection;
-		"mcpx-api-keys": McpxApiKey;
 		"flue-threads": FlueThread;
 		"payload-kv": PayloadKv;
 		"payload-jobs": PayloadJob;
@@ -188,7 +185,6 @@ export interface Config {
 		"chat-uploads": ChatUploadsSelect<false> | ChatUploadsSelect<true>;
 		"mcpx-connections":
 			McpxConnectionsSelect<false> | McpxConnectionsSelect<true>;
-		"mcpx-api-keys": McpxApiKeysSelect<false> | McpxApiKeysSelect<true>;
 		"flue-threads": FlueThreadsSelect<false> | FlueThreadsSelect<true>;
 		"payload-kv": PayloadKvSelect<false> | PayloadKvSelect<true>;
 		"payload-jobs": PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -455,7 +451,6 @@ export interface McpxConnection {
 	 * Where the client receives its tokens.
 	 */
 	redirectHost?: string | null;
-	keyIndex?: string | null;
 	accessHash?: string | null;
 	accessExpiresAt?: string | null;
 	refreshHash?: string | null;
@@ -711,82 +706,6 @@ export interface FlueThread {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "mcpx-api-keys".
- */
-export interface McpxApiKey {
-	id: number;
-	user: number | User;
-	label: string;
-	enabled?: boolean | null;
-	expiresAt?: string | null;
-	lastUsedAt?: string | null;
-	apiKey?: string | null;
-	apiKeyIndex?: string | null;
-	capabilities?: {
-		collections?: {
-			pages?: {
-				read?: boolean | null;
-				write?: boolean | null;
-				publish?: boolean | null;
-				delete?: boolean | null;
-				deleteUnattended?: boolean | null;
-			};
-			articles?: {
-				read?: boolean | null;
-				write?: boolean | null;
-				publish?: boolean | null;
-				delete?: boolean | null;
-				deleteUnattended?: boolean | null;
-			};
-			posts?: {
-				read?: boolean | null;
-				write?: boolean | null;
-				publish?: boolean | null;
-				delete?: boolean | null;
-				deleteUnattended?: boolean | null;
-			};
-			sections?: {
-				read?: boolean | null;
-				write?: boolean | null;
-				delete?: boolean | null;
-				deleteUnattended?: boolean | null;
-			};
-			tags?: {
-				read?: boolean | null;
-				write?: boolean | null;
-				delete?: boolean | null;
-				deleteUnattended?: boolean | null;
-			};
-			media?: {
-				read?: boolean | null;
-				write?: boolean | null;
-				delete?: boolean | null;
-				deleteUnattended?: boolean | null;
-			};
-			documents?: {
-				read?: boolean | null;
-				write?: boolean | null;
-				delete?: boolean | null;
-				deleteUnattended?: boolean | null;
-			};
-			chatUploads?: {
-				read?: boolean | null;
-				write?: boolean | null;
-			};
-		};
-		globals?: {
-			siteSettings?: {
-				read?: boolean | null;
-				write?: boolean | null;
-				publish?: boolean | null;
-			};
-		};
-	};
-	updatedAt: string;
-	createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -958,10 +877,6 @@ export interface PayloadLockedDocument {
 		| ({
 				relationTo: "mcpx-connections";
 				value: number | McpxConnection;
-		  } | null)
-		| ({
-				relationTo: "mcpx-api-keys";
-				value: number | McpxApiKey;
 		  } | null)
 		| ({
 				relationTo: "flue-threads";
@@ -1274,7 +1189,6 @@ export interface McpxConnectionsSelect<T extends boolean = true> {
 	clientKind?: T;
 	clientHost?: T;
 	redirectHost?: T;
-	keyIndex?: T;
 	accessHash?: T;
 	accessExpiresAt?: T;
 	refreshHash?: T;
@@ -1282,105 +1196,6 @@ export interface McpxConnectionsSelect<T extends boolean = true> {
 	updatedAt?: T;
 	createdAt?: T;
 	deletedAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "mcpx-api-keys_select".
- */
-export interface McpxApiKeysSelect<T extends boolean = true> {
-	user?: T;
-	label?: T;
-	enabled?: T;
-	expiresAt?: T;
-	lastUsedAt?: T;
-	apiKey?: T;
-	apiKeyIndex?: T;
-	capabilities?:
-		| T
-		| {
-				collections?:
-					| T
-					| {
-							pages?:
-								| T
-								| {
-										read?: T;
-										write?: T;
-										publish?: T;
-										delete?: T;
-										deleteUnattended?: T;
-								  };
-							articles?:
-								| T
-								| {
-										read?: T;
-										write?: T;
-										publish?: T;
-										delete?: T;
-										deleteUnattended?: T;
-								  };
-							posts?:
-								| T
-								| {
-										read?: T;
-										write?: T;
-										publish?: T;
-										delete?: T;
-										deleteUnattended?: T;
-								  };
-							sections?:
-								| T
-								| {
-										read?: T;
-										write?: T;
-										delete?: T;
-										deleteUnattended?: T;
-								  };
-							tags?:
-								| T
-								| {
-										read?: T;
-										write?: T;
-										delete?: T;
-										deleteUnattended?: T;
-								  };
-							media?:
-								| T
-								| {
-										read?: T;
-										write?: T;
-										delete?: T;
-										deleteUnattended?: T;
-								  };
-							documents?:
-								| T
-								| {
-										read?: T;
-										write?: T;
-										delete?: T;
-										deleteUnattended?: T;
-								  };
-							chatUploads?:
-								| T
-								| {
-										read?: T;
-										write?: T;
-								  };
-					  };
-				globals?:
-					| T
-					| {
-							siteSettings?:
-								| T
-								| {
-										read?: T;
-										write?: T;
-										publish?: T;
-								  };
-					  };
-		  };
-	updatedAt?: T;
-	createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

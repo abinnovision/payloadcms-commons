@@ -66,7 +66,6 @@ describe("default exposure", () => {
 		expect(collections).not.toContain("users");
 		expect(collections).not.toContain("customers");
 		expect(collections).not.toContain("mcpx-connections");
-		expect(collections).not.toContain("mcpx-api-keys");
 		expect(collections.filter((slug) => slug.startsWith("payload-"))).toEqual(
 			[],
 		);

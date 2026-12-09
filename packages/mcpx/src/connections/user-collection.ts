@@ -18,29 +18,20 @@ import type {
 const CONNECTIONS_JOIN_FIELD = "mcpxConnections";
 
 /*
- * Deletes the user's connections, trashed ones included, and their 2.x keys
- * before the user row: on Postgres a required `user` column meets a
+ * Deletes the user's connections, trashed ones included, before the user
+ * row: on Postgres a required `user` column meets a
  * `set null` foreign key and would make the user delete fail.
  */
-const deleteConnections =
-	(options: NormalizedOptions): CollectionBeforeDeleteHook =>
-	async ({ id, req }) => {
-		await req.payload.delete({
-			collection: CONNECTIONS_SLUG as never,
-			where: { user: { equals: id } },
-			trash: true,
-			overrideAccess: true,
-			depth: 0,
-			req,
-		});
-		await req.payload.delete({
-			collection: options.legacyApiKeysSlug as never,
-			where: { user: { equals: id } },
-			overrideAccess: true,
-			depth: 0,
-			req,
-		});
-	};
+const deleteConnections: CollectionBeforeDeleteHook = async ({ id, req }) => {
+	await req.payload.delete({
+		collection: CONNECTIONS_SLUG as never,
+		where: { user: { equals: id } },
+		trash: true,
+		overrideAccess: true,
+		depth: 0,
+		req,
+	});
+};
 
 /*
  * Creates the connection of a Payload API key once the key is saved, so its
@@ -107,7 +98,7 @@ export const withConnections = (
 				],
 				beforeDelete: [
 					...(collection.hooks?.beforeDelete ?? []),
-					deleteConnections(options),
+					deleteConnections,
 				],
 			},
 			fields: [
