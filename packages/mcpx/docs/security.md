@@ -453,6 +453,24 @@ Custom authentication is a Payload auth strategy. Do not trust `req.user` in a t
 `strategyAuthOf(req.user)` says it carries attached MCP auth: Payload sets it from cookies before
 the handler runs, and the handler replaces it with the user the connection or strategy resolved.
 
+## Upstream tools
+
+[Upstream tools](./upstreams.md) are custom tools, and `headers`, `call` and the allowlist are
+trusted code. The upstream URL comes from the config only; URLs inside results are data and are
+never fetched. Credentials come from `headers(req)`: client request headers are never forwarded,
+and header values with CR or LF are refused. Prefer per-user upstream keys over a shared admin
+key. Upstream content is untrusted data, like document content, and may carry prompt injection.
+An allowlisted tool that itself calls other tools or servers exposes everything it reaches.
+
+`omit` and the strict argument check cover top-level arguments only, so nested fields that matter
+for identity or scope must be checked in `call`. The `everything` preset includes every upstream
+tool, including write and destructive ones, so adding an upstream widens every existing
+`everything` connection. Grant upstream tools through app presets where that is too broad.
+
+Tool descriptions and schemas are listed from the upstream at runtime with the credentials of the
+request that triggers the listing, and shared with every connection until the cache expires. They
+are upstream content too, and the listing must not differ by user.
+
 ## Actions
 
 An action is an annotated Payload endpoint that `runAction` calls, see [actions.md](./actions.md).

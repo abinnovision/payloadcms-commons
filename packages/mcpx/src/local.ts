@@ -4,7 +4,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { relationId } from "./auth/resolve.js";
 import { resolveCapabilities, storedCapabilities } from "./capabilities.js";
 import { actAs } from "./endpoint/handler.js";
-import { createMcpServer } from "./endpoint/server.js";
+import { createMcpServer, prepareTools } from "./endpoint/server.js";
 import { optionsOf } from "./plugin.js";
 import { createLocalRequest } from "./request.js";
 import { MCPX_VERSION } from "./version.js";
@@ -57,7 +57,11 @@ export const createMcpxClient = async (
 			storedCapabilities(options, capabilities),
 		),
 	});
-	const server = createMcpServer({ ...scope, uploads: false }, options);
+	const localScope = { ...scope, uploads: false };
+
+	await prepareTools(localScope, options);
+
+	const server = createMcpServer(localScope, options);
 	const client = new Client({ name: "mcpx-local", version: MCPX_VERSION });
 	const [clientTransport, serverTransport] =
 		InMemoryTransport.createLinkedPair();

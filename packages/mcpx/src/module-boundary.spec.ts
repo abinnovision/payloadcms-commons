@@ -24,6 +24,17 @@ describe('the "." module boundary', () => {
 		expect([...bareSpecifiers]).not.toContain("@payloadcms/ui");
 	});
 
+	// The MCP client belongs to `./local` and `./upstream`.
+	it("reaches no MCP SDK client module", () => {
+		const { bareSpecifiers } = walkModuleGraph(entry);
+
+		expect(
+			[...bareSpecifiers].filter((specifier) =>
+				specifier.startsWith("@modelcontextprotocol/sdk/client/"),
+			),
+		).toEqual([]);
+	});
+
 	it("actually walks the whole server surface (sanity check against a vacuous pass)", () => {
 		const { bareSpecifiers, files } = walkModuleGraph(entry);
 		const names = [...files].map((file) => file.split("/").pop());

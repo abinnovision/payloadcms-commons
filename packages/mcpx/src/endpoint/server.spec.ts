@@ -1,7 +1,9 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { createMcpServer } from "./server.js";
+import { createMcpServer, prepareTools } from "./server.js";
 import { scopeFor } from "../../test/builders/scope.js";
 import {
 	media,
@@ -17,8 +19,8 @@ import { normalizeOptions } from "../options.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
 
 import type { NormalizedOptions } from "../options.js";
-import type { McpxToolScope } from "../types.js";
-import type { Config, SanitizedConfig } from "payload";
+import type { McpxAnyTool, McpxToolScope } from "../types.js";
+import type { Config, PayloadRequest, SanitizedConfig } from "payload";
 
 const FULL_KEY = {
 	collections: {
@@ -338,5 +340,76 @@ describe("server info", () => {
 
 	it("leaves the link out when diagnostics are off", () => {
 		expect(websiteUrlOf(false)).toBeUndefined();
+	});
+});
+
+describe("custom tool hooks", () => {
+	const toolWith = (overrides: Partial<McpxAnyTool>): McpxAnyTool => ({
+		name: "echo",
+		description: "",
+		handler: () => ({ content: [] }),
+		...overrides,
+	});
+
+	it("awaits each distinct prepare once and logs one that throws", async () => {
+		const prepared: string[] = [];
+		const errors: unknown[] = [];
+		const shared = (): Promise<void> => {
+			prepared.push("shared");
+
+			return Promise.resolve();
+		};
+
+		const opts = {
+			...options,
+			tools: [
+				toolWith({ name: "a", prepare: shared }),
+				toolWith({ name: "b", prepare: shared }),
+				toolWith({
+					name: "c",
+					prepare: () => Promise.reject(new Error("down")),
+				}),
+			],
+		};
+		const scope = scopeFor(opts, FULL_KEY, config);
+		const req = {
+			payload: { logger: { error: (entry: unknown) => errors.push(entry) } },
+		} as unknown as PayloadRequest;
+
+		await prepareTools({ ...scope, req }, opts);
+
+		expect(prepared).toEqual(["shared"]);
+		expect(errors).toHaveLength(1);
+	});
+
+	it("builds annotations per request when they are a function", async () => {
+		const opts = {
+			...options,
+			tools: [
+				toolWith({
+					annotations: (scope) => ({
+						readOnlyHint: scope.collections.writable.length === 0,
+					}),
+				}),
+			],
+		};
+		const annotationsFor = async (key: unknown) => {
+			const client = new Client({ name: "test", version: "0" });
+			const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+
+			await createMcpServer(scopeFor(opts, key, config), opts).connect(
+				serverSide,
+			);
+			await client.connect(clientSide);
+
+			const { tools } = await client.listTools();
+
+			return tools.find((tool) => tool.name === "echo")?.annotations;
+		};
+
+		expect(await annotationsFor(FULL_KEY)).toEqual({ readOnlyHint: false });
+		expect(
+			await annotationsFor({ ...READ_ONLY_KEY, tools: { echo: true } }),
+		).toEqual({ readOnlyHint: true });
 	});
 });

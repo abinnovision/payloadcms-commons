@@ -253,6 +253,7 @@ Upgrading from 2.x: [Upgrading to 3.0](./docs/integration.md#upgrading-to-30). F
   Payload API keys, OAuth, auth strategies, and the in-process client.
 - [`docs/custom-tools.md`](./docs/custom-tools.md): defining your own tools.
 - [`docs/actions.md`](./docs/actions.md): exposing annotated Payload endpoints through `runAction`.
+- [`docs/upstreams.md`](./docs/upstreams.md): exposing tools of another MCP server (experimental).
 - [`docs/security.md`](./docs/security.md): authentication, connections, access, limits and known
   limitations.
 - [`docs/limitations.md`](./docs/limitations.md): what the plugin does not do.
