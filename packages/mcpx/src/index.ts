@@ -24,6 +24,7 @@ export type {
 	McpxResolvedCapabilities,
 	McpxScopeSlugs,
 	McpxTool,
+	McpxToolContext,
 	McpxToolExtra,
 	McpxToolScope,
 } from "./types.js";

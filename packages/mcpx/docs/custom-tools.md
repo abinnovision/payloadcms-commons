@@ -131,6 +131,16 @@ does not appear in `tools/list`. Without `isEnabled`, the tool's own capability 
 `isEnabled` replaces that check, so include `scope.capabilities.tools[name]` when you still want the
 capability to count, as above. An `isEnabled` that ignores it exposes the tool to every connection.
 
+## Preparing per request
+
+`prepare(scope)` is awaited before every MCP request, ahead of `isEnabled`,
+`description`, `annotations` and `inputSchema`, so a tool can load the data those read, such as a
+cached listing from another service. Keep it cheap once warm. A throw is logged and the request
+goes on, so handle failures inside it. Tools sharing one `prepare` function run it once per
+request.
+
+`annotations` may also be a function of the scope, like `description`.
+
 ## Arguments and results
 
 Input schemas are strict for custom tools too; see [concepts.md](./concepts.md#tools).

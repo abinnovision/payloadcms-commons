@@ -9,7 +9,10 @@ import { MCPX_REPOSITORY_URL } from "../version.js";
 
 import type { NormalizedOptions } from "../options.js";
 import type { McpxAnyTool, McpxToolExtra, McpxToolScope } from "../types.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type {
+	CallToolResult,
+	ToolAnnotations,
+} from "@modelcontextprotocol/sdk/types.js";
 import type { PayloadRequest } from "payload";
 
 // May be built from the scope, to name the entities this connection writes live.
@@ -17,6 +20,39 @@ const toolDescription = (tool: McpxAnyTool, scope: McpxToolScope): string =>
 	typeof tool.description === "function"
 		? tool.description(scope)
 		: tool.description;
+
+// Like the description, may be built from the scope.
+const toolAnnotations = (
+	tool: McpxAnyTool,
+	scope: McpxToolScope,
+): ToolAnnotations | undefined =>
+	typeof tool.annotations === "function"
+		? tool.annotations(scope)
+		: tool.annotations;
+
+/**
+ * Awaits each distinct `prepare` of the configured tools. A failure is logged
+ * and skipped, so one broken tool cannot take the endpoint down.
+ */
+export const prepareTools = async (
+	scope: McpxToolScope,
+	options: NormalizedOptions,
+): Promise<void> => {
+	const prepares = new Set(options.tools.map((tool) => tool.prepare));
+
+	await Promise.all(
+		[...prepares].map(async (prepare) => {
+			try {
+				await prepare?.(scope);
+			} catch (error) {
+				scope.req.payload.logger.error({
+					err: error,
+					msg: "[payloadcms-mcpx] Tool prepare failed.",
+				});
+			}
+		}),
+	);
+};
 
 /**
  * Runs one tool call. Payload's public errors become error results; anything
@@ -132,12 +168,14 @@ export const createMcpServer = (
 			continue;
 		}
 
+		const annotations = toolAnnotations(tool, scope);
+
 		server.registerTool(
 			tool.name,
 			{
 				description: toolDescription(tool, scope),
 				inputSchema: toolInputSchema(tool, scope),
-				...(tool.annotations ? { annotations: tool.annotations } : {}),
+				...(annotations ? { annotations } : {}),
 			},
 			(args, extra): Promise<CallToolResult> => {
 				const result = queue.then(

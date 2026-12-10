@@ -64,3 +64,18 @@ Actions are covered in [actions.md](./actions.md). They run under the draft guar
 - Deletes are not guarded.
 - `required` inside array rows of an action's input is not enforced. The handler validates nested
   values.
+
+## Upstream tools
+
+[Upstream tools](./upstreams.md) are experimental and limited:
+
+- A client cancel does not reach the upstream call. `timeoutMs` bounds it.
+- Results are not streamed, and progress notifications are not forwarded.
+- Every call opens a new upstream session, so a tool that relies on the MCP session to keep
+  state between calls does not work.
+- Only tools are proxied, not the upstream's resources or prompts.
+- Schemas are cached for `cacheTtlMs` and refreshed in the background, so an upstream change
+  shows up only after the cache expires and the refresh completes.
+- The tool list is shared by all users, so an upstream that lists different tools per user is
+  not supported.
+- Upstream annotations are hints for the client and do not affect presets.

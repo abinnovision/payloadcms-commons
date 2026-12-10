@@ -145,7 +145,18 @@ interface McpxToolBase<Shape extends z.ZodRawShape> {
 	 * Built per request so it can state what this request's writes do.
 	 */
 	description: string | ((scope: McpxToolScope) => string);
-	annotations?: ToolAnnotations;
+	/**
+	 * Built per request, like `description`, when it is a function.
+	 */
+	annotations?:
+		ToolAnnotations | ((scope: McpxToolScope) => ToolAnnotations | undefined);
+	/**
+	 * Awaited before every MCP request, ahead of `isEnabled`, `description`,
+	 * `annotations` and `inputSchema`, so a tool can load what they read. Must
+	 * be cheap once warm. A throw is logged and the request goes on, so handle
+	 * failures here. Tools sharing one function run it once per request.
+	 */
+	prepare?: (scope: McpxToolScope) => Promise<void>;
 	/**
 	 * A tool that is not enabled never appears in `tools/list`. Defaults to the
 	 * tool's own grant in the request's capabilities; defining it replaces that check rather

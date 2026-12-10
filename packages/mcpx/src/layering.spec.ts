@@ -39,6 +39,7 @@ const LAYERS: Record<string, number> = {
 	"plugin.ts": 5,
 	"index.ts": 5,
 	"local.ts": 5,
+	"upstream/": 5,
 };
 
 /**

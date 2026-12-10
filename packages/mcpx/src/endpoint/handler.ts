@@ -9,7 +9,7 @@ import {
 } from "../capabilities.js";
 import { jsonRpcError } from "./errors.js";
 import { leasesAvailable, readCapped } from "./http.js";
-import { createMcpServer } from "./server.js";
+import { createMcpServer, prepareTools } from "./server.js";
 import { resolveApiKeyConnection } from "../connections/api-key.js";
 import { connectionAuthOf } from "../connections/strategy.js";
 
@@ -210,6 +210,8 @@ export const createMcpxHandler =
 				message: `Invalid request: a batch may hold at most ${String(BATCH_MESSAGES_LIMIT)} messages.`,
 			});
 		}
+
+		await prepareTools(scope, options);
 
 		const server = createMcpServer(scope, options);
 

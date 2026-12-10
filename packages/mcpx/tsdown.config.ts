@@ -14,6 +14,7 @@ export default defineConfig({
 		"src/index.ts",
 		"src/admin/index.ts",
 		"src/local.ts",
+		"src/upstream/index.ts",
 	],
 	unbundle: true,
 	format: ["esm"],
