@@ -1,5 +1,31 @@
 # Changelog
 
+## [3.0.0](https://github.com/abinnovision/payloadcms-commons/compare/payloadcms-mcpx-v2.1.0...payloadcms-mcpx-v3.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mcpx:** run annotated collection and global endpoints through runAction ([#244](https://github.com/abinnovision/payloadcms-commons/issues/244))
+* **mcpx:** authenticate MCP through Payload strategies and OAuth connections ([#242](https://github.com/abinnovision/payloadcms-commons/issues/242))
+* **mcpx:** accept capabilities from Payload auth strategies ([#227](https://github.com/abinnovision/payloadcms-commons/issues/227))
+* **mcpx:** support Payload 4 ([#196](https://github.com/abinnovision/payloadcms-commons/issues/196))
+
+### Features
+
+* **mcpx:** accept capabilities from Payload auth strategies ([#227](https://github.com/abinnovision/payloadcms-commons/issues/227)) ([eb6851d](https://github.com/abinnovision/payloadcms-commons/commit/eb6851d6b9a7308740a11338f3f039fd294dbc56))
+* **mcpx:** add an in-process MCP client under ./local ([#140](https://github.com/abinnovision/payloadcms-commons/issues/140)) ([95856c0](https://github.com/abinnovision/payloadcms-commons/commit/95856c0102c2bc383e3c15a04f563d9b0e12446a))
+* **mcpx:** add upstream MCP tool proxy subpath ([#252](https://github.com/abinnovision/payloadcms-commons/issues/252)) ([bd2638b](https://github.com/abinnovision/payloadcms-commons/commit/bd2638b29a9697002c377d288073e202a060fcee))
+* **mcpx:** authenticate MCP through Payload strategies and OAuth connections ([#242](https://github.com/abinnovision/payloadcms-commons/issues/242)) ([03604d1](https://github.com/abinnovision/payloadcms-commons/commit/03604d1bedf228875eb586aff265bc7fbeeb8abd))
+* **mcpx:** return Payload 4 LLM instructions from describeSchema ([#247](https://github.com/abinnovision/payloadcms-commons/issues/247)) ([2bc2379](https://github.com/abinnovision/payloadcms-commons/commit/2bc237993517fab243810517c69ea02d2d7fa247))
+* **mcpx:** run annotated collection and global endpoints through runAction ([#244](https://github.com/abinnovision/payloadcms-commons/issues/244)) ([b62a8d2](https://github.com/abinnovision/payloadcms-commons/commit/b62a8d2dd41436bb68a0b99aba22a28444bdec91))
+* **mcpx:** support Payload 4 ([#196](https://github.com/abinnovision/payloadcms-commons/issues/196)) ([de906d5](https://github.com/abinnovision/payloadcms-commons/commit/de906d53a15617beedb21758c9e2f93ffa575b2a))
+
+
+### Bug Fixes
+
+* **mcpx:** drop the 2.x API key collection ([#250](https://github.com/abinnovision/payloadcms-commons/issues/250)) ([2d8686f](https://github.com/abinnovision/payloadcms-commons/commit/2d8686f940f30b1d50cedcf8e7a3be2573888fe6))
+* **mcpx:** register the consent view regardless of oauth ([#248](https://github.com/abinnovision/payloadcms-commons/issues/248)) ([0ea8948](https://github.com/abinnovision/payloadcms-commons/commit/0ea89480bc449aa442b2bae6690f2defc1a120d8))
+
 ## [2.1.0](https://github.com/abinnovision/payloadcms-commons/compare/payloadcms-mcpx-v2.0.0...payloadcms-mcpx-v2.1.0) (2026-10-09)
 
 
