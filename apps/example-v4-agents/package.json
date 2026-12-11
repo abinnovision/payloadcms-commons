@@ -25,12 +25,12 @@
 	"prettier": "@abinnovision/prettier-config",
 	"dependencies": {
 		"@abinnovision/payloadcms-flue": "workspace:*",
-		"@flue/runtime": "2.3.0",
-		"hono": "^4.13.16",
+		"@flue/runtime": "2.3.1",
+		"hono": "^4.13.23",
 		"papaparse": "5.7.1",
-		"read-excel-file": "9.3.17",
-		"unpdf": "2.2.1",
-		"valibot": "^1.1.0"
+		"read-excel-file": "9.3.23",
+		"unpdf": "2.2.3",
+		"valibot": "^1.6.0"
 	},
 	"devDependencies": {
 		"@abinnovision/eslint-config-base": "^3.4.2",
