@@ -82,7 +82,7 @@
 		"@payloadcms/db-sqlite": "3.90.2",
 		"@payloadcms/richtext-lexical": "3.90.2",
 		"@payloadcms/ui": "3.90.2",
-		"@swc/core": "^1.16.22",
+		"@swc/core": "^1.16.30",
 		"@types/node": "^26.6.7",
 		"@types/react": "^19.3.0",
 		"@vitest/coverage-v8": "^5.1.2",
