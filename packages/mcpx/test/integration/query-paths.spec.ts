@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
+import { reachAccess } from "../fixtures/config.js";
 import {
 	apiKeyUsers,
 	articles,
@@ -15,6 +16,11 @@ import type { Booted } from "./helpers/payload.js";
 const CACHE_KEY = "mcpx-integration-query-paths";
 
 const AUTHOR_EMAIL = "query-author@example.com";
+
+const NARROW = "narrow@query-paths.test";
+
+// The narrow key reads dispatches alone.
+const reach = reachAccess({ [NARROW]: { dispatches: ["read"] } });
 
 /**
  * A where or sort through a relation reads the related document, so a key may
@@ -37,8 +43,10 @@ describe("findDocuments where and sort through relations", () => {
 			collections: [articles, dispatches, remarks],
 			plugin: {
 				collections: {
-					articles: { write: false },
-					dispatches: { write: false },
+					articles: {
+						access: { ...reach("articles", ["read"]), update: false },
+					},
+					dispatches: { access: { update: false } },
 				},
 			},
 		});
@@ -86,7 +94,12 @@ describe("findDocuments where and sort through relations", () => {
 		);
 		narrow = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "read" })).key,
+			(
+				await seedConnection(payload, {
+					preset: "read",
+					user: { email: NARROW },
+				})
+			).key,
 		);
 	});
 

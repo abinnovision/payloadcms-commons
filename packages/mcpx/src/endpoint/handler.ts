@@ -4,6 +4,7 @@ import { getAccessResults } from "payload";
 import { jsonRpcError } from "./errors.js";
 import { leasesAvailable, readCapped } from "./http.js";
 import { createMcpServer, prepareTools } from "./server.js";
+import { ensureAccessWrapped } from "../access.js";
 import { authenticateRequest, resolveStrategyAuth } from "../auth/resolve.js";
 import { resolveApiKeyConnection } from "../connections/api-key.js";
 import { connectionAuthOf } from "../connections/strategy.js";
@@ -58,8 +59,9 @@ const isPermitted = (permission: unknown): boolean =>
 
 /**
  * The slugs a request may read, write, publish and delete: an operation the
- * config exposes on the entity, the scope of the same name, and, where
- * `permissions` is given, the user's Payload access must all allow it.
+ * config does not deny on the entity, the scope of the same name, and, where
+ * `permissions` is given, Payload's access for the MCP request, which mcpx
+ * wraps with both, must all allow it.
  */
 const slugsOf = (
 	entities: McpxExposedEntity[],
@@ -142,45 +144,37 @@ export const buildScope = (
 };
 
 /**
- * Makes `req` act as `user`: sets `req.user`, replacing any user Payload
- * resolved from cookies, and the `req.context.mcpx` stamp the draft guard
- * reads. Returns the env the tools see, capped by `permissions` where given.
+ * Makes `req` act as `user`: wraps the access of the exposed entities where
+ * this config is not yet wrapped, sets `req.user`, replacing any user Payload
+ * resolved from cookies, and stamps `req.context.mcpx`. Returns the env the
+ * tools see, read from Payload's access results for the stamped request.
  */
-export const actAs = (
+export const actAs = async (
 	req: PayloadRequest,
 	options: NormalizedOptions,
 	user: McpxAuthResult["user"],
 	mcpx: McpxRequestContext,
-	permissions?: McpxPermissions,
-): McpxToolEnv => {
+): Promise<McpxToolEnv> => {
+	ensureAccessWrapped(req.payload, options);
 	req.user = user;
 	req.context = { ...req.context, mcpx };
 
-	return buildScope(req, options, mcpx.scopes, permissions);
+	return buildScope(req, options, mcpx.scopes, await getAccessResults({ req }));
 };
 
 /**
  * Makes `req` act as the authenticated user, with the scopes its connection
- * or strategy resolves to, narrowed to the user's Payload permissions and
- * bound to its principal.
+ * or strategy resolves to, bound to its principal.
  */
-export const authenticateAs = async (
+export const authenticateAs = (
 	req: PayloadRequest,
 	options: NormalizedOptions,
 	auth: McpxAuthResult,
-): Promise<McpxToolEnv> => {
-	req.user = auth.user;
-
-	const permissions = await getAccessResults({ req });
-
-	return actAs(
-		req,
-		options,
-		auth.user,
-		{ principal: auth.principal, scopes: auth.scopes },
-		permissions,
-	);
-};
+): Promise<McpxToolEnv> =>
+	actAs(req, options, auth.user, {
+		principal: auth.principal,
+		scopes: auth.scopes,
+	});
 
 /**
  * Who an MCP request acts as, once the strategies ran on marked headers: a

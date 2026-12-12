@@ -75,8 +75,8 @@ describe("old versions under a filtered read access", () => {
 			collections: [bulletins, guardedBulletins],
 			plugin: {
 				collections: {
-					bulletins: { write: false },
-					"guarded-bulletins": { write: false },
+					bulletins: { access: { update: false } },
+					"guarded-bulletins": { access: { update: false } },
 				},
 			},
 		});

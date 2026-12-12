@@ -60,7 +60,7 @@ describe("createConnectionsCollection", () => {
 	beforeAll(async () => {
 		const config = await buildFixtureConfig({
 			plugin: {
-				collections: { tags: { delete: true } },
+				collections: { tags: { access: { delete: true } } },
 			},
 		});
 		const found = config.collections.find(

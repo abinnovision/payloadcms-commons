@@ -2,10 +2,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
+import { reachAccess } from "../fixtures/config.js";
 
 import type { Booted } from "./helpers/payload.js";
 
 const CACHE_KEY = "mcpx-integration-capabilities";
+
+const TAGS_ONLY = "tags-only@capabilities.test";
+
+// The tags-only key reads tags alone.
+const reach = reachAccess({ [TAGS_ONLY]: { tags: ["read"] } });
 
 const BUILTIN = [
 	"listCapabilities",
@@ -35,9 +41,9 @@ describe("capabilities", () => {
 			key: CACHE_KEY,
 			plugin: {
 				collections: {
-					pages: { publish: false },
-					posts: { publish: false },
-					tags: { write: false },
+					pages: { access: { ...reach("pages"), publish: false } },
+					posts: { access: { ...reach("posts"), publish: false } },
+					tags: { access: { update: false } },
 				},
 			},
 		});
@@ -46,7 +52,10 @@ describe("capabilities", () => {
 			await seedConnection(booted.payload, { preset: "read" })
 		).key;
 		keys.tagsOnly = (
-			await seedConnection(booted.payload, { preset: "read" })
+			await seedConnection(booted.payload, {
+				preset: "read",
+				user: { email: TAGS_ONLY },
+			})
 		).key;
 	});
 

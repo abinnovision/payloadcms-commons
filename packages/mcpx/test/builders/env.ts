@@ -21,6 +21,13 @@ export const entity = (
 	hasVersions: overrides.hasDrafts ?? true,
 	delete: false,
 	isUpload: false,
+	access: {
+		read: true,
+		create: true,
+		update: true,
+		publish: true,
+		delete: false,
+	},
 	...overrides,
 });
 

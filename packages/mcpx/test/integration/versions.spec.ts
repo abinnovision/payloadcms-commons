@@ -3,11 +3,26 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { section } from "../builders/blocks.js";
+import { reachAccess } from "../fixtures/config.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
 
 const CACHE_KEY = "mcpx-integration-versions";
+
+const WRITES = ["read", "create", "update"];
+
+// What each key reaches, keyed by the email of its user.
+const reach = reachAccess({
+	"editor@versions.test": {
+		pages: WRITES,
+		snippets: WRITES,
+		"site-settings": WRITES,
+	},
+	"posts-only@versions.test": { posts: ["read"] },
+	"tags-only@versions.test": { tags: ["read"] },
+	"snippets-only@versions.test": { snippets: ["read"] },
+});
 
 interface Version {
 	versionId: number | string;
@@ -31,27 +46,37 @@ describe("version history", () => {
 			key: CACHE_KEY,
 			plugin: {
 				collections: {
-					pages: true,
-					posts: { write: false },
-					tags: { write: false },
-					snippets: true,
+					pages: { access: reach("pages") },
+					posts: { access: { ...reach("posts", ["read"]), update: false } },
+					tags: { access: { ...reach("tags", ["read"]), update: false } },
+					snippets: { access: reach("snippets") },
 				},
 				globals: {
-					"site-settings": true,
+					"site-settings": {
+						access: reach("site-settings", ["read", "update"]),
+					},
 				},
 			},
 		});
 
-		const clientOn = async (preset: string): Promise<McpClient> =>
+		const clientOn = async (
+			preset: string,
+			label: string,
+		): Promise<McpClient> =>
 			createMcpClient(
 				booted,
-				(await seedConnection(booted.payload, { preset })).key,
+				(
+					await seedConnection(booted.payload, {
+						preset,
+						user: { email: `${label}@versions.test` },
+					})
+				).key,
 			);
 
-		editor = await clientOn("everything");
-		postsOnly = await clientOn("read");
-		tagsOnly = await clientOn("read");
-		snippetsOnly = await clientOn("read");
+		editor = await clientOn("everything", "editor");
+		postsOnly = await clientOn("read", "posts-only");
+		tagsOnly = await clientOn("read", "tags-only");
+		snippetsOnly = await clientOn("read", "snippets-only");
 
 		const created = await editor.call("createDocument", {
 			collection: "pages",

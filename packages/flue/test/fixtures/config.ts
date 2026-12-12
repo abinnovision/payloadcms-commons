@@ -70,7 +70,7 @@ export const fixtureConfig = (args: {
 	collections: [users, admins, pages, posts],
 	plugins: [
 		mcpxPlugin({
-			collections: { pages: {}, posts: { delete: true } },
+			collections: { pages: {}, posts: { access: { delete: true } } },
 		}),
 		fluePlugin({
 			sidecar: { url: args.sidecarUrl, secret: SIDECAR_SECRET },

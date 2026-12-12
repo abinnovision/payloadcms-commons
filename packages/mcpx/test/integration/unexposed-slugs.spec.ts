@@ -28,8 +28,8 @@ describe("collections the config does not expose", () => {
 			plugin: {
 				collections: {
 					pages: true,
-					posts: { publish: false },
-					tags: { write: false },
+					posts: { access: { publish: false } },
+					tags: { access: { update: false } },
 				},
 			},
 		});

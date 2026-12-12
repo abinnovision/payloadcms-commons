@@ -72,7 +72,7 @@ describe("tool responses", () => {
 			plugin: {
 				collections: {
 					pages: true,
-					posts: { publish: false },
+					posts: { access: { publish: false } },
 					tags: true,
 					notes: true,
 				},

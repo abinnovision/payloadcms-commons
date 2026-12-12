@@ -26,8 +26,8 @@ describe("notApplied on a field closed to the key's user", () => {
 			collections: [ledgers, vaults],
 			plugin: {
 				collections: {
-					ledgers: { publish: false },
-					vaults: { publish: false },
+					ledgers: { access: { publish: false } },
+					vaults: { access: { publish: false } },
 				},
 			},
 		});

@@ -2,8 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
+import { reachAccess } from "../fixtures/config.js";
 
 import type { Booted } from "./helpers/payload.js";
+
+const TAGS_READER = "tags-reader@custom-tools.test";
+
+// The tags reader reads tags alone.
+const reach = reachAccess({ [TAGS_READER]: { tags: ["read"] } });
 
 describe("custom tools", () => {
 	let booted: Booted;
@@ -11,7 +17,16 @@ describe("custom tools", () => {
 	let tagsOnly: string;
 
 	beforeAll(async () => {
-		booted = await bootPayload();
+		booted = await bootPayload({
+			key: "mcpx-integration-custom-tools",
+			plugin: {
+				collections: {
+					pages: { access: { ...reach("pages"), publish: false } },
+					posts: { access: { ...reach("posts"), publish: false } },
+					tags: { access: { update: false } },
+				},
+			},
+		});
 		seeded = await seedConnection(booted.payload);
 		tagsOnly = (await seedConnection(booted.payload, { preset: "read" })).key;
 	});
@@ -27,6 +42,9 @@ describe("custom tools", () => {
 		expect(await createMcpClient(booted, seeded.key).names()).toContain("echo");
 		expect(await createMcpClient(booted, without).names()).not.toContain(
 			"echo",
+		);
+		expect(await createMcpClient(booted, tagsOnly).names()).not.toContain(
+			"whichCollection",
 		);
 	});
 
@@ -45,7 +63,10 @@ describe("custom tools", () => {
 
 	it("narrows a scope-built enum to what the key may read", async () => {
 		const tagsReader = (
-			await seedConnection(booted.payload, { preset: "read" })
+			await seedConnection(booted.payload, {
+				preset: "read",
+				user: { email: TAGS_READER },
+			})
 		).key;
 		const full = await createMcpClient(booted, seeded.key).list();
 		const narrowed = await createMcpClient(booted, tagsReader).list();
@@ -58,13 +79,6 @@ describe("custom tools", () => {
 				narrowed.find((tool) => tool.name === "whichCollection"),
 			),
 		).toEqual(["tags"]);
-		/*
-		 * The tags-only preset does not grant `whichCollection`, so the tool is
-		 * absent rather than narrowed: the grant and the scope both gate it.
-		 */
-		expect(await createMcpClient(booted, tagsOnly).names()).not.toContain(
-			"whichCollection",
-		);
 	});
 
 	it("rejects an unknown argument by name", async () => {

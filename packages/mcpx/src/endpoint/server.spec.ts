@@ -65,9 +65,9 @@ beforeAll(async () => {
 	};
 
 	const collections = {
-		pages: { publish: false },
-		posts: { publish: false },
-		tags: { write: false },
+		pages: { access: { publish: false } },
+		posts: { access: { publish: false } },
+		tags: { access: { update: false } },
 	} as const;
 	const reserved = BUILTIN_TOOLS.map((tool) => tool.name);
 	const tools = [
@@ -78,7 +78,7 @@ beforeAll(async () => {
 	withUpload = normalizeOptions(
 		raw,
 		{
-			collections: { ...collections, media: { publish: false } },
+			collections: { ...collections, media: { access: { publish: false } } },
 			tools,
 		},
 		reserved,
@@ -88,7 +88,7 @@ beforeAll(async () => {
 		{
 			collections,
 			globals: {
-				"site-settings": { publish: false },
+				"site-settings": { access: { publish: false } },
 			},
 			tools,
 		},

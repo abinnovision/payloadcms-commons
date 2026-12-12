@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
+import { reachAccess } from "../fixtures/config.js";
 import { strategyUsers } from "../fixtures/security.js";
 
 import type { Booted } from "./helpers/payload.js";
@@ -22,13 +23,61 @@ const KEYS: Record<string, string> = {
 	"collections-only": "everything",
 	/* May write the upload collection, which createDocument leaves out. */
 	uploads: "write",
-	"globals-only": "write",
+	"globals-only": "everything",
 	"no-versions": "write",
-	"write-only": "read",
+	/* Write without read: writing needs read, so no write tools are offered. */
+	"write-only": "write",
 	/* May ask to delete, permanently in tags. */
 	deletes: "everything",
 	"drafts-only": "write",
 };
+
+const emailOf = (label: string): string => `${label}@tools-list.test`;
+
+const R = ["read"];
+const RW = ["read", "create", "update"];
+const RD = ["read", "delete"];
+
+// What each labelled key reaches; read-only is not narrowed.
+const REACH: Record<string, Record<string, string[]>> = {
+	full: {
+		pages: RW,
+		posts: RW,
+		tags: RW,
+		notes: RW,
+		snippets: RW,
+		media: R,
+		"site-settings": RW,
+		banner: RW,
+	},
+	"collections-only": {
+		pages: RW,
+		posts: RW,
+		tags: RW,
+		notes: RW,
+		snippets: RW,
+		media: R,
+	},
+	uploads: { pages: RW, media: RW },
+	/* No collection: createDocument, findDocuments and findVersions are left out. */
+	"globals-only": { "site-settings": RW, banner: RW },
+	/* Reaches no entity with exposed versions. */
+	"no-versions": { tags: RW, banner: RW },
+	"write-only": { posts: ["create", "update"] },
+	deletes: { pages: RD, tags: RD },
+	"deletes-strategy": { pages: RD, tags: RD },
+	/* Every write lands as a draft: no live-write slug. */
+	"drafts-only": { posts: RW, pages: R },
+};
+
+const reach = reachAccess(
+	Object.fromEntries(
+		Object.entries(REACH).map(([label, slugs]) => [emailOf(label), slugs]),
+	),
+);
+
+const ALL = ["read", "create", "update", "delete"];
+const GLOBAL = ["read", "update"];
 
 /*
  * Characters a model reads per tool: the description plus every parameter
@@ -75,16 +124,16 @@ describe("tools/list and initialize", () => {
 			users: strategyUsers(["read", "delete"]),
 			plugin: {
 				collections: {
-					pages: { delete: true },
-					posts: { publish: false },
-					tags: { delete: true },
-					notes: true,
-					snippets: true,
-					media: true,
+					pages: { access: reach("pages", ALL) },
+					posts: { access: { ...reach("posts"), publish: false } },
+					tags: { access: reach("tags", ALL) },
+					notes: { access: reach("notes") },
+					snippets: { access: reach("snippets") },
+					media: { access: reach("media") },
 				},
 				globals: {
-					"site-settings": true,
-					banner: true,
+					"site-settings": { access: reach("site-settings", GLOBAL) },
+					banner: { access: reach("banner", GLOBAL) },
 				},
 				tools: [],
 			},
@@ -93,11 +142,19 @@ describe("tools/list and initialize", () => {
 		keys = {};
 
 		for (const [label, preset] of Object.entries(KEYS)) {
-			const seeded = await seedConnection(booted.payload, { preset });
+			const seeded = await seedConnection(booted.payload, {
+				preset,
+				user: { email: emailOf(label) },
+			});
 
 			keys[label] = seeded.key;
-			userId = seeded.userId;
 		}
+
+		userId = (
+			await seedConnection(booted.payload, {
+				user: { email: emailOf("deletes-strategy") },
+			})
+		).userId;
 	});
 
 	afterAll(async () => {

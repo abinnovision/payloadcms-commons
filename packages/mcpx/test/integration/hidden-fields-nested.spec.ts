@@ -34,9 +34,9 @@ describe("admin.hidden fields below the top level", () => {
 			collections: [casefiles, dossiers],
 			plugin: {
 				collections: {
-					casefiles: { write: false },
-					dossiers: { write: false },
-					media: { write: false },
+					casefiles: { access: { update: false } },
+					dossiers: { access: { update: false } },
+					media: { access: { update: false } },
 				},
 			},
 		});

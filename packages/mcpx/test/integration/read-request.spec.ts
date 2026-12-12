@@ -8,12 +8,18 @@ import {
 	jsonResult,
 	mcpxReadRequest,
 } from "../../src/index.js";
+import { reachAccess } from "../fixtures/config.js";
 import { casefiles, dossiers } from "../fixtures/security.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
 
 const CACHE_KEY = "mcpx-integration-read-request";
+
+const WITHOUT_DOSSIERS = "without-dossiers@read-request.test";
+
+// The key without dossiers reads casefiles alone.
+const reach = reachAccess({ [WITHOUT_DOSSIERS]: { casefiles: ["read"] } });
 
 /**
  * Reads a casefile at depth 1 through the bounded request.
@@ -47,8 +53,10 @@ describe("mcpxReadRequest in a custom tool", () => {
 			collections: [casefiles, dossiers],
 			plugin: {
 				collections: {
-					casefiles: { write: false },
-					dossiers: { write: false },
+					casefiles: { access: { update: false } },
+					dossiers: {
+						access: { ...reach("dossiers", ["read"]), update: false },
+					},
 				},
 				tools: [readCasefile],
 			},
@@ -75,7 +83,12 @@ describe("mcpxReadRequest in a custom tool", () => {
 		);
 		withoutDossiers = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "read" })).key,
+			(
+				await seedConnection(payload, {
+					preset: "read",
+					user: { email: WITHOUT_DOSSIERS },
+				})
+			).key,
 		);
 	});
 

@@ -38,7 +38,7 @@ export const createMcpxClient = async (
 	}
 
 	const req = await createLocalRequest(payload, user);
-	const scope = actAs(req, options, user, {
+	const scope = await actAs(req, options, user, {
 		scopes: parseScopes(args.scopes, knownScopes(options)).scopes,
 	});
 	const localScope = { ...scope, uploads: false };

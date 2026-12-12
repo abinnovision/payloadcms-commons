@@ -19,6 +19,7 @@ import { defineMcpxTool, mcpxPlugin } from "../../src/index.js";
 
 import type { McpxPluginOptions } from "../../src/index.js";
 import type {
+	Access,
 	CollectionConfig,
 	Config,
 	DatabaseAdapterObj,
@@ -109,12 +110,37 @@ export const roguePublishTool = defineMcpxTool({
 
 const defaultPluginOptions: McpxPluginOptions = {
 	collections: {
-		pages: { publish: false },
-		posts: { publish: false },
-		tags: { write: false },
+		pages: { access: { publish: false } },
+		posts: { access: { publish: false } },
+		tags: { access: { update: false } },
 	},
 	tools: [echoTool, whichCollectionTool],
 };
+
+/**
+ * Access narrowing what some users reach on MCP requests, so a spec can give
+ * its connections different collections and globals. `reach` maps a user's
+ * email to the operations it may use per slug; users it does not list are not
+ * narrowed. Returns the `access` of one slug, covering `operations`.
+ */
+export const reachAccess =
+	(reach: Record<string, Record<string, readonly string[]>>) =>
+	(
+		slug: string,
+		operations: readonly string[] = ["read", "create", "update"],
+	): Record<string, Access> =>
+		Object.fromEntries(
+			operations.map((operation): [string, Access] => [
+				operation,
+				({ req }) => {
+					const entry = reach[String(req.user?.["email"])];
+
+					return (
+						entry === undefined || (entry[slug]?.includes(operation) ?? false)
+					);
+				},
+			]),
+		);
 
 // `previousSecrets` is not in the Payload 3 config type.
 const keyringOf = (previousSecrets: string[] | undefined): object =>

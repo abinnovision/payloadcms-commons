@@ -41,7 +41,12 @@ describe("duplicateDocument", () => {
 			key: CACHE_KEY,
 			collections: [handbooks, stamps],
 			plugin: {
-				collections: { handbooks: true, stamps: true, media: true, tags: true },
+				collections: {
+					handbooks: true,
+					stamps: true,
+					media: true,
+					tags: { access: { update: false } },
+				},
 			},
 		});
 

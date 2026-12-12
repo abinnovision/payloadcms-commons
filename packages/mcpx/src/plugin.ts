@@ -1,5 +1,6 @@
 import { definePlugin, InvalidConfiguration } from "payload";
 
+import { ensureAccessWrapped } from "./access.js";
 import { collectActions } from "./actions/collect.js";
 import { createConnectionsCollection } from "./connections/collection.js";
 import { withConnections } from "./connections/user-collection.js";
@@ -180,6 +181,8 @@ export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 			globals: installGlobalDraftGuards(config.globals ?? []),
 			onInit: async (payload) => {
 				const late = reconcileOptions(config, payload.config, normalized);
+
+				ensureAccessWrapped(payload, normalized);
 
 				// Refresh tokens are single-use through the same claim as leases.
 				if (normalized.oauth && leaseKvSlug(payload.config) === undefined) {

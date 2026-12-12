@@ -83,9 +83,9 @@ describe("oauth connection auth", () => {
 			plugin: {
 				oauth: {},
 				collections: {
-					pages: { publish: false },
-					posts: { publish: false },
-					tags: { write: false, delete: true },
+					pages: { access: { publish: false } },
+					posts: { access: { publish: false } },
+					tags: { access: { update: false, delete: true } },
 					scans: true,
 				},
 			},

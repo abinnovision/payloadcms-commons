@@ -15,6 +15,7 @@ export type { McpxStrategyAuth } from "./strategy.js";
 export type {
 	McpxAllow,
 	McpxAnyTool,
+	McpxCollectionAccess,
 	McpxCollectionOptions,
 	McpxEntityCapabilities,
 	McpxExposedEntity,

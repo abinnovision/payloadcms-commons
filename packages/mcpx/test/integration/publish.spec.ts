@@ -108,7 +108,7 @@ describe("publishDocument", () => {
 			plugin: {
 				collections: {
 					articles: true,
-					posts: { publish: false },
+					posts: { access: { publish: false } },
 					tags: true,
 					notes: true,
 				},

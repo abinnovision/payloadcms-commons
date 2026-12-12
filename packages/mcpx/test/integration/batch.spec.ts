@@ -45,7 +45,7 @@ describe("json-rpc batches", () => {
 				transactionOptions: {},
 			}),
 			collections: [ledgers],
-			plugin: { collections: { ledgers: { publish: false } } },
+			plugin: { collections: { ledgers: { access: { publish: false } } } },
 		});
 
 		key = (await seedConnection(booted.payload)).key;

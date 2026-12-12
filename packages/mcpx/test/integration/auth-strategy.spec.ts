@@ -100,8 +100,8 @@ describe("scopes from a Payload auth strategy", () => {
 			collections: [scans],
 			plugin: {
 				collections: {
-					pages: { publish: false },
-					tags: { write: false, delete: true },
+					pages: { access: { publish: false } },
+					tags: { access: { update: false, delete: true } },
 					scans: true,
 				},
 			},

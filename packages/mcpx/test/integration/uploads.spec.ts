@@ -121,7 +121,7 @@ describe("uploads through MCP", () => {
 			collections: [files, attachments],
 			plugin: {
 				collections: {
-					pages: { publish: false },
+					pages: { access: { publish: false } },
 					media: true,
 					files: true,
 					attachments: true,

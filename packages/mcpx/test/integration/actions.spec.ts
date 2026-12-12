@@ -33,7 +33,11 @@ const removeDbFiles = async (): Promise<void> => {
 
 const pluginOptions: Partial<McpxPluginOptions> = {
 	actions: true,
-	collections: { gadgets: { publish: false }, tags: true },
+	// Delete is on so the bulk delete action, which Payload 4 checks, may run.
+	collections: {
+		gadgets: { access: { publish: false, delete: true } },
+		tags: true,
+	},
 	globals: { bulletin: true },
 };
 

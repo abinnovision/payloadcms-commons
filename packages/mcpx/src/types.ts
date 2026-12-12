@@ -6,7 +6,12 @@ import type {
 	ServerRequest,
 	ToolAnnotations,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { CollectionSlug, GlobalSlug, PayloadRequest } from "payload";
+import type {
+	Access,
+	CollectionSlug,
+	GlobalSlug,
+	PayloadRequest,
+} from "payload";
 import type { z } from "zod";
 
 declare module "payload" {
@@ -25,40 +30,53 @@ declare module "payload" {
 export type McpxUser = NonNullable<PayloadRequest["user"]>;
 
 /**
- * What an entity exposes. The config names the entities that are reachable and
- * only takes operations away; a connection's scopes decide per connection.
- * `true` is shorthand for `{}`, which exposes everything the entity supports.
+ * Payload access an exposed collection adds for MCP requests, on top of the
+ * connection's scopes: `read` needs the `read` scope, `create` and `update`
+ * need `write`, `publish` needs `publish` and `delete` needs `delete`. Each
+ * value only narrows: `false` denies, a function returning a `Where` limits
+ * the documents, and `true` adds nothing. Off MCP the collection's own access
+ * applies unchanged.
  */
-export interface McpxCollectionOptions {
+export interface McpxCollectionAccess {
 	/**
-	 * Expose `describeSchema`, `findDocuments`, `getDocument`. Default `true`.
+	 * `describeSchema`, `findDocuments`, `getDocument` and version history.
 	 */
-	read?: boolean;
+	read?: Access | boolean;
 	/**
-	 * Expose `patchDocument`, `validateDocument`, `createDocument` and
-	 * `duplicateDocument`. An upload collection is created in only where MCP
-	 * accepts its files, and is never duplicated. Without drafts
-	 * a write changes live content. Needs `read`. Default `true` while `read` is.
+	 * `createDocument` and `duplicateDocument`. Defaults to `false` where
+	 * `update` is `false`.
 	 */
-	write?: boolean;
+	create?: Access | boolean;
 	/**
-	 * Expose `publishDocument`, which promotes a draft to live content. Needs
-	 * `versions.drafts` and `write`. Default `true` where the entity has drafts.
-	 * `false` keeps writes as drafts and is refused where there are none.
+	 * `patchDocument` and `validateDocument`. Without drafts a write changes
+	 * live content.
 	 */
-	publish?: boolean;
+	update?: Access | boolean;
 	/**
-	 * Expose `deleteDocument`, which deletes one document. On a collection with
-	 * `trash` it moves the document to trash. Needs `read`. Default `false`.
+	 * `publishDocument`. `false` keeps writes as drafts; refused where the
+	 * entity has no drafts.
 	 */
-	delete?: boolean;
+	publish?: Access | boolean;
+	/**
+	 * `deleteDocument`, which moves the document to trash where the collection
+	 * has `trash`. Default `false`: set it to opt in.
+	 */
+	delete?: Access | boolean;
 }
 
 /**
- * The same options without `delete`. A singleton, so neither `findDocuments`,
- * `createDocument` nor `deleteDocument` reaches one.
+ * What an exposed collection takes. `true` is shorthand for `{}`.
  */
-export type McpxGlobalOptions = Omit<McpxCollectionOptions, "delete">;
+export interface McpxCollectionOptions {
+	access?: McpxCollectionAccess;
+}
+
+/**
+ * The same options without `create` and `delete`: a global is a singleton.
+ */
+export interface McpxGlobalOptions {
+	access?: Omit<McpxCollectionAccess, "create" | "delete">;
+}
 
 export type McpxToolExtra = RequestHandlerExtra<
 	ServerRequest,
@@ -86,6 +104,11 @@ export interface McpxExposedEntity extends McpxEntityCapabilities {
 	 * An upload document is a file, which only an upload grant can supply.
 	 */
 	isUpload: boolean;
+	/**
+	 * The access added for MCP requests, defaults filled in. `create` and
+	 * `delete` are `false` on a global.
+	 */
+	access: Required<McpxCollectionAccess>;
 }
 
 /**
@@ -233,8 +256,8 @@ export interface McpxAuthResult {
 export type McpxPluginOptions = {
 	/**
 	 * Allow-list of collections. `true` is shorthand for `{}`. Unset exposes
-	 * every collection that is not an auth, hidden or internal one, with read,
-	 * write and publish, plus every global that is not hidden.
+	 * every collection that is not an auth, hidden or internal one, plus every
+	 * global that is not hidden.
 	 */
 	collections?: Partial<Record<CollectionSlug, McpxCollectionOptions | true>>;
 	/**

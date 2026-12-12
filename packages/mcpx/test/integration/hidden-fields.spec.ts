@@ -21,7 +21,7 @@ describe("hidden fields on an exposed collection", () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
 			collections: [dossiers],
-			plugin: { collections: { dossiers: { write: false } } },
+			plugin: { collections: { dossiers: { access: { update: false } } } },
 		});
 
 		const { payload } = booted;

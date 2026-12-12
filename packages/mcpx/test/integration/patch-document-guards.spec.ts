@@ -83,7 +83,7 @@ describe("patchDocument against concurrent and out-of-band writes", () => {
 			payload,
 			{ ...user, collection: "users" },
 			{
-				mcpx: { scopes: new Set() },
+				mcpx: { scopes: new Set(["read", "write"]) },
 			},
 		);
 
