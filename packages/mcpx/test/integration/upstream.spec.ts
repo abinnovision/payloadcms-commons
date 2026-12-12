@@ -30,12 +30,6 @@ describe("upstream tools", () => {
 					headers: (req) => ({ "x-user": String(req.user?.id) }),
 					tools: { find_notes: true, save_note: true },
 				}),
-				presets: {
-					"notes-reader": {
-						label: "Notes reader",
-						capabilities: { tools: { notesFindNotes: true } },
-					},
-				},
 			},
 		});
 	});
@@ -46,7 +40,7 @@ describe("upstream tools", () => {
 	});
 
 	it("lists what the preset grants: an app preset its tools, everything all, read none", async () => {
-		expect(await upstreamNames("notes-reader")).toEqual(["notesFindNotes"]);
+		expect(await upstreamNames("read")).toEqual(["notesFindNotes"]);
 		expect(await upstreamNames("everything")).toEqual([
 			"notesFindNotes",
 			"notesSaveNote",
@@ -60,7 +54,7 @@ describe("upstream tools", () => {
 
 	it("calls the upstream as the connection's user, without the client's credentials", async () => {
 		const { key, userId } = await seedConnection(booted.payload, {
-			preset: "notes-reader",
+			preset: "read",
 		});
 		const result = await createMcpClient(booted, key).call("notesFindNotes", {
 			query: "a",

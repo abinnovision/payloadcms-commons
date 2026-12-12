@@ -311,7 +311,6 @@ export const mcpxUpstream = (config: McpxUpstreamConfig): McpxAnyTool[] => {
 		const now = Date.now();
 
 		if (
-			!allowlist.some(({ name }) => scope.capabilities.tools[name] === true) ||
 			(fetchedAt !== undefined && now - fetchedAt < ttlMs) ||
 			(failedAt !== undefined && now - failedAt < BACKOFF_MS)
 		) {
@@ -334,8 +333,7 @@ export const mcpxUpstream = (config: McpxUpstreamConfig): McpxAnyTool[] => {
 			description: () => cache.get(upstreamName)?.description ?? "",
 			annotations: () => cache.get(upstreamName)?.annotations,
 			inputSchema: () => cache.get(upstreamName)?.shape ?? {},
-			isEnabled: (scope) =>
-				scope.capabilities.tools[name] === true && cache.has(upstreamName),
+			isEnabled: () => cache.has(upstreamName),
 			prepare,
 			handler: async (ctx) => {
 				const first = config.call ? await config.call(ctx.args, ctx) : ctx.args;

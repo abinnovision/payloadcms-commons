@@ -40,8 +40,8 @@ describe("isOwnerSession", () => {
 		["a Payload API key", { ...owner, _strategy: "api-key" }],
 		["an mcpx token", { ...owner, _strategy: "mcpx" }],
 		[
-			"a strategy that attached MCP capabilities",
-			withMcpxAuth(owner, { principal: "agent:1", capabilities: {} }),
+			"a strategy that attached MCP scopes",
+			withMcpxAuth(owner, { principal: "agent:1", scopes: ["read"] }),
 		],
 		["another collection", { ...owner, collection: "editors" }],
 	])("refuses %s", (_, user) => {
@@ -61,12 +61,6 @@ describe("createConnectionsCollection", () => {
 		const config = await buildFixtureConfig({
 			plugin: {
 				collections: { tags: { delete: true } },
-				presets: {
-					"tags-only": {
-						label: "Tags only",
-						capabilities: { collections: { tags: { read: true } } },
-					},
-				},
 			},
 		});
 		const found = config.collections.find(
@@ -100,7 +94,7 @@ describe("createConnectionsCollection", () => {
 		expect(connections.versions).toBeFalsy();
 	});
 
-	it("validates the preset against the built-in and app presets", () => {
+	it("validates the preset against the known presets", () => {
 		const preset = named(connections.fields, "preset");
 		const validate =
 			preset && "validate" in preset
@@ -108,7 +102,7 @@ describe("createConnectionsCollection", () => {
 				: undefined;
 
 		expect(validate?.("read")).toBe(true);
-		expect(validate?.("tags-only")).toBe(true);
+		expect(validate?.("everything")).toBe(true);
 		expect(validate?.("custom")).toEqual(expect.any(String));
 	});
 

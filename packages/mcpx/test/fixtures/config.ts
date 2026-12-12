@@ -53,15 +53,12 @@ const echoTool = defineMcpxTool({
 /**
  * Custom tool taking the builtin route in full: its input shape is built per
  * request so the `collection` enum is narrowed to what the key may read, and
- * it decides for itself when to register. Overriding `isEnabled` replaces the
- * preset check, so the tool grant is restated here.
+ * it decides for itself when to register.
  */
 const whichCollectionTool = defineMcpxTool({
 	name: "whichCollection",
 	description: "Echoes back one of the collections this key may read.",
-	isEnabled: (scope) =>
-		scope.capabilities.tools["whichCollection"] === true &&
-		scope.collections.readable.length > 0,
+	isEnabled: (scope) => scope.collections.readable.length > 0,
 	inputSchema: (scope) => ({
 		collection: z.enum(scope.collections.readable as [string, ...string[]]),
 	}),
@@ -117,25 +114,6 @@ const defaultPluginOptions: McpxPluginOptions = {
 		tags: { write: false },
 	},
 	tools: [echoTool, whichCollectionTool],
-	presets: {
-		"tags-only": {
-			label: "Tags only",
-			capabilities: { collections: { tags: { read: true, write: true } } },
-		},
-		"tags-which-collection": {
-			label: "Tags with whichCollection",
-			capabilities: {
-				collections: { tags: { read: true } },
-				tools: { whichCollection: true },
-			},
-		},
-		"read-pages-posts": {
-			label: "Read pages and posts",
-			capabilities: {
-				collections: { pages: { read: true }, posts: { read: true } },
-			},
-		},
-	},
 };
 
 // `previousSecrets` is not in the Payload 3 config type.

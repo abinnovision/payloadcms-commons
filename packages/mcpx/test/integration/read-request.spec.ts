@@ -51,25 +51,6 @@ describe("mcpxReadRequest in a custom tool", () => {
 					dossiers: { write: false },
 				},
 				tools: [readCasefile],
-				presets: {
-					"with-dossiers": {
-						label: "With dossiers",
-						capabilities: {
-							collections: {
-								casefiles: { read: true },
-								dossiers: { read: true },
-							},
-							tools: { readCasefile: true },
-						},
-					},
-					"without-dossiers": {
-						label: "Without dossiers",
-						capabilities: {
-							collections: { casefiles: { read: true } },
-							tools: { readCasefile: true },
-						},
-					},
-				},
 			},
 		});
 
@@ -90,11 +71,11 @@ describe("mcpxReadRequest in a custom tool", () => {
 
 		withDossiers = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "with-dossiers" })).key,
+			(await seedConnection(payload, { preset: "read" })).key,
 		);
 		withoutDossiers = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "without-dossiers" })).key,
+			(await seedConnection(payload, { preset: "read" })).key,
 		);
 	});
 

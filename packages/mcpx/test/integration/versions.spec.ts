@@ -39,32 +39,6 @@ describe("version history", () => {
 				globals: {
 					"site-settings": true,
 				},
-				presets: {
-					editor: {
-						label: "Editor",
-						capabilities: {
-							collections: {
-								pages: { read: true, write: true, publish: true },
-								snippets: { read: true, write: true },
-							},
-							globals: {
-								"site-settings": { read: true, write: true, publish: true },
-							},
-						},
-					},
-					"posts-only": {
-						label: "Posts only",
-						capabilities: { collections: { posts: { read: true } } },
-					},
-					"tags-only": {
-						label: "Tags only",
-						capabilities: { collections: { tags: { read: true } } },
-					},
-					"snippets-only": {
-						label: "Snippets only",
-						capabilities: { collections: { snippets: { read: true } } },
-					},
-				},
 			},
 		});
 
@@ -74,10 +48,10 @@ describe("version history", () => {
 				(await seedConnection(booted.payload, { preset })).key,
 			);
 
-		editor = await clientOn("editor");
-		postsOnly = await clientOn("posts-only");
-		tagsOnly = await clientOn("tags-only");
-		snippetsOnly = await clientOn("snippets-only");
+		editor = await clientOn("everything");
+		postsOnly = await clientOn("read");
+		tagsOnly = await clientOn("read");
+		snippetsOnly = await clientOn("read");
 
 		const created = await editor.call("createDocument", {
 			collection: "pages",

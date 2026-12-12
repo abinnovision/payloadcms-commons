@@ -21,13 +21,13 @@ const action = (overrides: Partial<McpxAction>): McpxAction => ({
 	...overrides,
 });
 
-const scopeWith = (capabilities: unknown): McpxToolEnv => {
+const scopeWith = (scopes: string[]): McpxToolEnv => {
 	const env = scopeFor(
 		{
 			collections: [entity("posts"), entity("pages")],
 			actions: [action({}), action({ name: "translate", requires: "write" })],
 		},
-		capabilities,
+		scopes,
 		{
 			collections: ["posts", "pages"].map((slug) => ({
 				slug,
@@ -45,8 +45,8 @@ const scopeWith = (capabilities: unknown): McpxToolEnv => {
 	return env;
 };
 
-const entries = async (capabilities: unknown) => {
-	const env = scopeWith(capabilities);
+const entries = async (scopes: string[]) => {
+	const env = scopeWith(scopes);
 	const result = await listCapabilities.handler({
 		args: undefined as never,
 		env,
@@ -59,9 +59,7 @@ const entries = async (capabilities: unknown) => {
 
 describe("listCapabilities actions", () => {
 	it("lists the reachable actions per entity and omits the key without any", async () => {
-		const [posts, pages] = await entries({
-			collections: { posts: { read: true }, pages: { read: true } },
-		});
+		const [posts, pages] = await entries(["read"]);
 
 		expect(posts?.["actions"]).toEqual([
 			{
@@ -76,9 +74,7 @@ describe("listCapabilities actions", () => {
 	});
 
 	it("adds the actions a wider grant reaches", async () => {
-		const [posts] = await entries({
-			collections: { posts: { read: true, write: true } },
-		});
+		const [posts] = await entries(["write"]);
 
 		expect(
 			(posts?.["actions"] as { name: string }[]).map(({ name }) => name),

@@ -1,8 +1,8 @@
 import { executeAuthStrategies } from "payload";
 
-import { storedCapabilities } from "../capabilities.js";
 import { CONNECTION_PRINCIPAL } from "../connections/collection.js";
 import { isPlainObject, propOf } from "../guards.js";
+import { knownScopes, parseScopes } from "../scopes.js";
 import { isStrategyPrincipal, strategyAuthOf } from "../strategy.js";
 
 import type { DocumentId } from "../entity.js";
@@ -98,26 +98,28 @@ export const resolveStrategyAuth = (
 	}
 
 	const principal = propOf(attached, "principal");
-	const capabilities = propOf(attached, "capabilities");
+	const granted = propOf(attached, "scopes");
+	const { scopes } = parseScopes(
+		Array.isArray(granted)
+			? granted.filter((entry) => typeof entry === "string")
+			: [],
+		knownScopes(options),
+	);
 
 	if (
 		typeof principal !== "string" ||
 		principal.startsWith(CONNECTION_PRINCIPAL) ||
-		!isPlainObject(capabilities) ||
-		!isValidAuthResult({ user, principal, capabilities }, options)
+		scopes.size === 0 ||
+		!isValidAuthResult({ user, principal, scopes }, options)
 	) {
 		req.payload.logger.error(
-			'[payloadcms-mcpx] A Payload auth strategy attached invalid MCP auth: it needs a user of the admin user collection with an id, a principal like "source:id" not starting with "connection:" and a capabilities object.',
+			'[payloadcms-mcpx] A Payload auth strategy attached invalid MCP auth: it needs a user of the admin user collection with an id, a principal like "source:id" not starting with "connection:" and scopes naming at least one scope this server knows.',
 		);
 
 		return null;
 	}
 
-	return {
-		user,
-		principal,
-		capabilities: storedCapabilities(options, capabilities),
-	};
+	return { user, principal, scopes };
 };
 
 /**

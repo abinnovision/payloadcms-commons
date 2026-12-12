@@ -22,34 +22,16 @@ describe("live writes", () => {
 					tags: true,
 				},
 				globals: { banner: true },
-				presets: {
-					live: {
-						label: "Live",
-						capabilities: {
-							collections: {
-								pages: { read: true, write: true },
-								tags: { read: true, write: true },
-							},
-							globals: { banner: { read: true, write: true } },
-						},
-					},
-					"drafts-only": {
-						label: "Drafts only",
-						capabilities: {
-							collections: { pages: { read: true, write: true } },
-						},
-					},
-				},
 			},
 		});
 
 		live = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "live" })).key,
+			(await seedConnection(booted.payload, { preset: "write" })).key,
 		);
 		draftsOnly = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "drafts-only" })).key,
+			(await seedConnection(booted.payload, { preset: "write" })).key,
 		);
 	});
 

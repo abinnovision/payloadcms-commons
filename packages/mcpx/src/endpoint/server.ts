@@ -152,7 +152,7 @@ const serverInstructions = (env: McpxToolEnv): string => {
 
 /**
  * One server per request. Builtin and configured tools take the same route,
- * each registered against the connection's capabilities, so `tools/list` shows exactly
+ * each registered against the connection's scopes, so `tools/list` shows exactly
  * what the connection may call. The tool handlers of one JSON-RPC batch run one at a time,
  * so a failed call cannot roll back a write another call reported as done.
  */

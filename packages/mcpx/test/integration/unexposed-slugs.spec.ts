@@ -6,30 +6,12 @@ import { MCPX_CONNECTIONS_SLUG } from "../../src/index.js";
 
 import type { CallResult } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
-import type { McpxCapabilities } from "../../src/index.js";
 
 const CACHE_KEY = "mcpx-integration-unexposed";
 
 const NOTE_TITLE = "unexposed note title";
 const USER_EMAIL = "unexposed-owner@example.com";
 const CONNECTION_NAME = "unexposed connection name";
-
-/*
- * A preset naming slugs the config never exposed, under both the slug and its
- * field name. The config caps it, so it must reach no more than `everything`.
- */
-const FORGED_ENTRY = { read: true, write: true, publish: true };
-const FORGED: McpxCapabilities = {
-	collections: {
-		pages: FORGED_ENTRY,
-		posts: FORGED_ENTRY,
-		tags: FORGED_ENTRY,
-		notes: FORGED_ENTRY,
-		users: FORGED_ENTRY,
-		[MCPX_CONNECTIONS_SLUG]: FORGED_ENTRY,
-		mcpxConnections: FORGED_ENTRY,
-	},
-};
 
 const refused = (result: CallResult): boolean =>
 	result.isError || result.rpcError !== undefined;
@@ -49,7 +31,6 @@ describe("collections the config does not expose", () => {
 					posts: { publish: false },
 					tags: { write: false },
 				},
-				presets: { forged: { label: "Forged", capabilities: FORGED } },
 			},
 		});
 
@@ -59,7 +40,7 @@ describe("collections the config does not expose", () => {
 		});
 
 		plainKey = plain.key;
-		forgedKey = (await seedConnection(payload, { preset: "forged" })).key;
+		forgedKey = (await seedConnection(payload, { preset: "everything" })).key;
 
 		await payload.update({
 			collection: MCPX_CONNECTIONS_SLUG as never,

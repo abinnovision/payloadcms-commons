@@ -1,4 +1,4 @@
-import { presetCapabilities } from "../capabilities.js";
+import { CONNECTION_PRESETS } from "../connections/collection.js";
 
 import type { McpxAuthlet } from "./authlet.js";
 import type { GrantAuthorization } from "../connections/tokens.js";
@@ -8,10 +8,9 @@ import type { Endpoint } from "payload";
 
 /**
  * The consent form as `decide` arguments, or `null` for a form to refuse. An
- * allow must name a preset the config defines; other fields are ignored.
+ * allow must name a known preset; other fields are ignored.
  */
 export const parseDecision = (
-	options: NormalizedOptions,
 	form: FormData,
 ): DecideArgs<GrantAuthorization> | null => {
 	const consent = form.get("consent");
@@ -26,7 +25,10 @@ export const parseDecision = (
 		return { consent, allow: false };
 	}
 
-	if (allow !== "true" || presetCapabilities(options, preset) === undefined) {
+	if (
+		allow !== "true" ||
+		!CONNECTION_PRESETS.some(({ name }) => name === preset)
+	) {
 		return null;
 	}
 
@@ -51,7 +53,7 @@ export const decideEndpoint = (
 		// Payload types its request apart from the Web `Request` it is at runtime.
 		const request = req as unknown as Request;
 		const form = await request.formData().catch(() => null);
-		const args = form && parseDecision(options, form);
+		const args = form && parseDecision(form);
 
 		return args
 			? await authlet.decide(request, args)

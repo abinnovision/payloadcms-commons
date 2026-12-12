@@ -51,7 +51,7 @@ describe("flueTokenThread", () => {
 				requestAs(
 					withMcpxAuth(
 						{ ...user, _strategy: "flue-token" },
-						{ principal: "flue-thread:42", capabilities: {} },
+						{ principal: "flue-thread:42", scopes: ["read"] },
 					),
 				),
 			),
@@ -64,7 +64,7 @@ describe("flueTokenThread", () => {
 				requestAs(
 					withMcpxAuth(
 						{ ...user, _strategy: "other" },
-						{ principal: "flue-thread:42", capabilities: {} },
+						{ principal: "flue-thread:42", scopes: ["read"] },
 					),
 				),
 			),

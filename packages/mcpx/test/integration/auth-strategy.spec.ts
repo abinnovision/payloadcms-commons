@@ -41,7 +41,7 @@ interface Upload {
 	headers: Record<string, string>;
 }
 
-describe("capabilities from a Payload auth strategy", () => {
+describe("scopes from a Payload auth strategy", () => {
 	let booted: Booted;
 	let ownerId: number | string;
 	let otherId: number | string;
@@ -96,14 +96,7 @@ describe("capabilities from a Payload auth strategy", () => {
 	beforeAll(async () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
-			users: strategyUsers({
-				collections: {
-					pages: { read: true, write: true, publish: true },
-					tags: { read: true, delete: true },
-					scans: { read: true, write: true },
-				},
-				tools: { echo: true },
-			}),
+			users: strategyUsers(["publish", "delete"]),
 			collections: [scans],
 			plugin: {
 				collections: {
@@ -137,7 +130,7 @@ describe("capabilities from a Payload auth strategy", () => {
 	});
 
 	describe("the MCP endpoint", () => {
-		it("offers what both the config and the attached capabilities allow", async () => {
+		it("offers what both the config and the attached scopes allow", async () => {
 			const tools = await owner.list();
 			const names = tools.map((tool) => tool.name);
 
@@ -293,7 +286,7 @@ describe("capabilities from a Payload auth strategy", () => {
 	describe("the connection collection", () => {
 		const KEYS = `http://localhost/api/${MCPX_CONNECTIONS_SLUG}`;
 
-		it("refuses every operation to a request that carries capabilities", async () => {
+		it("refuses every operation to a request that carries scopes", async () => {
 			const row = await booted.payload.create({
 				collection: MCPX_CONNECTIONS_SLUG as never,
 				data: {

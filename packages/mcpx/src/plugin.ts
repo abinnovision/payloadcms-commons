@@ -13,6 +13,7 @@ import { createConsentLoader, createMcpxAuthlet } from "./oauth/authlet.js";
 import { decideEndpoint } from "./oauth/decide.js";
 import { oauthEndpoints } from "./oauth/endpoints.js";
 import { normalizeOptions, reconcileOptions } from "./options.js";
+import { knownScopes } from "./scopes.js";
 import { BUILTIN_TOOLS } from "./tools/builtin.js";
 import {
 	installDraftGuards,
@@ -87,13 +88,21 @@ const buildAuthlet = (
 export const mcpxExposureOf = (
 	payload: Payload,
 ): {
-	collections: McpxExposedEntity[];
-	globals: McpxExposedEntity[];
+	collections: { slug: string; drafts: boolean }[];
+	globals: { slug: string; drafts: boolean }[];
 	tools: string[];
+	scopes: string[];
 } => {
-	const { collections, globals, tools } = optionsOf(payload);
+	const options = optionsOf(payload);
+	const entities = (exposed: McpxExposedEntity[]) =>
+		exposed.map(({ slug, hasDrafts }) => ({ slug, drafts: hasDrafts }));
 
-	return { collections, globals, tools: tools.map((tool) => tool.name) };
+	return {
+		collections: entities(options.collections),
+		globals: entities(options.globals),
+		tools: options.tools.map((tool) => tool.name),
+		scopes: knownScopes(options),
+	};
 };
 
 // Payload 4 passes `{ options }`, Payload 3 spreads the options into the arguments.

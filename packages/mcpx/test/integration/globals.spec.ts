@@ -30,31 +30,16 @@ describe("globals", () => {
 					[SETTINGS]: { publish: false },
 					banner: { write: false },
 				},
-				presets: {
-					"pages-settings": {
-						label: "Pages and settings",
-						capabilities: {
-							collections: { pages: { read: true, write: true } },
-							globals: { [SETTINGS]: { read: true, write: true } },
-						},
-					},
-					"pages-only": {
-						label: "Pages only",
-						capabilities: {
-							collections: { pages: { read: true, write: true } },
-						},
-					},
-				},
 			},
 		});
 
 		full = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "pages-settings" })).key,
+			(await seedConnection(booted.payload, { preset: "write" })).key,
 		);
 		collectionsOnly = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "pages-only" })).key,
+			(await seedConnection(booted.payload, { preset: "write" })).key,
 		);
 	});
 

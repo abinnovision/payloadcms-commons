@@ -1,4 +1,4 @@
-import type { McpxCapabilities } from "./types.js";
+import type { McpxScope } from "./scopes.js";
 
 // A symbol cannot come from a database row or JSON, so stored data cannot forge it.
 const AUTH = Symbol.for("@abinnovision/payloadcms-mcpx/auth");
@@ -22,13 +22,17 @@ export interface McpxStrategyAuth {
 	 * `my-agent:42`. Must match {@link STRATEGY_PRINCIPAL}.
 	 */
 	principal: string;
-	capabilities: McpxCapabilities;
+	/**
+	 * The granted scopes; implied ones are added. Names the server does not
+	 * know are dropped, and auth without a known scope is refused.
+	 */
+	scopes: readonly McpxScope[];
 }
 
 /**
  * Returns `user` with MCP auth attached, for a Payload auth strategy to
- * return. The MCP endpoint then acts as that user with `capabilities`, capped
- * by the plugin config. A copy keeps the attachment, JSON serialisation drops it.
+ * return. The MCP endpoint then acts as that user with `scopes`, capped by
+ * the plugin config. A copy keeps the attachment, JSON serialisation drops it.
  */
 export const withMcpxAuth = <User extends object>(
 	user: User,
@@ -38,7 +42,7 @@ export const withMcpxAuth = <User extends object>(
 /**
  * The auth a strategy attached to `user` with {@link withMcpxAuth}, or
  * `undefined`. Only server code can attach it, so its presence marks a
- * request that carries MCP capabilities.
+ * request that carries MCP scopes.
  */
 export const strategyAuthOf = (user: unknown): McpxStrategyAuth | undefined =>
 	typeof user === "object" && user !== null

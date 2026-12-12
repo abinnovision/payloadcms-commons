@@ -22,18 +22,9 @@ import type { NormalizedOptions } from "../options.js";
 import type { McpxAnyTool, McpxToolEnv } from "../types.js";
 import type { Config, PayloadRequest, SanitizedConfig } from "payload";
 
-const FULL_KEY = {
-	collections: {
-		pages: { read: true, write: true },
-		posts: { read: true, write: true },
-		tags: { read: true },
-	},
-	tools: { echo: true, whichCollection: true },
-};
+const FULL_KEY = ["write"];
 
-const READ_ONLY_KEY = {
-	collections: { pages: { read: true }, tags: { read: true } },
-};
+const READ_ONLY_KEY = ["read"];
 
 let config: SanitizedConfig;
 let options: NormalizedOptions;
@@ -106,7 +97,7 @@ beforeAll(async () => {
 });
 
 describe("builtin tool shapes", () => {
-	it("limits collection enums to what the key may read or write", () => {
+	it("limits collection enums to what the scopes read or write", () => {
 		const full = scopeFor(options, FULL_KEY, config);
 
 		expect(
@@ -120,24 +111,15 @@ describe("builtin tool shapes", () => {
 
 		expect(
 			schemaOf(readOnly, "describeSchema").properties["collection"],
-		).toMatchObject({ enum: ["pages", "tags"] });
+		).toMatchObject({ enum: ["pages", "posts", "tags"] });
 	});
 
 	it("offers an upload collection with mimeTypes to createDocument, with a file", () => {
-		const env = scopeFor(
-			withUpload,
-			{
-				collections: {
-					pages: { read: true, write: true },
-					media: { read: true, write: true },
-				},
-			},
-			config,
-		);
+		const env = scopeFor(withUpload, FULL_KEY, config);
 		const create = schemaOf(env, "createDocument");
 
 		expect(create.properties["collection"]).toMatchObject({
-			enum: ["pages", "media"],
+			enum: ["pages", "posts", "media"],
 		});
 		expect(create.properties).toHaveProperty("file");
 		expect(schemaOf(env, "patchDocument").properties).toHaveProperty("file");
@@ -167,15 +149,18 @@ describe("builtin tool shapes", () => {
 			"getDocument",
 			"findVersions",
 		]);
-		expect(enabled(scopeFor(options, {}, config))).toEqual([
+		expect(enabled(scopeFor(options, [], config))).toEqual([
 			"listCapabilities",
 		]);
 	});
 
 	it("leaves the version tool and arguments out for a key that reaches no exposed versions", () => {
 		const env = scopeFor(
-			options,
-			{ collections: { tags: { read: true } } },
+			{
+				...options,
+				collections: options.collections.filter(({ slug }) => slug === "tags"),
+			},
+			READ_ONLY_KEY,
 			config,
 		);
 		const names = BUILTIN_TOOLS.filter((tool) => isToolEnabled(tool, env)).map(
@@ -249,17 +234,12 @@ describe("builtin tool shapes", () => {
 });
 
 describe("builtin tool shapes with globals", () => {
-	const GLOBAL_KEY = { globals: { siteSettings: { read: true, write: true } } };
-	const MIXED_KEY = {
-		collections: { pages: { read: true, write: true } },
-		globals: { siteSettings: { read: true, write: true } },
-	};
-
-	const mixed = () => scopeFor(withGlobals, MIXED_KEY, config);
-	const globalsOnly = () => scopeFor(withGlobals, GLOBAL_KEY, config);
+	const mixed = () => scopeFor(withGlobals, FULL_KEY, config);
+	const globalsOnly = () =>
+		scopeFor({ ...withGlobals, collections: [] }, FULL_KEY, config);
 
 	it("leaves the schema untouched for a key that reaches no global", () => {
-		const env = scopeFor(withGlobals, FULL_KEY, config);
+		const env = scopeFor({ ...withGlobals, globals: [] }, FULL_KEY, config);
 
 		for (const name of ["describeSchema", "getDocument", "patchDocument"]) {
 			expect(schemaOf(env, name).properties).not.toHaveProperty("global");
@@ -301,7 +281,9 @@ describe("builtin tool shapes with globals", () => {
 	it("makes both targets optional only in the mixed case", () => {
 		const schema = schemaOf(mixed(), "getDocument");
 
-		expect(schema.properties["collection"]).toMatchObject({ enum: ["pages"] });
+		expect(schema.properties["collection"]).toMatchObject({
+			enum: ["pages", "posts", "tags"],
+		});
 		expect(schema.properties["global"]).toMatchObject({
 			enum: ["site-settings"],
 		});
@@ -393,7 +375,7 @@ describe("custom tool hooks", () => {
 				}),
 			],
 		};
-		const annotationsFor = async (key: unknown) => {
+		const annotationsFor = async (key: string[]) => {
 			const client = new Client({ name: "test", version: "0" });
 			const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
 
@@ -408,9 +390,9 @@ describe("custom tool hooks", () => {
 		};
 
 		expect(await annotationsFor(FULL_KEY)).toEqual({ readOnlyHint: false });
-		expect(
-			await annotationsFor({ ...READ_ONLY_KEY, tools: { echo: true } }),
-		).toEqual({ readOnlyHint: true });
+		expect(await annotationsFor(READ_ONLY_KEY)).toEqual({
+			readOnlyHint: true,
+		});
 	});
 });
 

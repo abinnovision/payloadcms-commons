@@ -1,8 +1,8 @@
 import { InvalidConfiguration } from "payload";
 import { hasDraftsEnabled, hasLocalizeStatusEnabled } from "payload/shared";
 
-import { BUILTIN_PRESETS } from "./capabilities.js";
 import { isPlainObject } from "./guards.js";
+import { BUILTIN_SCOPES, SCOPE_NAME_PATTERN } from "./scopes.js";
 import { mcpxUserCollection } from "./user-collection.js";
 import { MCPX_VERSION } from "./version.js";
 
@@ -11,7 +11,6 @@ import type {
 	McpxAnyTool,
 	McpxExposedEntity,
 	McpxPluginOptions,
-	McpxPreset,
 } from "./types.js";
 import type {
 	CollectionConfig,
@@ -30,7 +29,6 @@ const DEFAULT_FOLDERS_SLUG = "payload-folders";
 const DEFAULT_MAX_LIMIT = 25;
 const DEFAULT_MAX_DEPTH = 1;
 const TOOL_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9]*$/;
-const PRESET_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 
 /**
  * The plugin options after validation and defaulting, the only shape the rest
@@ -46,9 +44,9 @@ export interface NormalizedOptions {
 	 */
 	userCollection: string;
 	/**
-	 * The app presets, without the built-in ones.
+	 * The app scopes, without the built-in ones.
 	 */
-	presets: Record<string, McpxPreset>;
+	scopes: Record<string, { label: string }>;
 	endpointPath: string;
 	limits: { maxLimit: number; maxDepth: number };
 	tools: McpxAnyTool[];
@@ -88,16 +86,6 @@ type EntityKind = "Collection" | "Global";
 const fail = (message: string): never => {
 	throw new InvalidConfiguration(`[payloadcms-mcpx] ${message}`);
 };
-
-/**
- * The same transform the stock MCP plugin uses to derive field names.
- */
-export const toCamelCase = (value: string): string =>
-	value
-		.replace(/[-_\s]+(.)?/g, (_, char: string | undefined) =>
-			char ? char.toUpperCase() : "",
-		)
-		.replace(/^(.)/, (_, char: string) => char.toLowerCase());
 
 /*
  * Auth collections carry credentials: `useAPIKey` stores a key that decrypts on
@@ -205,7 +193,7 @@ const normalizeDelete = (
 };
 
 /*
- * The config only takes capabilities away: read, write and publish default to
+ * The config only takes operations away: read, write and publish default to
  * everything the entity supports, and a publish that is defaulted but
  * unsupported is derived off rather than refused. Delete is the exception and
  * defaults to off. Version history follows read where the entity keeps
@@ -318,10 +306,6 @@ const foldersSlugOf = (config: Config): string | undefined => {
 		: (folders?.slug ?? DEFAULT_FOLDERS_SLUG);
 };
 
-/*
- * `notes` is passed in default exposure, where a capability field name taken
- * twice skips the entity with a note instead of failing.
- */
 const normalizeEntities = (
 	kind: EntityKind,
 	root: Config,
@@ -329,11 +313,7 @@ const normalizeEntities = (
 	entries: Record<string, unknown>,
 	pluginSlugs: string[],
 	foldersSlug?: string,
-	notes?: string[],
 ): McpxExposedEntity[] => {
-	// A global and a collection may share a camelCase name: separate capability groups.
-	const fieldNames = new Set<string>();
-
 	return Object.entries(entries).flatMap(([slug, raw]): McpxExposedEntity[] => {
 		if (raw === undefined) {
 			return [];
@@ -361,7 +341,6 @@ const normalizeEntities = (
 			slug,
 			...normalizeCapabilities(kind, config, raw),
 			isUpload: "upload" in config && Boolean(config.upload),
-			fieldName: toCamelCase(slug),
 		};
 
 		if (slug === foldersSlug && normalized.delete) {
@@ -379,22 +358,6 @@ const normalizeEntities = (
 
 			assertWritable(kind, root, config, normalized.publish);
 		}
-
-		if (fieldNames.has(normalized.fieldName) && notes) {
-			notes.push(
-				`${kind} "${slug}" is not exposed: its capability field "${normalized.fieldName}" is taken by another ${kind.toLowerCase()}.`,
-			);
-
-			return [];
-		}
-
-		if (fieldNames.has(normalized.fieldName)) {
-			fail(
-				`${kind} "${slug}" maps to capability field "${normalized.fieldName}", which another exposed ${kind.toLowerCase()} already uses.`,
-			);
-		}
-
-		fieldNames.add(normalized.fieldName);
 
 		return [normalized];
 	});
@@ -595,35 +558,34 @@ const normalizeOAuth = (
 			};
 };
 
-const normalizePresets = (raw: unknown): Record<string, McpxPreset> => {
+const normalizeScopes = (raw: unknown): Record<string, { label: string }> => {
 	if (raw === undefined) {
 		return {};
 	}
 
 	if (!isPlainObject(raw)) {
-		return fail("presets must be an object keyed by preset name.");
+		return fail("scopes must be an object keyed by scope name.");
 	}
 
-	for (const [name, preset] of Object.entries(raw)) {
-		if (!PRESET_NAME_PATTERN.test(name)) {
-			fail(`Preset name "${name}" must match ${String(PRESET_NAME_PATTERN)}.`);
+	for (const [name, scope] of Object.entries(raw)) {
+		if (BUILTIN_SCOPES.some((builtin) => builtin === name)) {
+			fail(`Scope "${name}" is built in and cannot be declared.`);
 		}
 
-		if (BUILTIN_PRESETS.some((builtin) => builtin === name)) {
-			fail(`Preset name "${name}" is reserved for a built-in preset.`);
+		if (!SCOPE_NAME_PATTERN.test(name)) {
+			fail(`Scope name "${name}" must match ${SCOPE_NAME_PATTERN.source}.`);
 		}
 
 		if (
-			!isPlainObject(preset) ||
-			typeof preset["label"] !== "string" ||
-			preset["label"] === "" ||
-			!isPlainObject(preset["capabilities"])
+			!isPlainObject(scope) ||
+			typeof scope["label"] !== "string" ||
+			scope["label"] === ""
 		) {
-			fail(`Preset "${name}" needs a label and a capabilities object.`);
+			fail(`Scope "${name}" needs a label.`);
 		}
 	}
 
-	return raw as Record<string, McpxPreset>;
+	return raw as Record<string, { label: string }>;
 };
 
 const REMOVED_OPTIONS: Record<string, string> = {
@@ -710,7 +672,6 @@ export const normalizeOptions = (
 
 	const exposeAll = options.collections === undefined;
 	const exposureNotes: string[] = [];
-	const notes = exposeAll ? exposureNotes : undefined;
 	const collections = normalizeEntities(
 		"Collection",
 		config,
@@ -725,7 +686,6 @@ export const normalizeOptions = (
 			),
 		pluginSlugs,
 		foldersSlugOf(config),
-		notes,
 	);
 	const globalEntries =
 		options.globals ??
@@ -747,11 +707,9 @@ export const normalizeOptions = (
 			bySlug(config.globals ?? []),
 			globalEntries,
 			pluginSlugs,
-			undefined,
-			notes,
 		),
 		userCollection,
-		presets: normalizePresets(options.presets),
+		scopes: normalizeScopes(options.scopes),
 		endpointPath: options.endpoint?.path ?? DEFAULT_ENDPOINT_PATH,
 		limits: normalizeLimits(options.limits),
 		tools,

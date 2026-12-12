@@ -35,12 +35,6 @@ const pluginOptions: Partial<McpxPluginOptions> = {
 	actions: true,
 	collections: { gadgets: { publish: false }, tags: true },
 	globals: { bulletin: true },
-	presets: {
-		"tags-only": {
-			label: "Tags only",
-			capabilities: { collections: { tags: { read: true } } },
-		},
-	},
 };
 
 describe("endpoint actions", () => {
@@ -132,7 +126,7 @@ describe("endpoint actions", () => {
 			});
 			const client = await createMcpxClient(booted.payload, {
 				user: { ...user, collection: "users" },
-				capabilities: { collections: { gadgets: { read: true, write: true } } },
+				scopes: ["write"],
 			});
 
 			try {
@@ -209,7 +203,7 @@ describe("endpoint actions", () => {
 		it("does not register runAction where no action is reachable", async () => {
 			const tagsOnly = createMcpClient(
 				booted,
-				(await seedConnection(booted.payload, { preset: "tags-only" })).key,
+				(await seedConnection(booted.payload, { preset: "read" })).key,
 			);
 
 			expect(await tagsOnly.names()).not.toContain("runAction");

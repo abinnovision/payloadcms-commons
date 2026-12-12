@@ -2,7 +2,7 @@ import { hasDraftValidationEnabled } from "payload/shared";
 
 import { globalConfig } from "./document.js";
 import { reachableActions, slugsFor } from "./shared.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineMcpxTool, isToolEnabled } from "../define-tool.js";
 import { translateStatic, translatorFor } from "../i18n.js";
 import { jsonResult } from "../result.js";
 import { MCPX_ISSUES_URL, MCPX_REPOSITORY_URL } from "../version.js";
@@ -52,7 +52,7 @@ const actionsField = (
 };
 
 /**
- * Registered for every connection, even one with no capabilities, so a client
+ * Registered for every connection, even one that reaches nothing, so a client
  * always has a tool to call and gets an empty surface described instead of an
  * empty tool list. The response comes from the request env and the sanitized
  * config, not the content model, so it stays the same size as a deployment
@@ -72,10 +72,9 @@ export const listCapabilities = defineMcpxTool({
 		const actions = reachableActions(env);
 
 		const collections = env.exposure.collections.flatMap((entry) => {
-			const capability = env.capabilities.collections[entry.slug];
 			const collection = payload.collections[entry.slug];
 
-			if (!capability || !collection || !capability.read) {
+			if (!collection || !env.collections.readable.includes(entry.slug)) {
 				return [];
 			}
 
@@ -90,8 +89,8 @@ export const listCapabilities = defineMcpxTool({
 						plural: translateLabel(env, config.labels.plural, entry.slug),
 					},
 					...(description === undefined ? {} : { description }),
-					read: capability.read,
-					write: capability.write,
+					read: true,
+					write: env.collections.writable.includes(entry.slug),
 					/*
 					 * Stated separately because it is the one narrowing of `write`
 					 * a client cannot infer: `createDocument` drops an upload
@@ -100,7 +99,7 @@ export const listCapabilities = defineMcpxTool({
 					 * at all, leaving nothing else to read it off.
 					 */
 					create: creatable.includes(entry.slug),
-					publish: capability.publish,
+					publish: env.collections.publishable.includes(entry.slug),
 					drafts: entry.hasDrafts,
 					versions: entry.hasVersions,
 					draftValidation: hasDraftValidationEnabled(config),
@@ -111,10 +110,9 @@ export const listCapabilities = defineMcpxTool({
 		});
 
 		const globals = env.exposure.globals.flatMap((entry) => {
-			const capability = env.capabilities.globals[entry.slug];
 			const config = globalConfig(payload, entry.slug);
 
-			if (!capability || !config || !capability.read) {
+			if (!config || !env.globals.readable.includes(entry.slug)) {
 				return [];
 			}
 
@@ -126,9 +124,9 @@ export const listCapabilities = defineMcpxTool({
 					// A global carries one label, not a singular/plural pair.
 					label: translateLabel(env, config.label, entry.slug),
 					...(description === undefined ? {} : { description }),
-					read: capability.read,
-					write: capability.write,
-					publish: capability.publish,
+					read: true,
+					write: env.globals.writable.includes(entry.slug),
+					publish: env.globals.publishable.includes(entry.slug),
 					drafts: entry.hasDrafts,
 					versions: entry.hasVersions,
 					draftValidation: hasDraftValidationEnabled(config),
@@ -148,9 +146,9 @@ export const listCapabilities = defineMcpxTool({
 					}
 				: null,
 			limits: env.limits,
-			tools: Object.entries(env.capabilities.tools)
-				.filter(([, enabled]) => enabled)
-				.map(([name]) => name),
+			tools: env.exposure.tools
+				.filter((tool) => isToolEnabled(tool, env))
+				.map((tool) => tool.name),
 			...(env.diagnostics
 				? {
 						server: {

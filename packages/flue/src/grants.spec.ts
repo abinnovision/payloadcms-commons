@@ -8,30 +8,15 @@ import type { FlueAgentConfig } from "./types.js";
 import type { mcpxExposureOf } from "@abinnovision/payloadcms-mcpx";
 
 type Exposure = ReturnType<typeof mcpxExposureOf>;
-type Entity = Exposure["collections"][number];
-
-const entity = (slug: string, operations: Partial<Entity>): Entity => ({
-	slug,
-	read: true,
-	write: false,
-	publish: false,
-	delete: false,
-	hasDrafts: false,
-	hasVersions: false,
-	liveWrite: false,
-	isUpload: false,
-	fieldName: slug,
-	...operations,
-});
-
-// What mcpx exposes in the fixture config: pages with drafts, posts with delete.
+// What mcpx exposes in the fixture config: pages with drafts, posts without.
 const EXPOSURE: Exposure = {
 	collections: [
-		entity("pages", { write: true, publish: true, hasDrafts: true }),
-		entity("posts", { write: true, delete: true }),
+		{ slug: "pages", drafts: true },
+		{ slug: "posts", drafts: false },
 	],
 	globals: [],
 	tools: [],
+	scopes: ["read", "write", "publish", "delete"],
 };
 
 describe("validateGrants", () => {

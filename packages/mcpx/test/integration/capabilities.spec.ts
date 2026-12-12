@@ -46,7 +46,7 @@ describe("capabilities", () => {
 			await seedConnection(booted.payload, { preset: "read" })
 		).key;
 		keys.tagsOnly = (
-			await seedConnection(booted.payload, { preset: "tags-only" })
+			await seedConnection(booted.payload, { preset: "read" })
 		).key;
 	});
 

@@ -349,13 +349,13 @@ describe("oauth consent", () => {
 			expect(grant).toMatchObject({ preset: "read" });
 		});
 
-		it("stores an app preset", async () => {
+		it("stores another known preset", async () => {
 			const { consent } = await authorize();
 
-			await decide(allow(consent, "tags-only"));
+			await decide(allow(consent, "everything"));
 
 			expect(await grants()).toEqual([
-				expect.objectContaining({ preset: "tags-only" }),
+				expect.objectContaining({ preset: "everything" }),
 			]);
 		});
 

@@ -40,12 +40,6 @@ describe("findDocuments where and sort through relations", () => {
 					articles: { write: false },
 					dispatches: { write: false },
 				},
-				presets: {
-					narrow: {
-						label: "Narrow",
-						capabilities: { collections: { dispatches: { read: true } } },
-					},
-				},
 			},
 		});
 
@@ -92,7 +86,7 @@ describe("findDocuments where and sort through relations", () => {
 		);
 		narrow = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "narrow" })).key,
+			(await seedConnection(payload, { preset: "read" })).key,
 		);
 	});
 

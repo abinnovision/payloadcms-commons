@@ -1,7 +1,7 @@
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import { describe, expect, it } from "vitest";
 
-import { normalizeOptions, reconcileOptions, toCamelCase } from "./options.js";
+import { normalizeOptions, reconcileOptions } from "./options.js";
 import { BUILTIN_TOOLS } from "./tools/builtin.js";
 import {
 	pages,
@@ -37,14 +37,6 @@ const normalize = (options: McpxPluginOptions, config = rawConfig()) =>
 		BUILTIN_TOOLS.map((tool) => tool.name),
 	);
 
-describe("toCamelCase", () => {
-	it("camel cases slugs", () => {
-		expect(toCamelCase("my-pages")).toBe("myPages");
-		expect(toCamelCase("Pages")).toBe("pages");
-		expect(toCamelCase("short_links")).toBe("shortLinks");
-	});
-});
-
 describe("normalizeOptions", () => {
 	it("applies defaults", () => {
 		const normalized = normalize({ collections: { pages: true } });
@@ -53,7 +45,7 @@ describe("normalizeOptions", () => {
 			endpointPath: "/mcpx",
 			limits: { maxLimit: 25, maxDepth: 1 },
 			userCollection: "users",
-			presets: {},
+			scopes: {},
 			tools: [],
 			exposeAll: false,
 		});
@@ -87,7 +79,6 @@ describe("normalizeOptions", () => {
 					hasVersions: true,
 					delete: false,
 					isUpload: false,
-					fieldName: "pages",
 				},
 			]);
 		});
@@ -104,7 +95,6 @@ describe("normalizeOptions", () => {
 					hasVersions: false,
 					delete: false,
 					isUpload: false,
-					fieldName: "tags",
 				},
 			]);
 		});
@@ -162,7 +152,6 @@ describe("normalizeOptions", () => {
 					hasVersions: true,
 					delete: false,
 					isUpload: true,
-					fieldName: "media",
 				},
 			]);
 		});
@@ -184,7 +173,6 @@ describe("normalizeOptions", () => {
 					hasVersions: true,
 					delete: false,
 					isUpload: false,
-					fieldName: "siteSettings",
 				},
 				{
 					slug: "banner",
@@ -196,7 +184,6 @@ describe("normalizeOptions", () => {
 					hasVersions: false,
 					delete: false,
 					isUpload: false,
-					fieldName: "banner",
 				},
 			]);
 		});
@@ -544,7 +531,6 @@ describe("normalizeOptions", () => {
 				hasVersions: false,
 				delete: false,
 				isUpload: false,
-				fieldName: "payloadFolders",
 			});
 		});
 
@@ -663,41 +649,6 @@ describe("normalizeOptions", () => {
 		).toThrow(/Exposed global "nope" does not exist/);
 	});
 
-	it("lets a global and a collection share a capability field name", () => {
-		const settings: GlobalConfig = { slug: "settings", fields: [] };
-		const collection: CollectionConfig = { slug: "settings", fields: [] };
-		const config = rawConfig([users, collection], [settings]);
-
-		// Separate capability groups, so the two never collide.
-		const normalized = normalize(
-			{ collections: { settings: true }, globals: { settings: true } },
-			config,
-		);
-
-		expect(normalized.collections[0]?.fieldName).toBe("settings");
-		expect(normalized.globals[0]?.fieldName).toBe("settings");
-	});
-
-	it("refuses two globals mapping to the same capability field name", () => {
-		const config = rawConfig(
-			[users],
-			[
-				{ slug: "site-settings", fields: [] },
-				{ slug: "site_settings", fields: [] },
-			],
-		);
-
-		expect(() =>
-			normalize(
-				{
-					collections: {},
-					globals: { "site-settings": true, site_settings: true },
-				},
-				config,
-			),
-		).toThrow(/another exposed global already uses/);
-	});
-
 	it("requires admin.user to be an existing auth collection", () => {
 		const withAdminUser = (user: string): Config => ({
 			...rawConfig(),
@@ -747,14 +698,6 @@ describe("normalizeOptions", () => {
 		expect(() =>
 			normalize({ collections: {}, tools: [tool("echo"), tool("echo")] }),
 		).toThrow(/used twice/);
-	});
-
-	it("refuses capability field name collisions", () => {
-		const config = rawConfig([users, pages, { ...pages, slug: "Pages" }]);
-
-		expect(() =>
-			normalize({ collections: { pages: true, Pages: true } }, config),
-		).toThrow(/capability field/);
 	});
 
 	describe("oauth", () => {
@@ -807,46 +750,44 @@ describe("normalizeOptions", () => {
 		});
 	});
 
-	describe("presets", () => {
-		const preset = {
-			label: "Tags only",
-			capabilities: { collections: { tags: { read: true } } },
-		};
-
-		it("keeps the app presets", () => {
+	describe("scopes", () => {
+		it("keeps the app scopes", () => {
 			expect(
-				normalize({ collections: {}, presets: { "tags-only": preset } })
-					.presets,
-			).toEqual({ "tags-only": preset });
+				normalize({
+					collections: {},
+					scopes: { reports: { label: "Run site reports" } },
+				}).scopes,
+			).toEqual({ reports: { label: "Run site reports" } });
 		});
 
-		it.each([["Tags"], ["1tags"], ["tags_only"], [""]])(
-			"refuses the preset name %j",
+		it.each([["Reports"], ["1reports"], ["site_reports"], [""]])(
+			"refuses the scope name %j",
 			(name) => {
 				expect(() =>
-					normalize({ collections: {}, presets: { [name]: preset } }),
-				).toThrow(/must match/);
+					normalize({ collections: {}, scopes: { [name]: { label: "X" } } }),
+				).toThrow(
+					`[payloadcms-mcpx] Scope name "${name}" must match ^[a-z][a-z0-9-]*$.`,
+				);
 			},
 		);
 
-		it.each([["read"], ["write"], ["everything"]])(
+		it.each([["read"], ["write"], ["publish"], ["delete"]])(
 			"refuses the built-in name %s",
 			(name) => {
 				expect(() =>
-					normalize({ collections: {}, presets: { [name]: preset } }),
-				).toThrow(/reserved for a built-in preset/);
+					normalize({ collections: {}, scopes: { [name]: { label: "X" } } }),
+				).toThrow(
+					`[payloadcms-mcpx] Scope "${name}" is built in and cannot be declared.`,
+				);
 			},
 		);
 
-		it("refuses a preset without a label or capabilities", () => {
-			const broken = { label: "" } as unknown as typeof preset;
-
-			expect(() => normalize({ collections: {}, presets: { broken } })).toThrow(
-				/needs a label and a capabilities object/,
-			);
+		it("refuses a scope without a label", () => {
+			expect(() =>
+				normalize({ collections: {}, scopes: { reports: { label: "" } } }),
+			).toThrow(/Scope "reports" needs a label/);
 		});
 	});
-
 	describe("default exposure", () => {
 		const hidden: CollectionConfig = {
 			slug: "hidden-things",

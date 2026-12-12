@@ -13,9 +13,10 @@ const REQUIRES: Partial<
 type Exposure = ReturnType<typeof mcpxExposureOf>;
 
 /**
- * Refuses a grant mcpx does not expose and a grant without the one it
- * requires, naming the agent and the path, and an agent taking files when
- * mcpx does not expose the files collection for reading. Warns where an
+ * Refuses a grant on an entity mcpx does not expose, a publish grant where
+ * the entity has no drafts and a grant without the one it requires, naming
+ * the agent and the path, and an agent taking files when mcpx does not
+ * expose the files collection. Warns where an
  * ambient agent may delete, as its deletes run with nobody watching.
  */
 export const validateGrants = (
@@ -32,11 +33,7 @@ export const validateGrants = (
 			throw invalid(`Agent "${agent.slug}": capabilities.${path} ${reason}`);
 		};
 
-		if (
-			agent.files &&
-			files &&
-			!exposed("collections", files.collection)?.read
-		) {
+		if (agent.files && files && !exposed("collections", files.collection)) {
 			throw invalid(
 				`Agent "${agent.slug}" takes files, but mcpx does not expose "${files.collection}". Add "${files.collection}": {} to mcpxPlugin({ collections }) so agents with files can read it.`,
 			);
@@ -52,7 +49,9 @@ export const validateGrants = (
 					const path = `${namespace}.${slug}.${operation}`;
 					const required = REQUIRES[operation];
 
-					if (!exposed(namespace, slug)?.[operation]) {
+					const entity = exposed(namespace, slug);
+
+					if (!entity || (operation === "publish" && !entity.drafts)) {
 						refuse(
 							path,
 							"is not exposed by mcpx. Expose it in mcpx's options.",

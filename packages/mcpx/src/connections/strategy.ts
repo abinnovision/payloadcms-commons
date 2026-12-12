@@ -1,6 +1,6 @@
+import { CONNECTION_PRESETS, CONNECTION_PRINCIPAL } from "./collection.js";
 import { checkUser, parseBearer, relationId, toTime } from "../auth/resolve.js";
-import { presetCapabilities } from "../capabilities.js";
-import { CONNECTION_PRINCIPAL } from "./collection.js";
+import { BUILTIN_SCOPES, parseScopes } from "../scopes.js";
 import {
 	findConnectionRow,
 	hashGrantSecret,
@@ -47,15 +47,15 @@ export const checkConnection = async (
 		return null;
 	}
 
-	const capabilities = presetCapabilities(options, row.preset);
+	const preset = CONNECTION_PRESETS.find(({ name }) => name === row.preset);
 
-	if (!capabilities) {
+	if (!preset) {
 		if (!warnedPresets.has(String(row.id))) {
 			warnedPresets.add(String(row.id));
 			payload.logger.warn({
 				connectionId: row.id,
 				preset: row.preset,
-				msg: "[payloadcms-mcpx] Refused an MCP connection whose preset the config does not define.",
+				msg: "[payloadcms-mcpx] Refused an MCP connection whose preset is unknown.",
 			});
 		}
 
@@ -68,7 +68,7 @@ export const checkConnection = async (
 		? {
 				user: { ...user, _strategy: strategy },
 				principal: `${CONNECTION_PRINCIPAL}${String(row.id)}`,
-				capabilities,
+				scopes: parseScopes(preset.scopes, BUILTIN_SCOPES).scopes,
 			}
 		: null;
 };

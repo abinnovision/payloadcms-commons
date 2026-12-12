@@ -1,5 +1,5 @@
-import { resolveCapabilities } from "../../src/capabilities.js";
 import { buildScope } from "../../src/endpoint/handler.js";
+import { BUILTIN_SCOPES, parseScopes } from "../../src/scopes.js";
 
 import type { NormalizedOptions } from "../../src/options.js";
 import type { McpxExposedEntity, McpxToolEnv } from "../../src/types.js";
@@ -21,17 +21,16 @@ export const entity = (
 	hasVersions: overrides.hasDrafts ?? true,
 	delete: false,
 	isUpload: false,
-	fieldName: slug,
 	...overrides,
 });
 
 /**
- * The scope the endpoint builds for a key: its checkboxes resolved against the
- * options, and the locales taken from `config` when it has any.
+ * The env the endpoint builds for `scopes`, implications expanded, capped by
+ * the options, with the locales taken from `config` when it has any.
  */
 export const scopeFor = (
 	options: Partial<NormalizedOptions>,
-	keyCapabilities: unknown,
+	scopes: string[],
 	config?: SanitizedConfig,
 ): McpxToolEnv => {
 	const resolved = {
@@ -58,6 +57,6 @@ export const scopeFor = (
 	return buildScope(
 		req,
 		normalized,
-		resolveCapabilities(normalized, keyCapabilities),
+		parseScopes(scopes, BUILTIN_SCOPES).scopes,
 	);
 };

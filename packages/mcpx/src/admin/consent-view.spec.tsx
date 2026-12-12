@@ -92,7 +92,7 @@ describe("the McpxConsentView component", () => {
 			/<input type="radio" name="access" checked="" value="read"\/>/,
 		);
 		expect(form).toMatch(
-			/value="write"\/><span>Write [^<]*<span[^>]*>[^<]*publish\./,
+			/value="write"\/><span>Write [^<]*<span[^>]*>[^<]*drafts\./,
 		);
 		expect(form).not.toContain('value="custom"');
 		expect(form).not.toContain('type="checkbox"');

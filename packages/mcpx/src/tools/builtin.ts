@@ -16,8 +16,7 @@ import type { McpxAnyTool } from "../types.js";
 /**
  * The builtin tools, in registration order. The set is fixed, so adding a
  * collection, block or field never changes it. They differ from custom tools
- * only in `isEnabled`, which derives from the connection's capabilities instead
- * of a tool grant of its own.
+ * in `isEnabled`, which derives from the slugs the connection's scopes reach.
  */
 export const BUILTIN_TOOLS: McpxAnyTool[] = [
 	listCapabilities,

@@ -1,6 +1,6 @@
 import { withMcpxAuth } from "../../src/index.js";
 
-import type { McpxCapabilities } from "../../src/index.js";
+import type { McpxScope } from "../../src/index.js";
 import type { Access, CollectionConfig, FieldAccess } from "payload";
 
 /*
@@ -45,14 +45,14 @@ const FIXED_PRINCIPALS: Record<string, string> = {
 
 /**
  * Users with a Payload auth strategy: `Authorization: Bearer test-<userId>`
- * authenticates as that user, attaching `capabilities` and the principal
+ * authenticates as that user, attaching `scopes` and the principal
  * `test:<userId>`. `Bearer shared-<userId>` attaches the principal
  * `test:shared`, which every user shares, and `Bearer connection-<userId>`
  * the reserved `connection:1`. Password login and Payload API keys stay
  * available.
  */
 export const strategyUsers = (
-	capabilities: McpxCapabilities,
+	scopes: readonly McpxScope[],
 ): CollectionConfig => ({
 	slug: "users",
 	auth: {
@@ -81,7 +81,7 @@ export const strategyUsers = (
 									{
 										principal:
 											FIXED_PRINCIPALS[source!] ?? `test:${String(user.id)}`,
-										capabilities,
+										scopes,
 									},
 								)
 							: null,

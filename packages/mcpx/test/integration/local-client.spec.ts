@@ -51,14 +51,7 @@ describe("createMcpxClient", () => {
 		user = { ...created, collection: "users" };
 		client = await createMcpxClient(booted.payload, {
 			user,
-			capabilities: {
-				collections: {
-					posts: { read: true, write: true, publish: true },
-					tags: { read: true, write: true },
-					notes: { read: true },
-				},
-				tools: { echo: true },
-			},
+			scopes: ["publish"],
 		});
 	});
 
@@ -67,7 +60,7 @@ describe("createMcpxClient", () => {
 		await booted.payload.destroy();
 	});
 
-	it("lists only the tools the capabilities allow", async () => {
+	it("lists only the tools the scopes allow", async () => {
 		const listed = await names();
 
 		expect(listed).toEqual(
@@ -94,7 +87,7 @@ describe("createMcpxClient", () => {
 		expect(notes.isError).toBe(true);
 	});
 
-	it("deletes where the capabilities grant it", async () => {
+	it("deletes where the scopes grant it", async () => {
 		const tag = await booted.payload.create({
 			collection: "tags",
 			data: { name: "Local delete" },
@@ -102,7 +95,7 @@ describe("createMcpxClient", () => {
 		});
 		const deleter = await createMcpxClient(booted.payload, {
 			user,
-			capabilities: { collections: { tags: { read: true, delete: true } } },
+			scopes: ["read", "delete"],
 		});
 
 		try {
@@ -190,7 +183,7 @@ describe("createMcpxClient", () => {
 		await expect(
 			createMcpxClient(booted.payload, {
 				user: { id: 1, collection: "posts" },
-				capabilities: {},
+				scopes: ["read"],
 			}),
 		).rejects.toThrow(/"users" collection/);
 	});

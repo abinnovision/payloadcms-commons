@@ -13,8 +13,7 @@ describe("custom tools", () => {
 	beforeAll(async () => {
 		booted = await bootPayload();
 		seeded = await seedConnection(booted.payload);
-		tagsOnly = (await seedConnection(booted.payload, { preset: "tags-only" }))
-			.key;
+		tagsOnly = (await seedConnection(booted.payload, { preset: "read" })).key;
 	});
 
 	afterAll(async () => {
@@ -46,7 +45,7 @@ describe("custom tools", () => {
 
 	it("narrows a scope-built enum to what the key may read", async () => {
 		const tagsReader = (
-			await seedConnection(booted.payload, { preset: "tags-which-collection" })
+			await seedConnection(booted.payload, { preset: "read" })
 		).key;
 		const full = await createMcpClient(booted, seeded.key).list();
 		const narrowed = await createMcpClient(booted, tagsReader).list();

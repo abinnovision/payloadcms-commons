@@ -428,7 +428,7 @@ describe("connections", () => {
 			}
 		});
 
-		it("refuses a row whose preset the config does not define, warning once", async () => {
+		it("refuses a row whose preset is unknown, warning once", async () => {
 			const { key, connectionId } = await seedConnection(payload);
 			const warn = vi.spyOn(payload.logger, "warn");
 
@@ -444,7 +444,7 @@ describe("connections", () => {
 				expect(
 					warn.mock.calls.filter(([entry]) =>
 						String((entry as { msg?: unknown }).msg).includes(
-							"preset the config does not define",
+							"preset is unknown",
 						),
 					),
 				).toHaveLength(1);

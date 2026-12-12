@@ -29,27 +29,19 @@ describe("notApplied on a field closed to the key's user", () => {
 					ledgers: { publish: false },
 					vaults: { publish: false },
 				},
-				presets: {
-					vaults: {
-						label: "Vaults",
-						capabilities: {
-							collections: { vaults: { read: true, write: true } },
-						},
-					},
-				},
 			},
 		});
 
 		mcp = createMcpClient(booted, (await seedConnection(booted.payload)).key);
 		visitor = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "vaults" })).key,
+			(await seedConnection(booted.payload, { preset: "write" })).key,
 		);
 		keeper = createMcpClient(
 			booted,
 			(
 				await seedConnection(booted.payload, {
-					preset: "vaults",
+					preset: "write",
 					user: { email: KEEPER_EMAIL, password: "keeper-secret" },
 				})
 			).key,

@@ -3,25 +3,24 @@ export { CONNECTIONS_SLUG as MCPX_CONNECTIONS_SLUG } from "./options.js";
 export { mcpxExposureOf, mcpxPlugin } from "./plugin.js";
 export { isMcpxRequest } from "./request.js";
 export { errorResult, jsonResult } from "./result.js";
+export { hasScope } from "./scopes.js";
 export { strategyAuthOf, withMcpxAuth } from "./strategy.js";
 export { mcpxReadRequest } from "./tools/read-request.js";
 export { mcpxUserCollection } from "./user-collection.js";
 
 export type { McpxActionMeta } from "./action.js";
 export type { DocumentId as McpxDocumentId } from "./entity.js";
+export type { McpxRegisteredScopes, McpxScope } from "./scopes.js";
 export type { McpxStrategyAuth } from "./strategy.js";
 export type {
+	McpxAllow,
 	McpxAnyTool,
-	McpxCapabilities,
-	McpxCapabilityGrant,
 	McpxCollectionOptions,
 	McpxEntityCapabilities,
 	McpxExposedEntity,
 	McpxGlobalOptions,
 	McpxPluginOptions,
-	McpxPreset,
 	McpxRequestContext,
-	McpxResolvedCapabilities,
 	McpxToolSlugs,
 	McpxTool,
 	McpxToolContext,

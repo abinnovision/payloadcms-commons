@@ -34,14 +34,14 @@ const ACTIONS = [
 	}),
 ];
 
-const scopeWith = (capabilities: unknown): McpxToolEnv =>
+const scopeWith = (scopes: string[]): McpxToolEnv =>
 	scopeFor(
 		{
 			collections: [entity("posts"), entity("pages", { delete: true })],
 			globals: [entity("settings")],
 			actions: ACTIONS,
 		},
-		capabilities,
+		scopes,
 	);
 
 const call = (env: McpxToolEnv, args: Record<string, unknown>) =>
@@ -52,10 +52,7 @@ const call = (env: McpxToolEnv, args: Record<string, unknown>) =>
 		extra: undefined as never,
 	});
 
-const WRITER = {
-	collections: { posts: { read: true, write: true } },
-	globals: { settings: { read: true, write: true } },
-};
+const WRITER = ["write"];
 
 describe("runAction", () => {
 	beforeEach(() => {
@@ -64,18 +61,8 @@ describe("runAction", () => {
 
 	it("is enabled only where an action is reachable", () => {
 		expect(isToolEnabled(runAction, scopeWith(WRITER))).toBe(true);
-		expect(
-			isToolEnabled(
-				runAction,
-				scopeWith({ collections: { posts: { read: true } } }),
-			),
-		).toBe(true);
-		expect(
-			isToolEnabled(
-				runAction,
-				scopeWith({ collections: { pages: { read: true } } }),
-			),
-		).toBe(false);
+		expect(isToolEnabled(runAction, scopeWith(["read"]))).toBe(true);
+		expect(isToolEnabled(runAction, scopeWith([]))).toBe(false);
 		expect(
 			isToolEnabled(
 				runAction,
@@ -85,10 +72,7 @@ describe("runAction", () => {
 	});
 
 	it("narrows the entity and action enums to what the request reaches", () => {
-		const reader = toolInputSchema(
-			runAction,
-			scopeWith({ collections: { posts: { read: true } } }),
-		);
+		const reader = toolInputSchema(runAction, scopeWith(["read"]));
 		const writer = toolInputSchema(runAction, scopeWith(WRITER));
 
 		expect(

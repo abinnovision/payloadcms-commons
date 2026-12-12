@@ -3,8 +3,7 @@ import crypto from "node:crypto";
 import { executeAuthStrategies } from "payload";
 
 import { createClientMetadataFetch } from "./safe-fetch.js";
-import { presetChoices } from "../capabilities.js";
-import { isOwnerUser } from "../connections/collection.js";
+import { CONNECTION_PRESETS, isOwnerUser } from "../connections/collection.js";
 import { grantTokenHooks } from "../connections/tokens.js";
 
 import type {
@@ -93,7 +92,10 @@ export const createConsentLoader = (
 	authlet: McpxAuthlet,
 ) => {
 	const issuer = `${resourceOf(config, options)}/oauth`;
-	const presets = presetChoices(options);
+	const presets = CONNECTION_PRESETS.map(({ name, label }) => ({
+		name,
+		label,
+	}));
 
 	// `readConsent` reads only the headers; the page request's URL is not a real one.
 	return async (headers: Headers, consent: string) => {

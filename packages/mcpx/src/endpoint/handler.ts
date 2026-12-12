@@ -1,24 +1,23 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { getAccessResults } from "payload";
 
-import { authenticateRequest, resolveStrategyAuth } from "../auth/resolve.js";
-import {
-	narrowToPermissions,
-	resolveCapabilities,
-	scopeSlugs,
-} from "../capabilities.js";
 import { jsonRpcError } from "./errors.js";
 import { leasesAvailable, readCapped } from "./http.js";
 import { createMcpServer, prepareTools } from "./server.js";
+import { authenticateRequest, resolveStrategyAuth } from "../auth/resolve.js";
 import { resolveApiKeyConnection } from "../connections/api-key.js";
 import { connectionAuthOf } from "../connections/strategy.js";
+import { ownValue, propOf } from "../guards.js";
 
 import type { McpxAuthlet } from "../oauth/authlet.js";
 import type { NormalizedOptions } from "../options.js";
 import type {
 	McpxAuthResult,
+	McpxEntityCapabilities,
+	McpxExposedEntity,
 	McpxRequestContext,
 	McpxToolEnv,
+	McpxToolSlugs,
 } from "../types.js";
 import type { PayloadHandler, PayloadRequest } from "payload";
 
@@ -26,22 +25,104 @@ const BODY_BYTES_LIMIT = 4 * 1024 * 1024;
 
 const BATCH_MESSAGES_LIMIT = 10;
 
+type Operation = keyof McpxEntityCapabilities;
+
+// Prerequisites first: each operation also needs the one it requires.
+const OPERATIONS: { id: Operation; requires?: Operation }[] = [
+	{ id: "read" },
+	{ id: "write", requires: "read" },
+	{ id: "publish", requires: "write" },
+	{ id: "delete", requires: "read" },
+];
+
+// The Payload operation each one needs: writes and publishes update a document.
+const PERMISSION_OF = {
+	read: "read",
+	write: "update",
+	publish: "update",
+	delete: "delete",
+} as const satisfies Record<Operation, string>;
+
 /**
- * The env the tools of one request see: the resolved capabilities, the
- * slugs they reach, and the locales and limits of the config.
+ * Payload's access results, typed loosely: its types omit the constrained
+ * form `{ permission: true, where }`.
+ */
+export interface McpxPermissions {
+	collections?: Record<string, object>;
+	globals?: Record<string, object>;
+}
+
+// A query constraint counts as permitted, since execution still applies it.
+const isPermitted = (permission: unknown): boolean =>
+	permission === true || propOf(permission, "permission") === true;
+
+/**
+ * The slugs a request may read, write, publish and delete: an operation the
+ * config exposes on the entity, the scope of the same name, and, where
+ * `permissions` is given, the user's Payload access must all allow it.
+ */
+const slugsOf = (
+	entities: McpxExposedEntity[],
+	scopes: ReadonlySet<string>,
+	permissions: Record<string, object> | undefined,
+	checked: boolean,
+): McpxToolSlugs => {
+	const slugs: McpxToolSlugs = {
+		readable: [],
+		writable: [],
+		publishable: [],
+		deletable: [],
+	};
+	const listOf = {
+		read: slugs.readable,
+		write: slugs.writable,
+		publish: slugs.publishable,
+		delete: slugs.deletable,
+	};
+
+	for (const entity of entities) {
+		const permitted = ownValue(permissions, entity.slug);
+		const granted = new Set<Operation>();
+
+		for (const { id, requires } of OPERATIONS) {
+			if (
+				entity[id] &&
+				scopes.has(id) &&
+				(requires === undefined || granted.has(requires)) &&
+				(!checked || isPermitted(propOf(permitted, PERMISSION_OF[id])))
+			) {
+				granted.add(id);
+				listOf[id].push(entity.slug);
+			}
+		}
+	}
+
+	return slugs;
+};
+
+/**
+ * The env the tools of one request see: the slugs its scopes reach, capped by
+ * the config and by `permissions` where given, and the locales and limits of
+ * the config.
  */
 export const buildScope = (
 	req: PayloadRequest,
 	options: NormalizedOptions,
-	capabilities: McpxToolEnv["capabilities"],
+	scopes: ReadonlySet<string>,
+	permissions?: McpxPermissions,
 ): McpxToolEnv => {
 	const { localization } = req.payload.config;
+	const checked = permissions !== undefined;
 
 	return {
 		req,
-		capabilities,
-		collections: scopeSlugs(capabilities.collections),
-		globals: scopeSlugs(capabilities.globals),
+		collections: slugsOf(
+			options.collections,
+			scopes,
+			permissions?.collections,
+			checked,
+		),
+		globals: slugsOf(options.globals, scopes, permissions?.globals, checked),
 		localization: localization
 			? {
 					locales: localization.localeCodes,
@@ -55,6 +136,7 @@ export const buildScope = (
 			collections: options.collections,
 			globals: options.globals,
 			actions: options.actions,
+			tools: options.tools,
 		},
 	};
 };
@@ -62,24 +144,25 @@ export const buildScope = (
 /**
  * Makes `req` act as `user`: sets `req.user`, replacing any user Payload
  * resolved from cookies, and the `req.context.mcpx` stamp the draft guard
- * reads. Returns the env the tools see.
+ * reads. Returns the env the tools see, capped by `permissions` where given.
  */
 export const actAs = (
 	req: PayloadRequest,
 	options: NormalizedOptions,
 	user: McpxAuthResult["user"],
 	mcpx: McpxRequestContext,
+	permissions?: McpxPermissions,
 ): McpxToolEnv => {
 	req.user = user;
 	req.context = { ...req.context, mcpx };
 
-	return buildScope(req, options, mcpx.capabilities);
+	return buildScope(req, options, mcpx.scopes, permissions);
 };
 
 /**
- * Makes `req` act as the authenticated user, with the capabilities its
- * connection or strategy resolves to, narrowed to the user's Payload
- * permissions and bound to its principal.
+ * Makes `req` act as the authenticated user, with the scopes its connection
+ * or strategy resolves to, narrowed to the user's Payload permissions and
+ * bound to its principal.
  */
 export const authenticateAs = async (
 	req: PayloadRequest,
@@ -90,13 +173,13 @@ export const authenticateAs = async (
 
 	const permissions = await getAccessResults({ req });
 
-	return actAs(req, options, auth.user, {
-		principal: auth.principal,
-		capabilities: narrowToPermissions(
-			resolveCapabilities(options, auth.capabilities),
-			permissions,
-		),
-	});
+	return actAs(
+		req,
+		options,
+		auth.user,
+		{ principal: auth.principal, scopes: auth.scopes },
+		permissions,
+	);
 };
 
 /**

@@ -223,7 +223,7 @@ describe("oauth connection auth", () => {
 		});
 
 		it("lists the tools of an app preset", async () => {
-			const { token } = await mint(alice, { preset: "tags-only" });
+			const { token } = await mint(alice, { preset: "read" });
 			const tools = await createMcpClient(booted, token).list();
 
 			expect(tools.map((tool) => tool.name)).not.toContain("patchDocument");

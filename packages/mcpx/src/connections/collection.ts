@@ -1,4 +1,3 @@
-import { presetChoices } from "../capabilities.js";
 import { CONNECTIONS_SLUG } from "../options.js";
 import { isMcpxRequest } from "../request.js";
 import { strategyAuthOf } from "../strategy.js";
@@ -17,6 +16,16 @@ import type {
  * Payload auth strategy may not attach it.
  */
 export const CONNECTION_PRINCIPAL = "connection:";
+
+/**
+ * The presets a connection row may name, with their labels and the scopes
+ * each grants. Interim until rows store scopes.
+ */
+export const CONNECTION_PRESETS = [
+	{ name: "read", label: "Read", scopes: ["read"] },
+	{ name: "write", label: "Write", scopes: ["write"] },
+	{ name: "everything", label: "Everything", scopes: ["publish", "delete"] },
+] as const;
 
 /**
  * Where a connection comes from: an OAuth client or a Payload API key of its
@@ -48,7 +57,7 @@ const CREDENTIAL_STRATEGIES = new Set(["api-key", "mcpx"]);
 
 /**
  * Whether `user` is a `userCollection` user signed in as such. A user a
- * Payload auth strategy attached MCP capabilities to is not, and neither is a
+ * Payload auth strategy attached MCP scopes to is not, and neither is a
  * Payload API key or an mcpx token: none of them may edit a connection,
  * decide on its calls or consent to OAuth.
  */
@@ -142,8 +151,7 @@ export const createConnectionsCollection = (
 	options: NormalizedOptions,
 ): CollectionConfig => {
 	const { userCollection } = options;
-	const presets = presetChoices(options);
-	const presetNames = presets.map(({ name }) => name);
+	const presetNames: string[] = CONNECTION_PRESETS.map(({ name }) => name);
 
 	const own = (req: PayloadRequest) =>
 		isOwnerSession(req, userCollection) && req.user
@@ -234,7 +242,7 @@ export const createConnectionsCollection = (
 					presetNames.includes(String(value)) ||
 					`Must be one of ${presetNames.join(", ")}.`,
 				admin: {
-					description: `What this connection may do, capped by your access: ${presets.map(({ name, label }) => `${name} (${label})`).join(", ")}.`,
+					description: `What this connection may do, capped by your access: ${CONNECTION_PRESETS.map(({ name, label }) => `${name} (${label})`).join(", ")}.`,
 				},
 			},
 			{

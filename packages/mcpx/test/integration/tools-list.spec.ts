@@ -5,7 +5,6 @@ import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { strategyUsers } from "../fixtures/security.js";
 
 import type { Booted } from "./helpers/payload.js";
-import type { McpxCapabilities } from "../../src/index.js";
 
 const CACHE_KEY = "mcpx-integration-tools-list";
 
@@ -16,82 +15,19 @@ const CACHE_KEY = "mcpx-integration-tools-list";
  */
 const SNAPSHOTS = "./__snapshots__/tools-list";
 
-// One preset per connection, named after it.
-const KEYS: Record<string, McpxCapabilities> = {
-	full: {
-		collections: {
-			pages: { read: true, write: true, publish: true },
-			posts: { read: true, write: true },
-			tags: { read: true, write: true },
-			notes: { read: true, write: true, publish: true },
-			snippets: { read: true, write: true },
-			media: { read: true },
-		},
-		globals: {
-			"site-settings": { read: true, write: true, publish: true },
-			banner: { read: true, write: true },
-		},
-	},
-	"read-only": {
-		collections: {
-			pages: { read: true },
-			posts: { read: true },
-			tags: { read: true },
-			notes: { read: true },
-			snippets: { read: true },
-			media: { read: true },
-		},
-		globals: { "site-settings": { read: true }, banner: { read: true } },
-	},
-	"collections-only": {
-		collections: {
-			pages: { read: true, write: true, publish: true },
-			posts: { read: true, write: true },
-			tags: { read: true, write: true },
-			notes: { read: true, write: true, publish: true },
-			snippets: { read: true, write: true },
-			media: { read: true },
-		},
-	},
+// The preset each labelled connection is seeded with.
+const KEYS: Record<string, string> = {
+	full: "everything",
+	"read-only": "read",
+	"collections-only": "everything",
 	/* May write the upload collection, which createDocument leaves out. */
-	uploads: {
-		collections: {
-			pages: { read: true, write: true },
-			media: { read: true, write: true },
-		},
-	},
-	/* No collection: createDocument, findDocuments and findVersions are left out. */
-	"globals-only": {
-		globals: {
-			"site-settings": { read: true, write: true, publish: true },
-			banner: { read: true, write: true },
-		},
-	},
-	/* Reaches no entity with exposed versions. */
-	"no-versions": {
-		collections: {
-			tags: { read: true, write: true },
-		},
-		globals: { banner: { read: true, write: true } },
-	},
-	/* Write without read: writing needs read, so no write tools are offered. */
-	"write-only": {
-		collections: { posts: { write: true } },
-	},
+	uploads: "write",
+	"globals-only": "write",
+	"no-versions": "write",
+	"write-only": "read",
 	/* May ask to delete, permanently in tags. */
-	deletes: {
-		collections: {
-			pages: { read: true, delete: true },
-			tags: { read: true, delete: true },
-		},
-	},
-	/* Every write lands as a draft: no live-write slug. */
-	"drafts-only": {
-		collections: {
-			posts: { read: true, write: true },
-			pages: { read: true },
-		},
-	},
+	deletes: "everything",
+	"drafts-only": "write",
 };
 
 /*
@@ -135,8 +71,8 @@ describe("tools/list and initialize", () => {
 	beforeAll(async () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
-			// A strategy granting what the deletes key grants.
-			users: strategyUsers(KEYS["deletes"]!),
+			// A strategy granting reads and deletes.
+			users: strategyUsers(["read", "delete"]),
 			plugin: {
 				collections: {
 					pages: { delete: true },
@@ -151,21 +87,15 @@ describe("tools/list and initialize", () => {
 					banner: true,
 				},
 				tools: [],
-				presets: Object.fromEntries(
-					Object.entries(KEYS).map(([name, capabilities]) => [
-						name,
-						{ label: name, capabilities },
-					]),
-				),
 			},
 		});
 
 		keys = {};
 
-		for (const preset of Object.keys(KEYS)) {
+		for (const [label, preset] of Object.entries(KEYS)) {
 			const seeded = await seedConnection(booted.payload, { preset });
 
-			keys[preset] = seeded.key;
+			keys[label] = seeded.key;
 			userId = seeded.userId;
 		}
 	});

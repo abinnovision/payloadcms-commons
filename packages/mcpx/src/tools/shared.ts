@@ -144,16 +144,22 @@ export const reaches = (env: McpxToolEnv, operation: Operation): boolean => {
 	return collections.length + globals.length > 0;
 };
 
+// The slug list that holds the entities a request may use for each operation.
+const SLUGS_OF = {
+	read: "readable",
+	write: "writable",
+	delete: "deletable",
+} as const satisfies Record<McpxAction["requires"], keyof McpxToolSlugs>;
+
 /**
  * The actions this request may run: their entity grants the operation each
  * one requires.
  */
 export const reachableActions = (env: McpxToolEnv): McpxAction[] =>
-	env.exposure.actions.filter(
-		(action) =>
-			env.capabilities[
-				action.kind === "collection" ? "collections" : "globals"
-			][action.slug]?.[action.requires] === true,
+	env.exposure.actions.filter((action) =>
+		env[action.kind === "collection" ? "collections" : "globals"][
+			SLUGS_OF[action.requires]
+		].includes(action.slug),
 	);
 
 /**

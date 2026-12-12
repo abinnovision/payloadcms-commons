@@ -1,21 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { parseDecision } from "./decide.js";
-import { entity } from "../../test/builders/env.js";
-
-import type { NormalizedOptions } from "../options.js";
-
-const options = {
-	collections: [entity("pages", { publish: true })],
-	globals: [],
-	tools: [],
-	presets: {
-		"pages-only": {
-			label: "Pages only",
-			capabilities: { collections: { pages: { read: true } } },
-		},
-	},
-} as unknown as NormalizedOptions;
 
 const form = (entries: [string, string][]): FormData => {
 	const data = new FormData();
@@ -36,7 +21,6 @@ describe("parseDecision", () => {
 	it("passes a denial through", () => {
 		expect(
 			parseDecision(
-				options,
 				form([
 					["consent", "sealed"],
 					["allow", "false"],
@@ -45,12 +29,11 @@ describe("parseDecision", () => {
 		).toEqual({ consent: "sealed", allow: false });
 	});
 
-	it.each(["read", "everything", "pages-only"])(
+	it.each(["read", "write", "everything"])(
 		"stores the preset %s and nothing else",
 		(preset) => {
 			expect(
 				parseDecision(
-					options,
 					form([
 						...ALLOW,
 						["access", preset],
@@ -61,20 +44,17 @@ describe("parseDecision", () => {
 		},
 	);
 
-	it.each(["custom", "admin", "__proto__", "constructor"])(
+	it.each(["pages-only", "admin", "__proto__", "constructor"])(
 		"refuses the unknown preset %s",
 		(preset) => {
-			expect(
-				parseDecision(options, form([...ALLOW, ["access", preset]])),
-			).toBeNull();
+			expect(parseDecision(form([...ALLOW, ["access", preset]]))).toBeNull();
 		},
 	);
 
 	it("refuses a missing preset, a missing allow and a missing consent", () => {
-		expect(parseDecision(options, form([...ALLOW]))).toBeNull();
+		expect(parseDecision(form([...ALLOW]))).toBeNull();
 		expect(
 			parseDecision(
-				options,
 				form([
 					["consent", "sealed"],
 					["access", "read"],
@@ -83,7 +63,6 @@ describe("parseDecision", () => {
 		).toBeNull();
 		expect(
 			parseDecision(
-				options,
 				form([
 					["allow", "true"],
 					["access", "read"],

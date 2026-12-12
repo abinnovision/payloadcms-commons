@@ -45,9 +45,7 @@ export const toolInputSchema = (
 	);
 
 /**
- * A tool that does not decide for itself is gated by its own grant in the preset.
+ * A tool that does not decide for itself is enabled.
  */
 export const isToolEnabled = (tool: McpxAnyTool, env: McpxToolEnv): boolean =>
-	tool.isEnabled
-		? tool.isEnabled(env)
-		: env.capabilities.tools[tool.name] === true;
+	tool.isEnabled ? tool.isEnabled(env) : true;

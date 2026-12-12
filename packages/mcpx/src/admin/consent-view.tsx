@@ -8,7 +8,7 @@ import { T } from "./tokens.js";
 
 /**
  * What `loadConsent` returns for a pending authorization the signed-in admin
- * user may answer. `presets` lists the choices, built-in ones first.
+ * user may answer. `presets` lists the choices.
  */
 export interface McpxConsentData {
 	clientName: string;
@@ -50,11 +50,11 @@ const MESSAGES = {
 		"This request could not be completed. Connect again from your MCP client.",
 };
 
-// What the built-in presets do; app presets show their label alone.
+// What each preset does.
 const DESCRIPTIONS: Record<string, string> = {
 	read: "Find and read content.",
-	write: "Read, edit drafts and publish.",
-	everything: "Write, plus delete and custom tools.",
+	write: "Read and edit drafts.",
+	everything: "Write, plus publish and delete.",
 };
 
 const styles = {

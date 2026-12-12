@@ -92,21 +92,49 @@ describe("isValidAuthResult", () => {
 });
 
 describe("resolveStrategyAuth", () => {
+	const strategyOptions = {
+		userCollection: "users",
+		scopes: { reports: { label: "Reports" } },
+	} as unknown as NormalizedOptions;
+
 	it("refuses and logs a strategy principal reserved for connections", () => {
 		const error = vi.fn();
 		const req = {
 			user: withMcpxAuth(
 				{ id: 1, collection: "users" },
-				{ principal: "connection:1", capabilities: {} },
+				{ principal: "connection:1", scopes: ["read"] },
 			),
 			payload: { logger: { error } },
 		} as unknown as PayloadRequest;
 
-		const options: Pick<NormalizedOptions, "userCollection"> = {
-			userCollection: "users",
-		};
-
-		expect(resolveStrategyAuth(req, options as NormalizedOptions)).toBeNull();
+		expect(resolveStrategyAuth(req, strategyOptions)).toBeNull();
 		expect(error).toHaveBeenCalledOnce();
+	});
+
+	it("refuses and logs scopes that name no scope the server knows", () => {
+		const error = vi.fn();
+		const req = {
+			user: withMcpxAuth(
+				{ id: 1, collection: "users" },
+				{ principal: "agent:1", scopes: ["bogus"] },
+			),
+			payload: { logger: { error } },
+		} as unknown as PayloadRequest;
+
+		expect(resolveStrategyAuth(req, strategyOptions)).toBeNull();
+		expect(error).toHaveBeenCalledOnce();
+	});
+
+	it("expands the known scopes and drops unknown ones", () => {
+		const req = {
+			user: withMcpxAuth(
+				{ id: 1, collection: "users" },
+				{ principal: "agent:1", scopes: ["publish", "reports", "bogus"] },
+			),
+		} as unknown as PayloadRequest;
+
+		expect([
+			...(resolveStrategyAuth(req, strategyOptions)?.scopes ?? []),
+		]).toEqual(["publish", "write", "read", "reports"]);
 	});
 });

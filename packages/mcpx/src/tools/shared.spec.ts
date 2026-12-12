@@ -11,10 +11,9 @@ const LIVE_ONLY = { liveWrite: true, hasDrafts: false } as const;
 describe("liveWriteSentence", () => {
 	it("promises drafts when no write of the key goes live", () => {
 		const sentence = liveWriteSentence(
-			scopeFor(
-				{ collections: [entity("pages", { publish: true })] },
-				{ collections: { pages: { write: true, publish: true } } },
-			),
+			scopeFor({ collections: [entity("pages", { publish: true })] }, [
+				"publish",
+			]),
 			"write",
 		);
 
@@ -27,13 +26,7 @@ describe("liveWriteSentence", () => {
 				collections: [entity("pages"), entity("tags", LIVE_ONLY)],
 				globals: [entity("banner", LIVE_ONLY)],
 			},
-			{
-				collections: {
-					pages: { read: true, write: true },
-					tags: { read: true, write: true },
-				},
-				globals: { banner: { read: true, write: true } },
-			},
+			["write"],
 		);
 
 		expect(liveWriteSentence(env, "write")).toContain(
@@ -56,13 +49,7 @@ describe("slugsFor and patchOnlySlugs", () => {
 			],
 			globals: [entity("banner")],
 		},
-		{
-			collections: {
-				pages: { read: true, write: true },
-				media: { read: true, write: true },
-			},
-			globals: { banner: { read: true, write: true } },
-		},
+		["write"],
 	);
 
 	it("leaves upload collections and every global out of create", () => {

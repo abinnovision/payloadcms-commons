@@ -25,14 +25,12 @@ const translate: McpxAction = {
 };
 
 const scopeWith = (
-	capabilities: unknown,
+	scopes: string[],
 	actions: McpxAction[] = [translate],
 ): McpxToolEnv => {
-	const env = scopeFor(
-		{ collections: [entity("posts")], actions },
-		capabilities,
-		{ collections: [{ slug: "posts" }] } as unknown as SanitizedConfig,
-	);
+	const env = scopeFor({ collections: [entity("posts")], actions }, scopes, {
+		collections: [{ slug: "posts" }],
+	} as unknown as SanitizedConfig);
 
 	Object.assign(env.req, {
 		i18n: { language: "en", fallbackLanguage: "en" },
@@ -41,8 +39,8 @@ const scopeWith = (
 	return env;
 };
 
-const WRITER = { collections: { posts: { read: true, write: true } } };
-const READER = { collections: { posts: { read: true } } };
+const WRITER = ["write"];
+const READER = ["read"];
 
 const call = async (env: McpxToolEnv, args: Record<string, unknown>) =>
 	await describeSchema.handler({
