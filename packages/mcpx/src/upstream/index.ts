@@ -9,7 +9,12 @@ import { z } from "zod";
 import { errorResult } from "../result.js";
 import { MCPX_VERSION } from "../version.js";
 
-import type { McpxAnyTool, McpxTool, McpxToolContext } from "../types.js";
+import type {
+	McpxAccess,
+	McpxAnyTool,
+	McpxTool,
+	McpxToolContext,
+} from "../types.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type {
 	CallToolResult,
@@ -66,6 +71,11 @@ export interface McpxUpstreamConfig {
 	 */
 	name: string;
 	url: string | URL;
+	/**
+	 * The tools appear, and the upstream is contacted, only where this returns
+	 * `true` for the request; a `Where` counts as denied.
+	 */
+	access: McpxAccess;
 	/**
 	 * The credentials for `req.user`, built on every call. Client request
 	 * headers are never forwarded.
@@ -215,6 +225,17 @@ interface CachedTool {
  */
 export const mcpxUpstream = (config: McpxUpstreamConfig): McpxAnyTool[] => {
 	const label = `[payloadcms-mcpx] Upstream "${config.name}"`;
+
+	// Checked at runtime too, for configs written without types.
+
+	if (typeof config.access !== "function") {
+		throw new Error(
+			`${label} needs access, e.g. access: ({ req }) => hasScope(req, "${config.name}").`,
+		);
+	}
+
+	const allows = async (req: PayloadRequest): Promise<boolean> =>
+		(await config.access({ req })) === true;
 	const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 	const ttlMs = config.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
 	const allowlist = Object.entries(config.tools).map(
@@ -310,6 +331,10 @@ export const mcpxUpstream = (config: McpxUpstreamConfig): McpxAnyTool[] => {
 	const prepare: McpxAnyTool["prepare"] = async (scope) => {
 		const now = Date.now();
 
+		if (!(await allows(scope.req))) {
+			return;
+		}
+
 		if (
 			(fetchedAt !== undefined && now - fetchedAt < ttlMs) ||
 			(failedAt !== undefined && now - failedAt < BACKOFF_MS)
@@ -333,7 +358,7 @@ export const mcpxUpstream = (config: McpxUpstreamConfig): McpxAnyTool[] => {
 			description: () => cache.get(upstreamName)?.description ?? "",
 			annotations: () => cache.get(upstreamName)?.annotations,
 			inputSchema: () => cache.get(upstreamName)?.shape ?? {},
-			isEnabled: () => cache.has(upstreamName),
+			access: async ({ req }) => cache.has(upstreamName) && (await allows(req)),
 			prepare,
 			handler: async (ctx) => {
 				const first = config.call ? await config.call(ctx.args, ctx) : ctx.args;

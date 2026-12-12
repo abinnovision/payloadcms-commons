@@ -143,7 +143,6 @@ describe("scopes from a Payload auth strategy", () => {
 				]),
 			);
 			expect(names).not.toContain("publishDocument");
-			expect(names).not.toContain("whichCollection");
 			expect(
 				collectionEnumOf(tools.find((tool) => tool.name === "deleteDocument")),
 			).toEqual(["tags"]);

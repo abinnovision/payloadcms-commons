@@ -84,7 +84,7 @@ describe("collectActions", () => {
 		]);
 	});
 
-	it("defaults requires to write for every method, GET included", async () => {
+	it("defaults requires to update for every method, GET included", async () => {
 		const { actions } = await collect(
 			configWith({
 				posts: [
@@ -96,8 +96,8 @@ describe("collectActions", () => {
 		);
 
 		expect(actions.map(({ method, requires }) => [method, requires])).toEqual([
-			["get", "write"],
-			["post", "write"],
+			["get", "update"],
+			["post", "update"],
 			["delete", "read"],
 		]);
 	});
@@ -142,7 +142,7 @@ describe("collectActions", () => {
 		);
 
 		expect(notes).toEqual([
-			'Action "run" on collection "posts": document, POST, requires write.',
+			'Action "run" on collection "posts": document, POST, requires update.',
 		]);
 	});
 
@@ -208,6 +208,10 @@ describe("collectActions", () => {
 		[
 			"requires delete on a global",
 			{ settings: [endpoint("/a", "post", meta({ requires: "delete" }))] },
+		],
+		[
+			"requires create on a global",
+			{ settings: [endpoint("/a", "post", meta({ requires: "create" }))] },
 		],
 		[
 			"requires publish",

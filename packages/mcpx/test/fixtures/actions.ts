@@ -69,26 +69,6 @@ export const gadgets: CollectionConfig = {
 			},
 		},
 		{
-			path: "/search",
-			method: "get",
-			handler: (req) =>
-				Response.json({
-					query: req.query,
-					term: req.searchParams.get("term"),
-				}),
-			custom: {
-				mcpx: {
-					name: "search",
-					description: "Echoes the query.",
-					requires: "read",
-					fields: [
-						{ name: "term", type: "text" },
-						{ name: "limit", type: "number" },
-					],
-				} satisfies McpxActionMeta,
-			},
-		},
-		{
 			path: "/:id/retitle",
 			method: "post",
 			handler: async (req) => {
@@ -240,7 +220,13 @@ export const gadgets: CollectionConfig = {
 };
 
 /**
- * A global without versions whose action writes it.
+ * The user the `search` action's access refuses.
+ */
+export const NO_ACTIONS_EMAIL = "no-actions@actions.test";
+
+/**
+ * A global without versions whose action writes it, and whose `search` action
+ * reads.
  */
 export const bulletin: GlobalConfig = {
 	slug: "bulletin",
@@ -267,6 +253,27 @@ export const bulletin: GlobalConfig = {
 					name: "post",
 					description: "Writes the bulletin message.",
 					fields: [{ name: "message", type: "text", required: true }],
+				} satisfies McpxActionMeta,
+			},
+		},
+		{
+			path: "/search",
+			method: "get",
+			handler: (req) =>
+				Response.json({
+					query: req.query,
+					term: req.searchParams.get("term"),
+				}),
+			custom: {
+				mcpx: {
+					name: "search",
+					description: "Echoes the query.",
+					requires: "read",
+					access: ({ req }) => req.user?.["email"] !== NO_ACTIONS_EMAIL,
+					fields: [
+						{ name: "term", type: "text" },
+						{ name: "limit", type: "number" },
+					],
 				} satisfies McpxActionMeta,
 			},
 		},

@@ -21,7 +21,7 @@ import {
 	loadVersion,
 	readLive,
 } from "./versions.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { errorResult, jsonResult } from "../result.js";
 import {
 	findFieldAt,
@@ -204,12 +204,12 @@ const withDownload = async (
  * `updatedAt` a client needs to write back, so reading one branch still gives
  * the `expectedUpdatedAt` timestamp without a second call.
  */
-export const getDocument = defineMcpxTool({
+export const getDocument = defineBuiltinTool({
 	name: "getDocument",
 	description: (env) =>
 		reaches(env, "versions") ? DESCRIPTION + VERSION_PARAGRAPH : DESCRIPTION,
 	annotations: { readOnlyHint: true, openWorldHint: false },
-	isEnabled: (env) => reaches(env, "read"),
+	available: (env) => reaches(env, "read"),
 	inputSchema: (env) => ({
 		...entityShape(env, "read"),
 		...idShape(env, "read"),

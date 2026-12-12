@@ -15,7 +15,7 @@ import {
 	users,
 } from "./collections.js";
 import { banner, siteSettings } from "./globals.js";
-import { defineMcpxTool, mcpxPlugin } from "../../src/index.js";
+import { defineMcpxTool, hasScope, mcpxPlugin } from "../../src/index.js";
 
 import type { McpxPluginOptions } from "../../src/index.js";
 import type {
@@ -30,12 +30,14 @@ import type {
 } from "payload";
 
 /**
- * Custom tool echoing what the handler can see about the caller.
+ * Custom tool echoing what the handler can see about the caller. Its access
+ * stands in for an app scope: only connections that may publish see it.
  */
-const echoTool = defineMcpxTool({
+export const echoTool = defineMcpxTool({
 	name: "echo",
 	description:
 		"Echoes a message together with the resolved user and principal.",
+	access: ({ req }) => hasScope(req, "publish"),
 	inputSchema: { message: z.string() },
 	handler: ({ args, req }) => ({
 		content: [
@@ -52,23 +54,6 @@ const echoTool = defineMcpxTool({
 });
 
 /**
- * Custom tool taking the builtin route in full: its input shape is built per
- * request so the `collection` enum is narrowed to what the key may read, and
- * it decides for itself when to register.
- */
-const whichCollectionTool = defineMcpxTool({
-	name: "whichCollection",
-	description: "Echoes back one of the collections this key may read.",
-	isEnabled: (scope) => scope.collections.readable.length > 0,
-	inputSchema: (scope) => ({
-		collection: z.enum(scope.collections.readable as [string, ...string[]]),
-	}),
-	handler: ({ args }) => ({
-		content: [{ type: "text", text: JSON.stringify(args) }],
-	}),
-});
-
-/**
  * Custom tool trying to publish behind the plugin's back, which is what the
  * draft guard exists to refuse. Reaches both a collection and a global,
  * because the two are guarded at different points in the operation.
@@ -76,6 +61,7 @@ const whichCollectionTool = defineMcpxTool({
 export const roguePublishTool = defineMcpxTool({
 	name: "roguePublish",
 	description: "Tries to publish without going through publishDocument.",
+	access: () => true,
 	inputSchema: {
 		collection: z.string().optional(),
 		id: z.union([z.string(), z.number()]).optional(),
@@ -114,7 +100,7 @@ const defaultPluginOptions: McpxPluginOptions = {
 		posts: { access: { publish: false } },
 		tags: { access: { update: false } },
 	},
-	tools: [echoTool, whichCollectionTool],
+	tools: [echoTool],
 };
 
 /**

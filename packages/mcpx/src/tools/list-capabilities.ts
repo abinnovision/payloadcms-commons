@@ -2,7 +2,7 @@ import { hasDraftValidationEnabled } from "payload/shared";
 
 import { globalConfig } from "./document.js";
 import { reachableActions, slugsFor } from "./shared.js";
-import { defineMcpxTool, isToolEnabled } from "../define-tool.js";
+import { defineBuiltinTool, isToolVisible } from "../define-tool.js";
 import { translateStatic, translatorFor } from "../i18n.js";
 import { jsonResult } from "../result.js";
 import { MCPX_ISSUES_URL, MCPX_REPOSITORY_URL } from "../version.js";
@@ -58,14 +58,14 @@ const actionsField = (
  * config, not the content model, so it stays the same size as a deployment
  * grows.
  */
-export const listCapabilities = defineMcpxTool({
+export const listCapabilities = defineBuiltinTool({
 	name: "listCapabilities",
 	description: (env) =>
 		`${DESCRIPTION}${reachableActions(env).length > 0 ? ACTIONS : ""}${env.diagnostics ? DIAGNOSTICS : ""}`,
 	annotations: { readOnlyHint: true, openWorldHint: false },
-	isEnabled: () => true,
+	available: () => true,
 	inputSchema: () => ({}),
-	handler: ({ env }) => {
+	handler: async ({ env }) => {
 		const { payload } = env.req;
 		const translate = translatorFor(env.req.i18n);
 		const creatable = slugsFor(env, "create").collections;
@@ -136,6 +136,15 @@ export const listCapabilities = defineMcpxTool({
 			];
 		});
 
+		const tools: string[] = [];
+
+		for (const tool of env.exposure.tools) {
+			// eslint-disable-next-line no-await-in-loop
+			if (await isToolVisible(tool, env)) {
+				tools.push(tool.name);
+			}
+		}
+
 		return jsonResult({
 			collections,
 			...(globals.length > 0 ? { globals } : {}),
@@ -146,9 +155,7 @@ export const listCapabilities = defineMcpxTool({
 					}
 				: null,
 			limits: env.limits,
-			tools: env.exposure.tools
-				.filter((tool) => isToolEnabled(tool, env))
-				.map((tool) => tool.name),
+			tools,
 			...(env.diagnostics
 				? {
 						server: {

@@ -11,7 +11,7 @@ import {
 	reaches,
 	entityShape,
 } from "./shared.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { jsonResult } from "../result.js";
 import { collectPublishBlockers } from "../write/publish-blockers.js";
 
@@ -26,11 +26,11 @@ const DESCRIPTION = `Lists what still blocks publishing one document or global, 
  * field and not only those the user can read. It has no `readOnlyHint` because
  * the traversal fires field hooks.
  */
-export const validateDocument = defineMcpxTool({
+export const validateDocument = defineBuiltinTool({
 	name: "validateDocument",
 	description: DESCRIPTION,
 	annotations: { openWorldHint: false },
-	isEnabled: (env) => reaches(env, "write"),
+	available: (env) => reaches(env, "write"),
 	inputSchema: (env) => ({
 		...entityShape(env, "write"),
 		...idShape(env, "write"),

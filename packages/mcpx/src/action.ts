@@ -2,7 +2,12 @@ import { InvalidConfiguration } from "payload";
 
 import { isPlainObject } from "./guards.js";
 
-import type { Field, FlattenedField, PayloadHandler } from "payload";
+import type { Access, Field, FlattenedField, PayloadHandler } from "payload";
+
+/**
+ * The Payload operation on the entity an action needs.
+ */
+export type McpxActionOperation = "create" | "delete" | "read" | "update";
 
 /**
  * What an endpoint declares under `custom.mcpx` to become an action. Typed
@@ -15,9 +20,15 @@ export interface McpxActionMeta {
 	name: string;
 	description: string;
 	/**
-	 * The operation on the entity a connection needs to run it. Default `write`.
+	 * The operation on the entity the request needs to run it, held to the
+	 * entity's access on MCP requests. A document action checks it on the
+	 * document. Default `update`.
 	 */
-	requires?: "delete" | "read" | "write";
+	requires?: McpxActionOperation;
+	/**
+	 * Must also return `true` for the request; a `Where` counts as denied.
+	 */
+	access?: Access;
 	/**
 	 * The arguments, as Payload fields of types that need no database: text,
 	 * textarea, number, checkbox, select, radio, email, date, json, code, and
@@ -38,7 +49,8 @@ export interface McpxAction {
 	description: string;
 	scope: "collection" | "document" | "global";
 	method: ActionMethod;
-	requires: "delete" | "read" | "write";
+	requires: McpxActionOperation;
+	access?: Access | undefined;
 	/**
 	 * Sanitized and flattened. Empty where none are declared.
 	 */
@@ -48,7 +60,7 @@ export interface McpxAction {
 
 const ACTION_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9]*$/;
 
-const REQUIRES: readonly unknown[] = ["read", "write", "delete"];
+const REQUIRES: readonly unknown[] = ["read", "create", "update", "delete"];
 
 export const fail = (message: string): never => {
 	throw new InvalidConfiguration(`[payloadcms-mcpx] ${message}`);
@@ -72,7 +84,7 @@ export const actionOf = (
 		return fail(`${where} has custom.mcpx that is not an object.`);
 	}
 
-	const { name, description, requires, fields } = meta;
+	const { name, description, requires, access, fields } = meta;
 
 	if (typeof name !== "string" || !ACTION_NAME_PATTERN.test(name)) {
 		fail(
@@ -92,8 +104,12 @@ export const actionOf = (
 
 	if (requires !== undefined && !REQUIRES.includes(requires)) {
 		fail(
-			`${where} has requires: ${JSON.stringify(requires)}. Use "read", "write" or "delete".`,
+			`${where} has requires: ${JSON.stringify(requires)}. Use "read", "create", "update" or "delete".`,
 		);
+	}
+
+	if (access !== undefined && typeof access !== "function") {
+		fail(`${where} has custom.mcpx.access that is not a function.`);
 	}
 
 	if (fields !== undefined && !Array.isArray(fields)) {

@@ -24,7 +24,7 @@ const LAYERS: Record<string, number> = {
 	"keys.ts": 0,
 	"action.ts": 0,
 	"scopes.ts": 0,
-	"access.ts": 1,
+	"access.ts": 2,
 	"options.ts": 1,
 	"user-collection.ts": 1,
 	"schema/": 1,

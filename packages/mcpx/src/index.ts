@@ -13,6 +13,7 @@ export type { DocumentId as McpxDocumentId } from "./entity.js";
 export type { McpxRegisteredScopes, McpxScope } from "./scopes.js";
 export type { McpxStrategyAuth } from "./strategy.js";
 export type {
+	McpxAccess,
 	McpxAllow,
 	McpxAnyTool,
 	McpxCollectionAccess,

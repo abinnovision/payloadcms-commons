@@ -67,7 +67,6 @@ describe("createMcpxClient", () => {
 			expect.arrayContaining(["getDocument", "patchDocument", "echo"]),
 		);
 		expect(listed).not.toContain("deleteDocument");
-		expect(listed).not.toContain("whichCollection");
 	});
 
 	it("ignores a capability the config does not expose", async () => {

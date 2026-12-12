@@ -8,6 +8,7 @@ import type {
 } from "@modelcontextprotocol/sdk/types.js";
 import type {
 	Access,
+	AccessResult,
 	CollectionSlug,
 	GlobalSlug,
 	PayloadRequest,
@@ -145,7 +146,8 @@ export interface McpxToolEnv {
 		collections: McpxExposedEntity[];
 		globals: McpxExposedEntity[];
 		/**
-		 * The endpoint actions of exposed entities. Empty while `actions` is off.
+		 * The endpoint actions of exposed entities whose `access` lets this
+		 * request run them. Empty while `actions` is off.
 		 */
 		actions: McpxAction[];
 		/**
@@ -158,7 +160,7 @@ export interface McpxToolEnv {
 /**
  * What every tool declares, apart from the handler.
  */
-interface McpxToolBase<Shape extends z.ZodRawShape> {
+export interface McpxToolBase<Shape extends z.ZodRawShape> {
 	/**
 	 * camelCase, unique, not one of the builtin tool names.
 	 */
@@ -173,17 +175,12 @@ interface McpxToolBase<Shape extends z.ZodRawShape> {
 	annotations?:
 		ToolAnnotations | ((env: McpxToolEnv) => ToolAnnotations | undefined);
 	/**
-	 * Awaited before every MCP request, ahead of `isEnabled`, `description`,
+	 * Awaited before every MCP request, ahead of `access`, `description`,
 	 * `annotations` and `inputSchema`, so a tool can load what they read. Must
 	 * be cheap once warm. A throw is logged and the request goes on, so handle
 	 * failures here. Tools sharing one function run it once per request.
 	 */
 	prepare?: (env: McpxToolEnv) => Promise<void>;
-	/**
-	 * A tool that is not enabled never appears in `tools/list`. Unset, the tool
-	 * is enabled for every MCP request.
-	 */
-	isEnabled?: (env: McpxToolEnv) => boolean;
 	/**
 	 * Built per request so enums can be narrowed to what the request may touch.
 	 * Registered strictly either way: an unknown argument is rejected by name
@@ -191,6 +188,44 @@ interface McpxToolBase<Shape extends z.ZodRawShape> {
 	 */
 	inputSchema?: Shape | ((env: McpxToolEnv) => z.ZodRawShape);
 }
+
+/**
+ * The Payload operation a bound tool needs on its collection.
+ */
+export type McpxToolOperation = "create" | "delete" | "read" | "update";
+
+/**
+ * Access with no collection or global to name: a standalone tool's or an
+ * upstream's. Payload 3 `Access` functions fit; on both majors `({ req }) => ...`
+ * does.
+ */
+export type McpxAccess = (args: {
+	req: PayloadRequest;
+}) => AccessResult | Promise<AccessResult>;
+
+/**
+ * Who sees a custom tool: a standalone tool declares `access`, a tool bound
+ * to a collection declares `collection` and `requires`.
+ */
+export type McpxToolAccess =
+	| {
+			/**
+			 * The tool appears in `tools/list` only where this returns `true`;
+			 * a `Where` counts as denied.
+			 */
+			access: McpxAccess;
+			collection?: never;
+			requires?: never;
+	  }
+	| {
+			access?: never;
+			/**
+			 * The tool appears in `tools/list` where `requires` is not denied on
+			 * this collection for the request.
+			 */
+			collection: CollectionSlug;
+			requires: McpxToolOperation;
+	  };
 
 /**
  * What a handler receives.
@@ -206,21 +241,23 @@ export interface McpxToolContext<Args> {
 }
 
 /**
- * A tool, builtin or custom. Runs with `req.user` resolved from the request and
+ * The handler of a tool. Method syntax keeps it bivariant so tools with
+ * concrete argument types are assignable to `McpxAnyTool[]`.
+ */
+export interface McpxToolHandler<Args> {
+	// eslint-disable-next-line @typescript-eslint/method-signature-style
+	handler(ctx: McpxToolContext<Args>): CallToolResult | Promise<CallToolResult>;
+}
+
+/**
+ * A custom tool. Runs with `req.user` resolved from the request and
  * `req.context.mcpx` set. `Args` only needs stating when `inputSchema` is built
  * per request, leaving no static shape to infer from.
  */
 export type McpxTool<
 	Shape extends z.ZodRawShape = z.ZodRawShape,
 	Args = z.infer<z.ZodObject<Shape>>,
-> = McpxToolBase<Shape> & {
-	/*
-	 * Method syntax keeps the handler bivariant so tools with concrete
-	 * argument types are assignable to `McpxTool[]`.
-	 */
-	// eslint-disable-next-line @typescript-eslint/method-signature-style
-	handler(ctx: McpxToolContext<Args>): CallToolResult | Promise<CallToolResult>;
-};
+> = McpxToolBase<Shape> & McpxToolAccess & McpxToolHandler<Args>;
 
 /**
  * Argument type erased, so a registry can hold tools of differing shapes.

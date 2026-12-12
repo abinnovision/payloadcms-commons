@@ -8,7 +8,7 @@ import {
 	stringEnum,
 	slugsFor,
 } from "./shared.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { withDuplicateIntent } from "../write/publish-intent.js";
 
 import type { DocumentId } from "../entity.js";
@@ -36,7 +36,7 @@ ${liveWriteSentence(env, "create")}`;
  * Wraps Payload's duplicate, which checks read access on the source and create
  * access on the copy, and runs the fields' `beforeDuplicate` hooks.
  */
-export const duplicateDocument = defineMcpxTool({
+export const duplicateDocument = defineBuiltinTool({
 	name: "duplicateDocument",
 	description: DESCRIPTION,
 	annotations: {
@@ -45,7 +45,7 @@ export const duplicateDocument = defineMcpxTool({
 		idempotentHint: false,
 		openWorldHint: false,
 	},
-	isEnabled: (env) => duplicableSlugs(env).length > 0,
+	available: (env) => duplicableSlugs(env).length > 0,
 	inputSchema: (env) => ({
 		collection: stringEnum(duplicableSlugs(env)),
 		id: idSchema,

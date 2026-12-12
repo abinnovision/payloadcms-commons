@@ -4,7 +4,7 @@ import { runTool } from "./server.js";
 import { authenticateRequest, resolveStrategyAuth } from "../auth/resolve.js";
 import { CONNECTION_PRINCIPAL } from "../connections/collection.js";
 import { resolveConnectionById } from "../connections/strategy.js";
-import { isToolEnabled, toolInputSchema } from "../define-tool.js";
+import { isToolVisible, toolInputSchema } from "../define-tool.js";
 import { claimGrant } from "../leases/grant.js";
 import { parseResult } from "../result.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
@@ -163,7 +163,7 @@ export const createUploadHandler =
 			(candidate) => candidate.name === grant.tool,
 		);
 
-		if (!tool || !isToolEnabled(tool, env)) {
+		if (!tool || !(await isToolVisible(tool, env))) {
 			return refused();
 		}
 

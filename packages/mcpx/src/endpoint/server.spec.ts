@@ -14,7 +14,7 @@ import {
 } from "../../test/fixtures/collections.js";
 import { buildFixtureConfig } from "../../test/fixtures/config.js";
 import { banner, siteSettings } from "../../test/fixtures/globals.js";
-import { isToolEnabled, toolInputSchema } from "../define-tool.js";
+import { toolInputSchema } from "../define-tool.js";
 import { normalizeOptions } from "../options.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
 
@@ -71,7 +71,12 @@ beforeAll(async () => {
 	} as const;
 	const reserved = BUILTIN_TOOLS.map((tool) => tool.name);
 	const tools = [
-		{ name: "echo", description: "", handler: () => ({ content: [] }) },
+		{
+			name: "echo",
+			description: "",
+			access: () => true,
+			handler: () => ({ content: [] }),
+		},
 	];
 
 	options = normalizeOptions(raw, { collections, tools }, reserved);
@@ -127,7 +132,7 @@ describe("builtin tool shapes", () => {
 
 	it("enables write tools only for keys that may write", () => {
 		const enabled = (env: McpxToolEnv): string[] =>
-			BUILTIN_TOOLS.filter((tool) => isToolEnabled(tool, env)).map(
+			BUILTIN_TOOLS.filter((tool) => tool.available(env)).map(
 				(tool) => tool.name,
 			);
 
@@ -163,7 +168,7 @@ describe("builtin tool shapes", () => {
 			READ_ONLY_KEY,
 			config,
 		);
-		const names = BUILTIN_TOOLS.filter((tool) => isToolEnabled(tool, env)).map(
+		const names = BUILTIN_TOOLS.filter((tool) => tool.available(env)).map(
 			(tool) => tool.name,
 		);
 		const { properties } = schemaOf(env, "getDocument");
@@ -265,7 +270,7 @@ describe("builtin tool shapes with globals", () => {
 
 	it("does not enable the collection-only tools for a globals-only key", () => {
 		const enabled = BUILTIN_TOOLS.filter((tool) =>
-			isToolEnabled(tool, globalsOnly()),
+			tool.available(globalsOnly()),
 		).map((tool) => tool.name);
 
 		expect(enabled).toEqual([
@@ -306,9 +311,14 @@ describe("builtin tool shapes with globals", () => {
 });
 
 describe("server info", () => {
-	const websiteUrlOf = (diagnostics: boolean): string | undefined => {
+	const websiteUrlOf = async (
+		diagnostics: boolean,
+	): Promise<string | undefined> => {
 		const opts = { ...options, diagnostics };
-		const server = createMcpServer(scopeFor(opts, FULL_KEY, config), opts);
+		const server = await createMcpServer(
+			scopeFor(opts, FULL_KEY, config),
+			opts,
+		);
 
 		// The SDK keeps no public accessor for its own server info.
 		return (
@@ -316,22 +326,24 @@ describe("server info", () => {
 		)._serverInfo.websiteUrl;
 	};
 
-	it("links the repository when diagnostics are on", () => {
-		expect(websiteUrlOf(true)).toMatch(/payloadcms-commons/);
+	it("links the repository when diagnostics are on", async () => {
+		expect(await websiteUrlOf(true)).toMatch(/payloadcms-commons/);
 	});
 
-	it("leaves the link out when diagnostics are off", () => {
-		expect(websiteUrlOf(false)).toBeUndefined();
+	it("leaves the link out when diagnostics are off", async () => {
+		expect(await websiteUrlOf(false)).toBeUndefined();
 	});
 });
 
 describe("custom tool hooks", () => {
-	const toolWith = (overrides: Partial<McpxAnyTool>): McpxAnyTool => ({
-		name: "echo",
-		description: "",
-		handler: () => ({ content: [] }),
-		...overrides,
-	});
+	const toolWith = (overrides: Partial<McpxAnyTool>): McpxAnyTool =>
+		({
+			name: "echo",
+			description: "",
+			access: () => true,
+			handler: () => ({ content: [] }),
+			...overrides,
+		}) as unknown as McpxAnyTool;
 
 	it("awaits each distinct prepare once and logs one that throws", async () => {
 		const prepared: string[] = [];
@@ -379,9 +391,9 @@ describe("custom tool hooks", () => {
 			const client = new Client({ name: "test", version: "0" });
 			const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
 
-			await createMcpServer(scopeFor(opts, key, config), opts).connect(
-				serverSide,
-			);
+			await (
+				await createMcpServer(scopeFor(opts, key, config), opts)
+			).connect(serverSide);
 			await client.connect(clientSide);
 
 			const { tools } = await client.listTools();

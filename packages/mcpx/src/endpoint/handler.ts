@@ -147,7 +147,8 @@ export const buildScope = (
  * Makes `req` act as `user`: wraps the access of the exposed entities where
  * this config is not yet wrapped, sets `req.user`, replacing any user Payload
  * resolved from cookies, and stamps `req.context.mcpx`. Returns the env the
- * tools see, read from Payload's access results for the stamped request.
+ * tools see, read from Payload's access results for the stamped request, with
+ * the actions whose `access` returns `true`.
  */
 export const actAs = async (
 	req: PayloadRequest,
@@ -159,7 +160,28 @@ export const actAs = async (
 	req.user = user;
 	req.context = { ...req.context, mcpx };
 
-	return buildScope(req, options, mcpx.scopes, await getAccessResults({ req }));
+	const env = buildScope(
+		req,
+		options,
+		mcpx.scopes,
+		await getAccessResults({ req }),
+	);
+	const actions = await Promise.all(
+		options.actions.map(async ({ access, slug }) => {
+			// v4's `Access` takes `slug`; v3 ignores the extra key.
+			const accessArgs = { req, slug };
+
+			return access === undefined || (await access(accessArgs)) === true;
+		}),
+	);
+
+	return {
+		...env,
+		exposure: {
+			...env.exposure,
+			actions: options.actions.filter((_, index) => actions[index]),
+		},
+	};
 };
 
 /**
@@ -290,7 +312,7 @@ export const createMcpxHandler =
 
 		await prepareTools(env, options);
 
-		const server = createMcpServer(env, options);
+		const server = await createMcpServer(env, options);
 
 		// No session id generator means stateless: one transport per request.
 		const transport = new WebStandardStreamableHTTPServerTransport({

@@ -17,7 +17,7 @@ const translate: McpxAction = {
 	description: "Translate",
 	scope: "document",
 	method: "post",
-	requires: "write",
+	requires: "update",
 	fields: flattenAllFields({
 		fields: [{ name: "target", type: "text", required: true }],
 	}),

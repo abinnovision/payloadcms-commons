@@ -10,7 +10,7 @@ import {
 	stringEnum,
 	slugsFor,
 } from "./shared.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { definedProps } from "../guards.js";
 import { errorResult } from "../result.js";
 import { validateWriteValue } from "../schema/index.js";
@@ -51,7 +51,7 @@ ${liveWriteSentence(env, "create")}${uploadSentence(env)}`;
  * collect publish blockers, so an incomplete seed still succeeds and returns a
  * checklist.
  */
-export const createDocument = defineMcpxTool({
+export const createDocument = defineBuiltinTool({
 	name: "createDocument",
 	description: DESCRIPTION,
 	annotations: {
@@ -60,7 +60,7 @@ export const createDocument = defineMcpxTool({
 		idempotentHint: false,
 		openWorldHint: false,
 	},
-	isEnabled: (env) => slugsFor(env, "create").collections.length > 0,
+	available: (env) => slugsFor(env, "create").collections.length > 0,
 	inputSchema: (env) => ({
 		collection: stringEnum(slugsFor(env, "create").collections),
 		...localeShape(env, {

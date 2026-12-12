@@ -16,7 +16,7 @@ import {
 	widen,
 } from "./shared.js";
 import { queryVersions } from "./versions.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { definedProps } from "../guards.js";
 import { jsonResult } from "../result.js";
 
@@ -55,11 +55,11 @@ const statusShape = (env: McpxToolEnv): StatusShape => {
  * Payload's `readVersions`. Only entities that keep Payload versions are
  * reachable.
  */
-export const findVersions = defineMcpxTool({
+export const findVersions = defineBuiltinTool({
 	name: "findVersions",
 	description: DESCRIPTION,
 	annotations: { readOnlyHint: true, openWorldHint: false },
-	isEnabled: (env) => reaches(env, "versions"),
+	available: (env) => reaches(env, "versions"),
 	inputSchema: (env) => ({
 		...entityShape(env, "versions"),
 		...idShape(env, "versions"),

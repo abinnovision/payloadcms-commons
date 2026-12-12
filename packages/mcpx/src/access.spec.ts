@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { combineAccess, ensureAccessWrapped, wrapAccess } from "./access.js";
 import { parseScopes } from "./scopes.js";
+import { withTrashIntent } from "./write/publish-intent.js";
 import { entity } from "../test/builders/env.js";
 
 import type { Access, AccessArgs, Payload } from "payload";
@@ -60,6 +61,30 @@ describe("wrapAccess", () => {
 			).toBe(allowed);
 		},
 	);
+
+	it("lets delete stand in for write only on a marked trash move", async () => {
+		const update = wrapAccess(() => true, "update", true);
+		const withData = (data: object): AccessArgs => ({
+			...argsFor("read delete"),
+			data,
+		});
+		const now = new Date().toISOString();
+
+		expect(await update(withData(withTrashIntent({ deletedAt: now })))).toBe(
+			true,
+		);
+		expect(await update(withData({ deletedAt: now }))).toBe(false);
+		expect(await update(withData(withTrashIntent({ deletedAt: null })))).toBe(
+			false,
+		);
+		expect(
+			await wrapAccess(
+				() => true,
+				"create",
+				true,
+			)(withData(withTrashIntent({ deletedAt: now }))),
+		).toBe(false);
+	});
 
 	it("narrows the original result by the added access, never widens it", async () => {
 		const added: Access = () => published;

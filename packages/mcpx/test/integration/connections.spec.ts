@@ -37,6 +37,7 @@ type Row = Record<string, unknown> & { id: number | string };
 const probeTool = defineMcpxTool({
 	name: "connectionProbe",
 	description: "Lists or updates connections as the caller.",
+	access: () => true,
 	inputSchema: { id: z.union([z.string(), z.number()]).optional() },
 	handler: async ({ args, req }) => {
 		const result =

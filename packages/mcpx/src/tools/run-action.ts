@@ -1,4 +1,4 @@
-import { APIError, NotFound } from "payload";
+import { APIError, Forbidden, NotFound } from "payload";
 import { z } from "zod";
 
 import { mcpxReadRequest } from "./read-request.js";
@@ -8,12 +8,13 @@ import {
 	reachableActions,
 	stringEnum,
 } from "./shared.js";
+import { allowsDocument } from "../access.js";
 import {
 	actionRequest,
 	actionResult,
 	validateActionArgs,
 } from "../actions/invoke.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { errorResult } from "../result.js";
 
 import type { DocumentId } from "../entity.js";
@@ -63,7 +64,7 @@ const actionEntityShape = (env: McpxToolEnv): z.ZodRawShape => {
  * one, so it runs as the same user under the same draft guard. The arguments
  * are checked against the action's fields before the handler is called.
  */
-export const runAction = defineMcpxTool<RunActionArgs>({
+export const runAction = defineBuiltinTool<RunActionArgs>({
 	name: "runAction",
 	description: DESCRIPTION,
 	annotations: {
@@ -71,7 +72,7 @@ export const runAction = defineMcpxTool<RunActionArgs>({
 		destructiveHint: true,
 		openWorldHint: true,
 	},
-	isEnabled: (env) => reachableActions(env).length > 0,
+	available: (env) => reachableActions(env).length > 0,
 	inputSchema: (env) => ({
 		...actionEntityShape(env),
 		action: stringEnum(
@@ -150,6 +151,10 @@ export const runAction = defineMcpxTool<RunActionArgs>({
 			if (!doc) {
 				throw new NotFound(env.req.t);
 			}
+		}
+
+		if (!(await allowsDocument(env.req, { kind, slug, id }, action.requires))) {
+			throw new Forbidden(env.req.t);
 		}
 
 		const input = args.args ?? {};

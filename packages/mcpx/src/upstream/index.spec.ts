@@ -66,6 +66,7 @@ const notes = (overrides: Partial<McpxUpstreamConfig> = {}): McpxAnyTool[] =>
 	mcpxUpstream({
 		name: "notes",
 		url: upstream.url,
+		access: () => true,
 		headers: (req) => ({ authorization: `Bearer key-${String(req.user?.id)}` }),
 		tools: { find_notes: true, save_note: true },
 		...overrides,
@@ -96,7 +97,7 @@ const connect = async (tools: McpxAnyTool[]): Promise<Client> => {
 	const env = scopeFor(options, ["read"]);
 	await prepareTools({ ...env, req }, options);
 
-	const server = createMcpServer({ ...env, req }, options);
+	const server = await createMcpServer({ ...env, req }, options);
 	const client = new Client({ name: "test", version: "0" });
 	const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
 
@@ -142,6 +143,12 @@ describe("mcpxUpstream at startup", () => {
 		]);
 	});
 
+	it("refuses an upstream without access", () => {
+		expect(() => notes({ access: undefined as never })).toThrow(
+			'[payloadcms-mcpx] Upstream "notes" needs access, e.g. access: ({ req }) => hasScope(req, "notes").',
+		);
+	});
+
 	it("refuses omit without a call to set the omitted arguments", () => {
 		expect(() => notes({ tools: { find_notes: { omit: ["owner"] } } })).toThrow(
 			/"find_notes" omits arguments, but no `call` sets them/,
@@ -163,6 +170,14 @@ describe("mcpxUpstream listing", () => {
 			},
 		});
 		expect(upstream.connects).toBe(1);
+	});
+
+	it("does not contact the upstream for a request its access denies", async () => {
+		const names = await listedNames(notes({ access: () => false }));
+
+		expect(names).toContain("listCapabilities");
+		expect(names).not.toContain("notesFindNotes");
+		expect(upstream.connects).toBe(0);
 	});
 
 	it("serves an expired cache at once and picks up a changed schema in the background", async () => {

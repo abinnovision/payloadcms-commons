@@ -12,7 +12,7 @@ import {
 	pageShape,
 	READ_LOCALE_DESCRIPTION,
 } from "./shared.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { definedProps } from "../guards.js";
 import { jsonResult } from "../result.js";
 import { stripAdminHidden } from "../schema/index.js";
@@ -29,11 +29,11 @@ const DESCRIPTION = `Finds documents in a collection. Returns one page of "docs"
  * configured limits, so the client sees the ceiling instead of being clamped
  * silently.
  */
-export const findDocuments = defineMcpxTool({
+export const findDocuments = defineBuiltinTool({
 	name: "findDocuments",
 	description: DESCRIPTION,
 	annotations: { readOnlyHint: true, openWorldHint: false },
-	isEnabled: (env) => env.collections.readable.length > 0,
+	available: (env) => env.collections.readable.length > 0,
 	inputSchema: (env) => ({
 		collection: stringEnum(env.collections.readable),
 		where: z.record(z.string(), z.unknown()).optional(),

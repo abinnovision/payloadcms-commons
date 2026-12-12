@@ -18,7 +18,7 @@ import {
 	reaches,
 	entityShape,
 } from "./shared.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { isPlainObject } from "../guards.js";
 import { errorResult } from "../result.js";
 import { JSON_POINTER_PATTERN } from "../schema/index.js";
@@ -150,7 +150,7 @@ type Outcome =
  * lands. With `file`, the patches and the file land as one update, and the
  * transaction commits right after it because Payload has moved files by then.
  */
-export const patchDocument = defineMcpxTool({
+export const patchDocument = defineBuiltinTool({
 	name: "patchDocument",
 	description: DESCRIPTION,
 	annotations: {
@@ -159,7 +159,7 @@ export const patchDocument = defineMcpxTool({
 		idempotentHint: false,
 		openWorldHint: false,
 	},
-	isEnabled: (env) => reaches(env, "write"),
+	available: (env) => reaches(env, "write"),
 	inputSchema: (env) => ({
 		...entityShape(env, "write"),
 		...idShape(env, "write"),

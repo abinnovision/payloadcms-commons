@@ -4,11 +4,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection, USER } from "./helpers/payload.js";
 import { ensureAccessWrapped } from "../../src/access.js";
+import { actAs } from "../../src/endpoint/handler.js";
+import { createMcpxClient } from "../../src/local.js";
 import { optionsOf } from "../../src/plugin.js";
+import { createLocalRequest } from "../../src/request.js";
 import { buildFixtureConfig } from "../fixtures/config.js";
 
 import type { Booted } from "./helpers/payload.js";
 import type { McpxPluginOptions } from "../../src/index.js";
+import type { McpxUser } from "../../src/types.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Access, CollectionConfig } from "payload";
 
 const CACHE_KEY = "mcpx-integration-access";
@@ -23,11 +28,44 @@ const memos: CollectionConfig = {
 
 const own: Access = ({ req }) => ({ author: { equals: req.user?.id } });
 
+const authored = (
+	slug: string,
+	extra: Partial<CollectionConfig> = {},
+): CollectionConfig => ({
+	slug,
+	fields: [
+		{ name: "title", type: "text" },
+		{ name: "author", type: "relationship", relationTo: "users" },
+	],
+	...extra,
+});
+
+// Every user reads every notice; publishing is held to the author.
+const notices = authored("notices", { versions: { drafts: true } });
+
+const bins = authored("bins", { trash: true });
+
+// Every user reads every card; its document action is held to the author.
+const cards = authored("cards", {
+	endpoints: [
+		{
+			path: "/:id/stamp",
+			method: "post",
+			handler: () => Response.json({ stamped: true }),
+			custom: { mcpx: { name: "stamp", description: "Stamps a card." } },
+		},
+	],
+});
+
 const plugin: Partial<McpxPluginOptions> = {
 	collections: {
 		memos: { access: { read: own, update: own } },
 		tags: { access: { update: () => true } },
+		notices: { access: { publish: own } },
+		bins: { access: { delete: true } },
+		cards: { access: { update: own } },
 	},
+	actions: true,
 };
 
 describe("scopes enforced through Payload access", () => {
@@ -83,7 +121,7 @@ describe("scopes enforced through Payload access", () => {
 	beforeAll(async () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
-			collections: [memos],
+			collections: [memos, notices, bins, cards],
 			plugin,
 		});
 
@@ -125,10 +163,10 @@ describe("scopes enforced through Payload access", () => {
 
 		expect(await mcp.names()).not.toContain("patchDocument");
 		expect(
-			(capabilities.data["collections"] as { write: boolean }[]).map(
-				(entry) => entry.write,
+			(capabilities.data["collections"] as { write: boolean }[]).every(
+				(entry) => !entry.write,
 			),
-		).toEqual([false, false]);
+		).toBe(true);
 		expect((await patchTitle(reader.key, "memos", theirsId)).isError).toBe(
 			true,
 		);
@@ -185,7 +223,10 @@ describe("scopes enforced through Payload access", () => {
 			config: payload.config,
 			collections: payload.collections,
 		};
-		const config = await buildFixtureConfig({ collections: [memos], plugin });
+		const config = await buildFixtureConfig({
+			collections: [memos, notices, bins, cards],
+			plugin,
+		});
 
 		// What Payload's dev `reload()` assigns, without `onInit`.
 		payload.config = config;
@@ -205,6 +246,127 @@ describe("scopes enforced through Payload access", () => {
 			payload.config = previous.config;
 			payload.collections = previous.collections;
 		}
+	});
+
+	describe("publish", () => {
+		const notice = async (author: number | string) =>
+			(
+				await booted.payload.create({
+					collection: "notices" as never,
+					data: { title: "Draft", author },
+					draft: true,
+					overrideAccess: true,
+				})
+			).id;
+
+		it("is not offered to a write connection", async () => {
+			expect(await createMcpClient(booted, writer.key).names()).not.toContain(
+				"publishDocument",
+			);
+		});
+
+		it("publishes for a publish connection, only where its Where matches", async () => {
+			const publisher = await seedConnection(booted.payload);
+			const mcp = createMcpClient(booted, publisher.key);
+			const publish = async (id: number | string) =>
+				await mcp.call("publishDocument", { collection: "notices", id });
+
+			expect((await publish(await notice(publisher.userId))).isError).toBe(
+				false,
+			);
+			expect((await publish(await notice(reader.userId))).isError).toBe(true);
+		});
+	});
+
+	describe("trash", () => {
+		let userOf: () => Promise<McpxUser>;
+
+		beforeAll(() => {
+			userOf = async () => ({
+				...(await booted.payload.findByID({
+					collection: "users",
+					id: reader.userId,
+					overrideAccess: true,
+				})),
+				collection: "users",
+			});
+		});
+
+		it("lets a read delete connection trash, but not restore or patch", async () => {
+			const { payload } = booted;
+			const user = await userOf();
+			const { id } = await payload.create({
+				collection: "bins" as never,
+				data: { title: "Old" },
+				overrideAccess: true,
+			});
+			const client = await createMcpxClient(payload, {
+				user,
+				scopes: ["read", "delete"],
+			});
+			const call = async (name: string, args: Record<string, unknown>) =>
+				(await client.callTool({ name, arguments: args })) as CallToolResult;
+
+			try {
+				expect(
+					(await call("deleteDocument", { collection: "bins", id })).isError,
+				).toBeFalsy();
+				expect(
+					(
+						await call("patchDocument", {
+							collection: "bins",
+							id,
+							patches: [{ op: "replace", path: "/title", value: "New" }],
+						})
+					).isError,
+				).toBe(true);
+			} finally {
+				await client.close();
+			}
+
+			const req = await createLocalRequest(payload, user);
+
+			await actAs(req, optionsOf(payload), user, {
+				scopes: new Set(["read", "delete"]),
+			});
+			await expect(
+				payload.update({
+					collection: "bins" as never,
+					id,
+					data: { deletedAt: null },
+					trash: true,
+					overrideAccess: false,
+					req,
+				}),
+			).rejects.toThrow();
+
+			const stored = (await payload.findByID({
+				collection: "bins" as never,
+				id,
+				trash: true,
+				overrideAccess: true,
+			})) as { deletedAt?: string | null; title?: string };
+
+			expect(stored.deletedAt).toBeTruthy();
+			expect(stored.title).toBe("Old");
+		});
+	});
+
+	it("refuses a document action on an id outside the update Where", async () => {
+		const card = async (author: number | string) =>
+			(
+				await booted.payload.create({
+					collection: "cards" as never,
+					data: { title: "Card", author },
+					overrideAccess: true,
+				})
+			).id;
+		const mcp = createMcpClient(booted, writer.key);
+		const stamp = async (id: number | string) =>
+			await mcp.call("runAction", { collection: "cards", action: "stamp", id });
+
+		expect((await stamp(await card(writer.userId))).isError).toBe(false);
+		expect((await stamp(await card(reader.userId))).isError).toBe(true);
 	});
 
 	it("wraps a config once however often it is asked", () => {

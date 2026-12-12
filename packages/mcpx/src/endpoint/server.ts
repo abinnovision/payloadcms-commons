@@ -1,12 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import { toToolError } from "./errors.js";
-import { isToolEnabled, toolInputSchema } from "../define-tool.js";
+import { isToolVisible, toolInputSchema } from "../define-tool.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
 import { liveWriteSlugs } from "../tools/shared.js";
 import { fileSlugs } from "../upload/file.js";
 import { MCPX_REPOSITORY_URL } from "../version.js";
 
+import type { McpxBuiltinTool } from "../define-tool.js";
 import type { NormalizedOptions } from "../options.js";
 import type { McpxAnyTool, McpxToolExtra, McpxToolEnv } from "../types.js";
 import type {
@@ -16,14 +17,17 @@ import type {
 import type { PayloadRequest } from "payload";
 
 // May be built from the env, to name the entities this connection writes live.
-const toolDescription = (tool: McpxAnyTool, env: McpxToolEnv): string =>
+const toolDescription = (
+	tool: McpxAnyTool | McpxBuiltinTool,
+	env: McpxToolEnv,
+): string =>
 	typeof tool.description === "function"
 		? tool.description(env)
 		: tool.description;
 
 // Like the description, may be built from the env.
 const toolAnnotations = (
-	tool: McpxAnyTool,
+	tool: McpxAnyTool | McpxBuiltinTool,
 	env: McpxToolEnv,
 ): ToolAnnotations | undefined =>
 	typeof tool.annotations === "function"
@@ -59,7 +63,7 @@ export const prepareTools = async (
  * else is logged and reported as an internal error.
  */
 export const runTool = async (
-	tool: McpxAnyTool,
+	tool: McpxAnyTool | McpxBuiltinTool,
 	args: unknown,
 	env: McpxToolEnv,
 	req: PayloadRequest,
@@ -120,7 +124,7 @@ const DRAFTS_ONLY = "Every write is saved as a draft.";
  */
 const serverInstructions = (env: McpxToolEnv): string => {
 	const enabled = new Set(
-		BUILTIN_TOOLS.filter((tool) => isToolEnabled(tool, env)).map(
+		BUILTIN_TOOLS.filter((tool) => tool.available(env)).map(
 			(tool) => tool.name,
 		),
 	);
@@ -156,10 +160,10 @@ const serverInstructions = (env: McpxToolEnv): string => {
  * what the connection may call. The tool handlers of one JSON-RPC batch run one at a time,
  * so a failed call cannot roll back a write another call reported as done.
  */
-export const createMcpServer = (
+export const createMcpServer = async (
 	env: McpxToolEnv,
 	options: NormalizedOptions,
-): McpServer => {
+): Promise<McpServer> => {
 	const { req } = env;
 	let queue: Promise<unknown> = Promise.resolve();
 
@@ -175,7 +179,8 @@ export const createMcpServer = (
 	);
 
 	for (const tool of [...BUILTIN_TOOLS, ...options.tools]) {
-		if (!isToolEnabled(tool, env)) {
+		// eslint-disable-next-line no-await-in-loop
+		if (!(await isToolVisible(tool, env))) {
 			continue;
 		}
 

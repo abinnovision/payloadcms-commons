@@ -3,11 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runAction } from "./run-action.js";
 import { entity, scopeFor } from "../../test/builders/env.js";
-import { isToolEnabled, toolInputSchema } from "../define-tool.js";
+import { toolInputSchema } from "../define-tool.js";
 import { parseResult } from "../result.js";
 
 import type { McpxAction } from "../action.js";
 import type { McpxToolEnv } from "../types.js";
+
+// The entity access check runs against a real config in the integration specs.
+vi.mock("../access.js", () => ({
+	allowsDocument: () => Promise.resolve(true),
+}));
 
 const action = (overrides: Partial<McpxAction>): McpxAction => ({
 	kind: "collection",
@@ -16,7 +21,7 @@ const action = (overrides: Partial<McpxAction>): McpxAction => ({
 	description: "Runs it",
 	scope: "collection",
 	method: "post",
-	requires: "write",
+	requires: "update",
 	fields: [],
 	handler: vi.fn(() => Response.json({ ran: true })),
 	...overrides,
@@ -60,14 +65,11 @@ describe("runAction", () => {
 	});
 
 	it("is enabled only where an action is reachable", () => {
-		expect(isToolEnabled(runAction, scopeWith(WRITER))).toBe(true);
-		expect(isToolEnabled(runAction, scopeWith(["read"]))).toBe(true);
-		expect(isToolEnabled(runAction, scopeWith([]))).toBe(false);
+		expect(runAction.available(scopeWith(WRITER))).toBe(true);
+		expect(runAction.available(scopeWith(["read"]))).toBe(true);
+		expect(runAction.available(scopeWith([]))).toBe(false);
 		expect(
-			isToolEnabled(
-				runAction,
-				scopeFor({ collections: [entity("posts")] }, WRITER),
-			),
+			runAction.available(scopeFor({ collections: [entity("posts")] }, WRITER)),
 		).toBe(false);
 	});
 

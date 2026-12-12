@@ -1,3 +1,5 @@
+import { Forbidden } from "payload";
+
 import {
 	blockerFields,
 	collectLocaleBlockers,
@@ -17,9 +19,11 @@ import {
 	reaches,
 	entityShape,
 } from "./shared.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { allowsDocument } from "../access.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { isPlainObject, propOf } from "../guards.js";
 import { errorResult, jsonResult } from "../result.js";
+import { hasScope } from "../scopes.js";
 import { withPublishIntent } from "../write/publish-intent.js";
 import { withTransaction } from "../write/transaction.js";
 
@@ -72,11 +76,11 @@ const wasPublished = async (
  * Publishes a draft. Available where the config exposes `publish` on an entity
  * with drafts and the connection has the `publish` scope.
  */
-export const publishDocument = defineMcpxTool({
+export const publishDocument = defineBuiltinTool({
 	name: "publishDocument",
 	description: DESCRIPTION,
 	annotations: { destructiveHint: true, openWorldHint: false },
-	isEnabled: (env) => reaches(env, "publish"),
+	available: (env) => reaches(env, "publish"),
 	inputSchema: (env) => ({
 		...entityShape(env, "publish"),
 		...idShape(env, "publish"),
@@ -92,6 +96,16 @@ export const publishDocument = defineMcpxTool({
 		 */
 		const locale = localeOf(env, args.locale);
 		const { localization } = env;
+
+		if (!hasScope(env.req, "publish")) {
+			return errorResult(
+				`This connection may not publish in "${target.slug}". Reconnect with the Publish level.`,
+			);
+		}
+
+		if (!(await allowsDocument(env.req, target, "publish"))) {
+			throw new Forbidden(env.req.t);
+		}
 
 		return await withTransaction(env.req, async () => {
 			const doc = await readDraft(env, { target, locale });

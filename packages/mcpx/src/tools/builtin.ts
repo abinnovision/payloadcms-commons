@@ -11,14 +11,14 @@ import { publishDocument } from "./publish-document.js";
 import { runAction } from "./run-action.js";
 import { validateDocument } from "./validate-document.js";
 
-import type { McpxAnyTool } from "../types.js";
+import type { McpxBuiltinTool } from "../define-tool.js";
 
 /**
  * The builtin tools, in registration order. The set is fixed, so adding a
  * collection, block or field never changes it. They differ from custom tools
- * in `isEnabled`, which derives from the slugs the connection's scopes reach.
+ * in `available`, which derives from the slugs the connection's scopes reach.
  */
-export const BUILTIN_TOOLS: McpxAnyTool[] = [
+export const BUILTIN_TOOLS: McpxBuiltinTool[] = [
 	listCapabilities,
 	describeSchema,
 	findDocuments,

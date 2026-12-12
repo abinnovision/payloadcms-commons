@@ -10,7 +10,7 @@ import {
 	stringEnum,
 	widen,
 } from "./shared.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { translatorFor } from "../i18n.js";
 import { jsonResult } from "../result.js";
 import {
@@ -75,12 +75,12 @@ const actionShape = (env: McpxToolEnv): ActionShape => {
  * every node reachable from the root and adds a truncation notice past
  * {@link REACHABLE_PATHS_LIMIT}.
  */
-export const describeSchema = defineMcpxTool({
+export const describeSchema = defineBuiltinTool({
 	name: "describeSchema",
 	description: (env) =>
 		reachableActions(env).length > 0 ? `${DESCRIPTION}${ACTIONS}` : DESCRIPTION,
 	annotations: { readOnlyHint: true, openWorldHint: false },
-	isEnabled: (env) => reaches(env, "read"),
+	available: (env) => reaches(env, "read"),
 	inputSchema: (env) => ({
 		...entityShape(env, "read", 'Instead of "collection".'),
 		paths: z

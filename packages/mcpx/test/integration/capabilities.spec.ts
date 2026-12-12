@@ -66,7 +66,7 @@ describe("capabilities", () => {
 	it("lists every builtin tool plus the enabled custom tool for a full key", async () => {
 		const names = await createMcpClient(booted, keys.full).names();
 
-		expect(names).toEqual([...BUILTIN, "echo", "whichCollection"]);
+		expect(names).toEqual([...BUILTIN, "echo"]);
 	});
 
 	it("hides the write tools and the custom tool from a read-only key", async () => {
@@ -124,7 +124,7 @@ describe("capabilities", () => {
 			default: "en",
 		});
 		expect(full.data["limits"]).toEqual({ maxLimit: 25, maxDepth: 1 });
-		expect(full.data["tools"]).toEqual(["echo", "whichCollection"]);
+		expect(full.data["tools"]).toEqual(["echo"]);
 
 		expect(readOnly.data["tools"]).toEqual([]);
 		expect(readOnly.data["collections"]).toEqual([

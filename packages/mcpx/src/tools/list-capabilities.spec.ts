@@ -25,7 +25,7 @@ const scopeWith = (scopes: string[]): McpxToolEnv => {
 	const env = scopeFor(
 		{
 			collections: [entity("posts"), entity("pages")],
-			actions: [action({}), action({ name: "translate", requires: "write" })],
+			actions: [action({}), action({ name: "translate", requires: "update" })],
 		},
 		scopes,
 		{

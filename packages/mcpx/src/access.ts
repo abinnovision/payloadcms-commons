@@ -1,10 +1,18 @@
-import { combineQueries } from "payload";
+import { combineQueries, executeAccess } from "payload";
 
 import { isMcpxRequest } from "./request.js";
 import { hasScope } from "./scopes.js";
+import { hasTrashIntent } from "./write/publish-intent.js";
 
+import type { DocumentId, EntityRef } from "./entity.js";
 import type { McpxCollectionAccess, McpxExposedEntity } from "./types.js";
-import type { Access, AccessResult, Payload, SanitizedConfig } from "payload";
+import type {
+	Access,
+	AccessResult,
+	Payload,
+	PayloadRequest,
+	SanitizedConfig,
+} from "payload";
 
 type McpxOperation = keyof McpxCollectionAccess;
 
@@ -53,10 +61,15 @@ export const combineAccess = (
 	return right === true ? left : combineQueries(left, right);
 };
 
+// The trash move `deleteDocument` marks, which the `delete` scope allows.
+const isTrashMove = (data: unknown): boolean =>
+	hasTrashIntent(data) && Boolean(data["deletedAt"]);
+
 /**
  * `original` as is off MCP. On an MCP request: denied without the scope
  * `operation` needs, else the original result narrowed by `added`. An
- * `original` of `undefined` is Payload's default, which needs a user.
+ * `original` of `undefined` is Payload's default, which needs a user. A
+ * marked trash move needs `delete` instead of `write`.
  */
 export const wrapAccess = (
 	original: Access | undefined,
@@ -69,7 +82,12 @@ export const wrapAccess = (
 			return await own(args);
 		}
 
-		if (!hasScope(args.req, SCOPE_OF[operation])) {
+		const scope =
+			operation === "update" && isTrashMove(args.data)
+				? "delete"
+				: SCOPE_OF[operation];
+
+		if (!hasScope(args.req, scope)) {
 			return false;
 		}
 
@@ -92,6 +110,9 @@ export const wrapAccess = (
 	return wrapped;
 };
 
+// The publish rule of each wrapped entity, keyed by its access object.
+const publishRules = new WeakMap<object, Access>();
+
 const wrapEntity = (
 	access: Record<string, Access | undefined>,
 	entity: McpxExposedEntity,
@@ -104,6 +125,12 @@ const wrapEntity = (
 			entity.access[operation],
 		);
 	}
+
+	// A publish is an update that also needs the `publish` scope and rule.
+	publishRules.set(
+		access,
+		wrapAccess(access["update"], "publish", entity.access.publish),
+	);
 };
 
 const wrapped = new WeakSet<SanitizedConfig>();
@@ -150,4 +177,60 @@ export const ensureAccessWrapped = (
 			);
 		}
 	}
+};
+
+/**
+ * Whether the request may run `operation` on the entity, or on its document
+ * `id`. A `Where` must match the document, so it denies without an `id` and
+ * on a global. `data` is what the write sends.
+ */
+export const allowsDocument = async (
+	req: PayloadRequest,
+	target: EntityRef & { id?: DocumentId | undefined },
+	operation: McpxOperation,
+	data: object = {},
+): Promise<boolean> => {
+	const { kind, slug, id } = target;
+	const config =
+		kind === "collection"
+			? req.payload.collections[slug]?.config
+			: req.payload.config.globals.find((global) => global.slug === slug);
+	const access = config?.access as
+		Record<string, Access | undefined> | undefined;
+	const rule =
+		operation === "publish" && access
+			? publishRules.get(access)
+			: access?.[operation];
+
+	if (!rule) {
+		return false;
+	}
+
+	// v4's `executeAccess` requires `slug`; v3 ignores the extra key.
+	const accessArgs = {
+		...(id === undefined ? {} : { id }),
+		data,
+		disableErrors: true,
+		req,
+		slug,
+	};
+	const result = await executeAccess(accessArgs, rule);
+
+	if (typeof result !== "object") {
+		return result;
+	}
+
+	if (kind === "global" || id === undefined) {
+		return false;
+	}
+
+	const { totalDocs } = await req.payload.count({
+		collection: slug,
+		where: combineQueries({ id: { equals: id } }, result),
+		overrideAccess: true,
+		trash: true,
+		req,
+	});
+
+	return totalDocs > 0;
 };

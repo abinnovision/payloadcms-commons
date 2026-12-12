@@ -598,6 +598,67 @@ const REMOVED_OPTIONS: Record<string, string> = {
 	auth: "The auth option was removed in 3.0; authenticate in a Payload auth strategy that returns withMcpxAuth(user, ...).",
 };
 
+const TOOL_OPERATIONS: readonly unknown[] = [
+	"read",
+	"create",
+	"update",
+	"delete",
+];
+
+// Exactly one of `access`, or `collection` and `requires`, on an exposed collection.
+const assertToolAccess = (
+	tool: McpxAnyTool,
+	collections: readonly { slug: string }[],
+): void => {
+	// Read loosely: plain JavaScript configs reach here unchecked.
+	const { access, collection, requires } = tool as unknown as Record<
+		string,
+		unknown
+	>;
+	const label = `Tool "${tool.name}"`;
+
+	if ("isEnabled" in tool) {
+		fail(
+			`${label} has isEnabled, which was removed. Use access: ({ req }) => ..., or collection and requires.`,
+		);
+	}
+
+	if (
+		access !== undefined &&
+		(collection !== undefined || requires !== undefined)
+	) {
+		fail(`${label} declares access and collection. Use one of them.`);
+	}
+
+	if (
+		access === undefined &&
+		(collection === undefined || requires === undefined)
+	) {
+		fail(
+			`${label} needs access, or collection and requires. Standalone tools must declare access, e.g. access: ({ req }) => hasScope(req, "reports").`,
+		);
+	}
+
+	if (access !== undefined && typeof access !== "function") {
+		fail(`${label} has access that is not a function.`);
+	}
+
+	if (requires !== undefined && !TOOL_OPERATIONS.includes(requires)) {
+		fail(
+			`${label} has requires: ${JSON.stringify(requires)}. Use "read", "create", "update" or "delete".`,
+		);
+	}
+
+	if (
+		collection !== undefined &&
+		!collections.some((entity) => entity.slug === collection)
+	) {
+		fail(
+			`${label} is bound to ${JSON.stringify(collection)}, which mcpx does not expose.`,
+		);
+	}
+};
+
 const assertTools = (
 	tools: McpxAnyTool[],
 	reserved: readonly string[],
@@ -687,6 +748,10 @@ export const normalizeOptions = (
 		pluginSlugs,
 		foldersSlugOf(config),
 	);
+	for (const tool of tools) {
+		assertToolAccess(tool, collections);
+	}
+
 	const globalEntries =
 		options.globals ??
 		(exposeAll

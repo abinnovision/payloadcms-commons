@@ -45,7 +45,7 @@ export const createMcpxClient = async (
 
 	await prepareTools(localScope, options);
 
-	const server = createMcpServer(localScope, options);
+	const server = await createMcpServer(localScope, options);
 	const client = new Client({ name: "mcpx-local", version: MCPX_VERSION });
 	const [clientTransport, serverTransport] =
 		InMemoryTransport.createLinkedPair();

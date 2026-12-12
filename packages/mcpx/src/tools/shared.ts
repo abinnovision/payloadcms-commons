@@ -147,7 +147,8 @@ export const reaches = (env: McpxToolEnv, operation: Operation): boolean => {
 // The slug list that holds the entities a request may use for each operation.
 const SLUGS_OF = {
 	read: "readable",
-	write: "writable",
+	create: "writable",
+	update: "writable",
 	delete: "deletable",
 } as const satisfies Record<McpxAction["requires"], keyof McpxToolSlugs>;
 

@@ -133,10 +133,12 @@ const actionsOf = async (
 			fail(`${where} uses ${method}. Actions take ${METHODS.join(", ")}.`);
 		}
 
-		const requires = meta.requires ?? "write";
+		const requires = meta.requires ?? "update";
 
-		if (kind === "global" && requires === "delete") {
-			fail(`${where} has requires: "delete", but globals cannot be deleted.`);
+		if (kind === "global" && (requires === "delete" || requires === "create")) {
+			fail(
+				`${where} has requires: "${requires}", but globals cannot be ${requires}d.`,
+			);
 		}
 
 		if (names.has(meta.name)) {
@@ -154,6 +156,7 @@ const actionsOf = async (
 			scope: scopeOf(kind, endpoint.path, where),
 			method: method as ActionMethod,
 			requires,
+			access: meta.access,
 			// eslint-disable-next-line no-await-in-loop
 			fields: await sanitizedFields(config, meta.fields),
 			handler: endpoint.handler,

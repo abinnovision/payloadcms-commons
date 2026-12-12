@@ -12,7 +12,7 @@ import {
 } from "../test/fixtures/collections.js";
 import { banner, siteSettings } from "../test/fixtures/globals.js";
 
-import type { McpxPluginOptions } from "./types.js";
+import type { McpxAnyTool, McpxPluginOptions } from "./types.js";
 import type {
 	CollectionConfig,
 	Config,
@@ -726,6 +726,7 @@ describe("normalizeOptions", () => {
 		const tool = (name: string) => ({
 			name,
 			description: "",
+			access: () => true,
 			handler: () => ({ content: [] }),
 		});
 
@@ -738,6 +739,70 @@ describe("normalizeOptions", () => {
 		expect(() =>
 			normalize({ collections: {}, tools: [tool("echo"), tool("echo")] }),
 		).toThrow(/used twice/);
+	});
+
+	it.each([
+		[
+			"neither access nor a collection",
+			{},
+			'Tool "x" needs access, or collection and requires. Standalone tools must declare access, e.g. access: ({ req }) => hasScope(req, "reports").',
+		],
+		[
+			"a collection without requires",
+			{ collection: "pages" },
+			'Tool "x" needs access, or collection and requires.',
+		],
+		[
+			"access and a collection",
+			{ access: () => true, collection: "pages", requires: "read" },
+			'Tool "x" declares access and collection. Use one of them.',
+		],
+		[
+			"isEnabled",
+			{ isEnabled: () => true },
+			'Tool "x" has isEnabled, which was removed. Use access: ({ req }) => ..., or collection and requires.',
+		],
+		[
+			"an unknown requires",
+			{ collection: "pages", requires: "write" },
+			'Tool "x" has requires: "write". Use "read", "create", "update" or "delete".',
+		],
+		[
+			"an unexposed collection",
+			{ collection: "posts", requires: "read" },
+			'Tool "x" is bound to "posts", which mcpx does not expose.',
+		],
+	])("refuses a tool with %s", (_, declared, message) => {
+		const tool = {
+			name: "x",
+			description: "",
+			handler: () => ({ content: [] }),
+			...declared,
+		} as unknown as McpxAnyTool;
+
+		expect(() =>
+			normalize({ collections: { pages: true }, tools: [tool] }),
+		).toThrow(message);
+	});
+
+	it("accepts a standalone and a bound tool", () => {
+		const tool = (declared: object) =>
+			({
+				name: "collection" in declared ? "bound" : "standalone",
+				description: "",
+				handler: () => ({ content: [] }),
+				...declared,
+			}) as unknown as McpxAnyTool;
+
+		expect(
+			normalize({
+				collections: { pages: true },
+				tools: [
+					tool({ access: () => true }),
+					tool({ collection: "pages", requires: "update" }),
+				],
+			}).tools,
+		).toHaveLength(2);
 	});
 
 	describe("oauth", () => {

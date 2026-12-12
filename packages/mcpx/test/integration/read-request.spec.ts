@@ -27,6 +27,7 @@ const reach = reachAccess({ [WITHOUT_DOSSIERS]: { casefiles: ["read"] } });
 const readCasefile = defineMcpxTool({
 	name: "readCasefile",
 	description: "Reads a casefile with its dossier populated.",
+	access: () => true,
 	inputSchema: { id: z.union([z.string(), z.number()]) },
 	handler: async ({ args, env }) =>
 		jsonResult(

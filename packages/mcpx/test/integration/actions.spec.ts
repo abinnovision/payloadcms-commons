@@ -8,7 +8,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMcpClient, responseText } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { createMcpxClient } from "../../src/local.js";
-import { bulletin, echoCalls, gadgets } from "../fixtures/actions.js";
+import {
+	bulletin,
+	echoCalls,
+	gadgets,
+	NO_ACTIONS_EMAIL,
+} from "../fixtures/actions.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
@@ -196,7 +201,7 @@ describe("endpoint actions", () => {
 			);
 
 			const result = await reader.call("runAction", {
-				collection: "gadgets",
+				global: "bulletin",
 				action: "search",
 				args: { term: "lamp" },
 			});
@@ -205,12 +210,17 @@ describe("endpoint actions", () => {
 		});
 
 		it("does not register runAction where no action is reachable", async () => {
-			const tagsOnly = createMcpClient(
+			const refused = createMcpClient(
 				booted,
-				(await seedConnection(booted.payload, { preset: "read" })).key,
+				(
+					await seedConnection(booted.payload, {
+						preset: "read",
+						user: { email: NO_ACTIONS_EMAIL },
+					})
+				).key,
 			);
 
-			expect(await tagsOnly.names()).not.toContain("runAction");
+			expect(await refused.names()).not.toContain("runAction");
 		});
 	});
 
@@ -267,7 +277,7 @@ describe("endpoint actions", () => {
 
 	it("passes GET arguments as the query", async () => {
 		const result = await mcp.call("runAction", {
-			collection: "gadgets",
+			global: "bulletin",
 			action: "search",
 			args: { term: "lamp", limit: 3 },
 		});
@@ -434,13 +444,17 @@ describe("endpoint actions", () => {
 				name: "echo",
 				scope: "document",
 				method: "post",
-				requires: "write",
+				requires: "update",
 				description: "Echoes what the handler sees.",
 			});
-			expect(entry?.actions).toContainEqual(
+			expect(
+				(result.data["globals"] as { slug: string; actions?: unknown }[]).find(
+					(candidate) => candidate.slug === "bulletin",
+				)?.actions,
+			).toContainEqual(
 				expect.objectContaining({
 					name: "search",
-					scope: "collection",
+					scope: "global",
 					requires: "read",
 				}),
 			);

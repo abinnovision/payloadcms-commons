@@ -10,6 +10,7 @@ import type { Booted } from "./helpers/payload.js";
 const userFieldsTool = defineMcpxTool({
 	name: "userFields",
 	description: "Lists the fields of the user the request acts as.",
+	access: () => true,
 	handler: ({ req }) => ({
 		content: [
 			{ type: "text", text: JSON.stringify(Object.keys(req.user ?? {})) },
