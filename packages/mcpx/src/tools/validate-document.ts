@@ -30,21 +30,21 @@ export const validateDocument = defineMcpxTool({
 	name: "validateDocument",
 	description: DESCRIPTION,
 	annotations: { openWorldHint: false },
-	isEnabled: (scope) => reaches(scope, "write"),
-	inputSchema: (scope) => ({
-		...entityShape(scope, "write"),
-		...idShape(scope, "write"),
-		...localeShape(scope, { required: false }),
+	isEnabled: (env) => reaches(env, "write"),
+	inputSchema: (env) => ({
+		...entityShape(env, "write"),
+		...idShape(env, "write"),
+		...localeShape(env, { required: false }),
 	}),
-	handler: async ({ args, scope }) => {
-		const target = resolveDocument(scope, args, "write");
-		const { localization } = scope;
-		const locale = localeOf(scope, args.locale);
+	handler: async ({ args, env }) => {
+		const target = resolveDocument(env, args, "write");
+		const { localization } = env;
+		const locale = localeOf(env, args.locale);
 
 		// The first read checks the connection's access; the second sees every field.
-		await readDraft(scope, { target, locale });
+		await readDraft(env, { target, locale });
 
-		const doc = await readDraft(scope, {
+		const doc = await readDraft(env, {
 			target,
 			locale,
 			privileged: true,
@@ -52,8 +52,8 @@ export const validateDocument = defineMcpxTool({
 
 		const validation =
 			localization && args.locale === undefined
-				? await collectLocaleBlockers(scope, target, localization.locales)
-				: await collectPublishBlockers(scope.req, { doc, entity: target });
+				? await collectLocaleBlockers(env, target, localization.locales)
+				: await collectPublishBlockers(env.req, { doc, entity: target });
 
 		return jsonResult({
 			...documentSummary(target, doc),

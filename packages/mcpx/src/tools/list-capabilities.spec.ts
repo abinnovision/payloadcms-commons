@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { listCapabilities } from "./list-capabilities.js";
-import { entity, scopeFor } from "../../test/builders/scope.js";
+import { entity, scopeFor } from "../../test/builders/env.js";
 import { parseResult } from "../result.js";
 
 import type { McpxAction } from "../action.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 import type { SanitizedConfig } from "payload";
 
 const action = (overrides: Partial<McpxAction>): McpxAction => ({
@@ -21,8 +21,8 @@ const action = (overrides: Partial<McpxAction>): McpxAction => ({
 	...overrides,
 });
 
-const scopeWith = (capabilities: unknown): McpxToolScope => {
-	const scope = scopeFor(
+const scopeWith = (capabilities: unknown): McpxToolEnv => {
+	const env = scopeFor(
 		{
 			collections: [entity("posts"), entity("pages")],
 			actions: [action({}), action({ name: "translate", requires: "write" })],
@@ -37,20 +37,20 @@ const scopeWith = (capabilities: unknown): McpxToolScope => {
 		} as unknown as SanitizedConfig,
 	);
 
-	Object.assign(scope.req, {
+	Object.assign(env.req, {
 		i18n: { language: "en", fallbackLanguage: "en" },
 	});
-	Object.assign(scope.req.payload, { db: { defaultIDType: "number" } });
+	Object.assign(env.req.payload, { db: { defaultIDType: "number" } });
 
-	return scope;
+	return env;
 };
 
 const entries = async (capabilities: unknown) => {
-	const scope = scopeWith(capabilities);
+	const env = scopeWith(capabilities);
 	const result = await listCapabilities.handler({
 		args: undefined as never,
-		scope,
-		req: scope.req,
+		env,
+		req: env.req,
 		extra: undefined as never,
 	});
 

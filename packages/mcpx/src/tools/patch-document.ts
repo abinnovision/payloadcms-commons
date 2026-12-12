@@ -35,15 +35,15 @@ import { withTransaction } from "../write/transaction.js";
 import { buildWriteData } from "../write/write-data.js";
 
 import type { UploadFile } from "../leases/grant.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 import type { PatchOperation } from "../write/patch.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 const DESCRIPTION = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 ): string => `Applies JSON Patch operations to one document or global, e.g. {"op":"replace","path":"/title","value":"Home"}. If any operation fails, nothing is written and the response lists the problems.
 
-${liveWriteSentence(scope, "write")}
+${liveWriteSentence(env, "write")}
 
 Read the document with getDocument right before patching. Append to a list with "/-". A new block needs "blockType". To clear a field, "replace" it with null, or with [] for an array or blocks field. "remove" only removes list elements. Indices shift with every add or remove, so remove from the last index to the first.
 
@@ -159,16 +159,16 @@ export const patchDocument = defineMcpxTool({
 		idempotentHint: false,
 		openWorldHint: false,
 	},
-	isEnabled: (scope) => reaches(scope, "write"),
-	inputSchema: (scope) => ({
-		...entityShape(scope, "write"),
-		...idShape(scope, "write"),
-		...localeShape(scope, {
+	isEnabled: (env) => reaches(env, "write"),
+	inputSchema: (env) => ({
+		...entityShape(env, "write"),
+		...idShape(env, "write"),
+		...localeShape(env, {
 			required: true,
 			description: "Localized fields are written in this locale only.",
 		}),
 		patches:
-			fileSlugs(scope).length === 0
+			fileSlugs(env).length === 0
 				? z.array(PATCH_OPERATION_SCHEMA).min(1).max(PATCHES_LIMIT)
 				: z
 						.array(PATCH_OPERATION_SCHEMA)
@@ -176,15 +176,15 @@ export const patchDocument = defineMcpxTool({
 						.describe('May be empty when "file" is given.'),
 		...expectedUpdatedAtShape,
 		...fileShape(
-			scope,
+			env,
 			(slugs) =>
 				`Replaces the file of a document in ${slugs}. The call returns an "upload" for the bytes instead of writing.`,
 		),
 	}),
-	handler: async ({ args, scope }) => {
-		const target = resolveDocument(scope, args, "write");
-		const { payload } = scope.req;
-		const locale = localeOf(scope, args.locale);
+	handler: async ({ args, env }) => {
+		const target = resolveDocument(env, args, "write");
+		const { payload } = env.req;
+		const locale = localeOf(env, args.locale);
 		/*
 		 * `z.unknown()` cannot say "present, any value", so the schema leaves
 		 * `value` optional where rfc6902's union requires it. The cast states that
@@ -192,10 +192,10 @@ export const patchDocument = defineMcpxTool({
 		 */
 		const patches = args.patches as PatchOperation[];
 		const { file } = args;
-		const bytes = uploadedFile(scope.req);
+		const bytes = uploadedFile(env.req);
 
 		if (file !== undefined) {
-			assertAcceptsFile(scope, target, file);
+			assertAcceptsFile(env, target, file);
 		}
 
 		if (patches.length === 0 && file === undefined) {
@@ -214,7 +214,7 @@ export const patchDocument = defineMcpxTool({
 			 * the document unreadable to the user omits it instead of failing the
 			 * write.
 			 */
-			const readable = await readDraft(scope, { target, locale }).catch(
+			const readable = await readDraft(env, { target, locale }).catch(
 				(error: unknown) => {
 					if (error instanceof NotFound || error instanceof Forbidden) {
 						return undefined;
@@ -227,15 +227,15 @@ export const patchDocument = defineMcpxTool({
 				? notAppliedPointers(patches, next, readable)
 				: [];
 
-			return await writtenResult(scope, {
+			return await writtenResult(env, {
 				target,
 				locale,
 				extra: notApplied.length > 0 ? { notApplied } : {},
 			});
 		};
 
-		const outcome = await withTransaction<Outcome>(scope.req, async () => {
-			const doc = await readDraft(scope, { target, locale });
+		const outcome = await withTransaction<Outcome>(env.req, async () => {
+			const doc = await readDraft(env, { target, locale });
 			const stale = staleReadResult(
 				doc,
 				args.expectedUpdatedAt,
@@ -261,7 +261,7 @@ export const patchDocument = defineMcpxTool({
 			}
 
 			if (file !== undefined && target.kind === "collection") {
-				const refusal = await fileWriteRefusal(scope, {
+				const refusal = await fileWriteRefusal(env, {
 					entity: target,
 					id: target.id,
 					data: applied.next,
@@ -279,7 +279,7 @@ export const patchDocument = defineMcpxTool({
 				}
 			}
 
-			await updateTarget(scope, target, {
+			await updateTarget(env, target, {
 				data: buildWriteData(payload.config, target.config, applied.next),
 				draft: true,
 				locale,
@@ -296,7 +296,7 @@ export const patchDocument = defineMcpxTool({
 		}
 
 		if ("handoff" in outcome) {
-			return await uploadHandoff(scope, {
+			return await uploadHandoff(env, {
 				tool: "patchDocument",
 				args: outcome.handoff,
 			});

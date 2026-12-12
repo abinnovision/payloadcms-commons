@@ -17,11 +17,11 @@ import type {
 	McpxPreset,
 	McpxRequestContext,
 	McpxResolvedCapabilities,
-	McpxScopeSlugs,
+	McpxToolSlugs,
 	McpxStrategyAuth,
 	McpxTool,
 	McpxToolExtra,
-	McpxToolScope,
+	McpxToolEnv,
 } from "./index.js";
 import type {
 	McpxLocalCapabilities,
@@ -63,11 +63,11 @@ describe('the "." entrypoint', () => {
 		expectTypeOf<McpxPreset>().not.toBeAny();
 		expectTypeOf<McpxRequestContext>().not.toBeAny();
 		expectTypeOf<McpxResolvedCapabilities>().not.toBeAny();
-		expectTypeOf<McpxScopeSlugs>().not.toBeAny();
+		expectTypeOf<McpxToolSlugs>().not.toBeAny();
 		expectTypeOf<McpxStrategyAuth>().not.toBeAny();
 		expectTypeOf<McpxTool>().not.toBeAny();
 		expectTypeOf<McpxToolExtra>().not.toBeAny();
-		expectTypeOf<McpxToolScope>().not.toBeAny();
+		expectTypeOf<McpxToolEnv>().not.toBeAny();
 	});
 });
 

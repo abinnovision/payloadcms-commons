@@ -18,7 +18,7 @@ import type { NormalizedOptions } from "../options.js";
 import type {
 	McpxAuthResult,
 	McpxRequestContext,
-	McpxToolScope,
+	McpxToolEnv,
 } from "../types.js";
 import type { PayloadHandler, PayloadRequest } from "payload";
 
@@ -27,14 +27,14 @@ const BODY_BYTES_LIMIT = 4 * 1024 * 1024;
 const BATCH_MESSAGES_LIMIT = 10;
 
 /**
- * The scope the tools of one request see: the resolved capabilities, the
+ * The env the tools of one request see: the resolved capabilities, the
  * slugs they reach, and the locales and limits of the config.
  */
 export const buildScope = (
 	req: PayloadRequest,
 	options: NormalizedOptions,
-	capabilities: McpxToolScope["capabilities"],
-): McpxToolScope => {
+	capabilities: McpxToolEnv["capabilities"],
+): McpxToolEnv => {
 	const { localization } = req.payload.config;
 
 	return {
@@ -62,14 +62,14 @@ export const buildScope = (
 /**
  * Makes `req` act as `user`: sets `req.user`, replacing any user Payload
  * resolved from cookies, and the `req.context.mcpx` stamp the draft guard
- * reads. Returns the scope the tools see.
+ * reads. Returns the env the tools see.
  */
 export const actAs = (
 	req: PayloadRequest,
 	options: NormalizedOptions,
 	user: McpxAuthResult["user"],
 	mcpx: McpxRequestContext,
-): McpxToolScope => {
+): McpxToolEnv => {
 	req.user = user;
 	req.context = { ...req.context, mcpx };
 
@@ -85,7 +85,7 @@ export const authenticateAs = async (
 	req: PayloadRequest,
 	options: NormalizedOptions,
 	auth: McpxAuthResult,
-): Promise<McpxToolScope> => {
+): Promise<McpxToolEnv> => {
 	req.user = auth.user;
 
 	const permissions = await getAccessResults({ req });
@@ -169,7 +169,7 @@ export const createMcpxHandler =
 			});
 		}
 
-		const scope = await authenticateAs(req, options, auth);
+		const env = await authenticateAs(req, options, auth);
 
 		let parsedBody: unknown;
 		try {
@@ -211,9 +211,9 @@ export const createMcpxHandler =
 			});
 		}
 
-		await prepareTools(scope, options);
+		await prepareTools(env, options);
 
-		const server = createMcpServer(scope, options);
+		const server = createMcpServer(env, options);
 
 		// No session id generator means stateless: one transport per request.
 		const transport = new WebStandardStreamableHTTPServerTransport({

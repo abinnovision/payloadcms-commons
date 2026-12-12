@@ -95,7 +95,7 @@ export interface McpxExposedEntity extends McpxEntityCapabilities {
 /**
  * The slugs a request may read, write, publish and delete.
  */
-export interface McpxScopeSlugs {
+export interface McpxToolSlugs {
 	readable: string[];
 	writable: string[];
 	publishable: string[];
@@ -105,11 +105,11 @@ export interface McpxScopeSlugs {
 /**
  * What a tool knows about the current request.
  */
-export interface McpxToolScope {
+export interface McpxToolEnv {
 	req: PayloadRequest;
 	capabilities: McpxResolvedCapabilities;
-	collections: McpxScopeSlugs;
-	globals: McpxScopeSlugs;
+	collections: McpxToolSlugs;
+	globals: McpxToolSlugs;
 	/**
 	 * `null` when localization is off.
 	 */
@@ -144,31 +144,31 @@ interface McpxToolBase<Shape extends z.ZodRawShape> {
 	/**
 	 * Built per request so it can state what this request's writes do.
 	 */
-	description: string | ((scope: McpxToolScope) => string);
+	description: string | ((env: McpxToolEnv) => string);
 	/**
 	 * Built per request, like `description`, when it is a function.
 	 */
 	annotations?:
-		ToolAnnotations | ((scope: McpxToolScope) => ToolAnnotations | undefined);
+		ToolAnnotations | ((env: McpxToolEnv) => ToolAnnotations | undefined);
 	/**
 	 * Awaited before every MCP request, ahead of `isEnabled`, `description`,
 	 * `annotations` and `inputSchema`, so a tool can load what they read. Must
 	 * be cheap once warm. A throw is logged and the request goes on, so handle
 	 * failures here. Tools sharing one function run it once per request.
 	 */
-	prepare?: (scope: McpxToolScope) => Promise<void>;
+	prepare?: (env: McpxToolEnv) => Promise<void>;
 	/**
 	 * A tool that is not enabled never appears in `tools/list`. Defaults to the
 	 * tool's own grant in the request's capabilities; defining it replaces that check rather
 	 * than adding to it.
 	 */
-	isEnabled?: (scope: McpxToolScope) => boolean;
+	isEnabled?: (env: McpxToolEnv) => boolean;
 	/**
 	 * Built per request so enums can be narrowed to what the request may touch.
 	 * Registered strictly either way: an unknown argument is rejected by name
 	 * instead of stripped.
 	 */
-	inputSchema?: Shape | ((scope: McpxToolScope) => z.ZodRawShape);
+	inputSchema?: Shape | ((env: McpxToolEnv) => z.ZodRawShape);
 }
 
 /**
@@ -176,9 +176,9 @@ interface McpxToolBase<Shape extends z.ZodRawShape> {
  */
 export interface McpxToolContext<Args> {
 	args: Args;
-	scope: McpxToolScope;
+	env: McpxToolEnv;
 	/**
-	 * Shorthand for `scope.req`.
+	 * Shorthand for `env.req`.
 	 */
 	req: PayloadRequest;
 	extra: McpxToolExtra;

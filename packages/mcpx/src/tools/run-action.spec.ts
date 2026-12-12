@@ -2,12 +2,12 @@ import { APIError } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runAction } from "./run-action.js";
-import { entity, scopeFor } from "../../test/builders/scope.js";
+import { entity, scopeFor } from "../../test/builders/env.js";
 import { isToolEnabled, toolInputSchema } from "../define-tool.js";
 import { parseResult } from "../result.js";
 
 import type { McpxAction } from "../action.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 
 const action = (overrides: Partial<McpxAction>): McpxAction => ({
 	kind: "collection",
@@ -34,7 +34,7 @@ const ACTIONS = [
 	}),
 ];
 
-const scopeWith = (capabilities: unknown): McpxToolScope =>
+const scopeWith = (capabilities: unknown): McpxToolEnv =>
 	scopeFor(
 		{
 			collections: [entity("posts"), entity("pages", { delete: true })],
@@ -44,11 +44,11 @@ const scopeWith = (capabilities: unknown): McpxToolScope =>
 		capabilities,
 	);
 
-const call = (scope: McpxToolScope, args: Record<string, unknown>) =>
+const call = (env: McpxToolEnv, args: Record<string, unknown>) =>
 	runAction.handler({
 		args: args as never,
-		scope,
-		req: scope.req,
+		env,
+		req: env.req,
 		extra: undefined as never,
 	});
 
@@ -115,16 +115,16 @@ describe("runAction", () => {
 	});
 
 	it("refuses a document action without id, and an id elsewhere", async () => {
-		const scope = scopeWith(WRITER);
+		const env = scopeWith(WRITER);
 
 		await expect(
-			call(scope, { collection: "posts", action: "translate" }),
+			call(env, { collection: "posts", action: "translate" }),
 		).rejects.toThrow('"id" is required');
 		await expect(
-			call(scope, { collection: "posts", action: "count", id: 1 }),
+			call(env, { collection: "posts", action: "count", id: 1 }),
 		).rejects.toThrow('"id" must be omitted');
 		await expect(
-			call(scope, { global: "settings", action: "rebuild", id: 1 }),
+			call(env, { global: "settings", action: "rebuild", id: 1 }),
 		).rejects.toThrow('"id" must be omitted');
 	});
 

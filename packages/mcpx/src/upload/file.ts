@@ -19,7 +19,7 @@ import type {
 	ResolvedEntity,
 } from "../entity.js";
 import type { UploadFile } from "../leases/grant.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { File, PayloadRequest, SanitizedConfig } from "payload";
 
@@ -59,15 +59,15 @@ export const uploadMaxBytes = (config: SanitizedConfig): number =>
  * The `upload.mimeTypes` of a collection this connection may send files to, or none.
  * Payload checks the content against them only where they are set.
  */
-const allowedMimeTypes = (scope: McpxToolScope, slug: string): string[] => {
-	if (!scope.uploads || !scope.collections.writable.includes(slug)) {
+const allowedMimeTypes = (env: McpxToolEnv, slug: string): string[] => {
+	if (!env.uploads || !env.collections.writable.includes(slug)) {
 		return [];
 	}
 
-	const entity = scope.exposure.collections.find(
+	const entity = env.exposure.collections.find(
 		(candidate) => candidate.slug === slug,
 	);
-	const config = scope.req.payload.collections[slug]?.config;
+	const config = env.req.payload.collections[slug]?.config;
 
 	return entity?.isUpload === true && Array.isArray(config?.upload.mimeTypes)
 		? config.upload.mimeTypes
@@ -78,30 +78,30 @@ const allowedMimeTypes = (scope: McpxToolScope, slug: string): string[] => {
  * Whether this connection may send a file to `slug`: a writable upload collection
  * that sets `upload.mimeTypes`.
  */
-export const acceptsFiles = (scope: McpxToolScope, slug: string): boolean =>
-	allowedMimeTypes(scope, slug).length > 0;
+export const acceptsFiles = (env: McpxToolEnv, slug: string): boolean =>
+	allowedMimeTypes(env, slug).length > 0;
 
 /**
  * The collections this connection may send files to.
  */
-export const fileSlugs = (scope: McpxToolScope): string[] =>
-	scope.collections.writable.filter((slug) => acceptsFiles(scope, slug));
+export const fileSlugs = (env: McpxToolEnv): string[] =>
+	env.collections.writable.filter((slug) => acceptsFiles(env, slug));
 
 /**
  * The `file` argument, present only when the connection may send a file somewhere.
  */
 export const fileShape = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	description: (slugs: string) => string,
 ): FileShape => {
-	const slugs = fileSlugs(scope);
+	const slugs = fileSlugs(env);
 
 	// Unchecked because the runtime shape varies, as with `widen`.
 	return (
 		slugs.length === 0
 			? {}
 			: {
-					file: fileSchema(uploadMaxBytes(scope.req.payload.config))
+					file: fileSchema(uploadMaxBytes(env.req.payload.config))
 						.optional()
 						.describe(description(slugs.join(", "))),
 				}
@@ -114,12 +114,12 @@ export const fileShape = (
  * type, so it is held to the same list as the content.
  */
 export const assertAcceptsFile = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	target: ResolvedEntity,
 	file: { mimeType: string },
 ): void => {
 	const mimeTypes =
-		target.kind === "global" ? [] : allowedMimeTypes(scope, target.slug);
+		target.kind === "global" ? [] : allowedMimeTypes(env, target.slug);
 
 	if (mimeTypes.length === 0) {
 		throw new APIError(
@@ -189,12 +189,12 @@ const sharesPublishedFile = async (
  * surface (hidden, disabled, virtual) is left to hooks that may fill it.
  */
 const isClientWritable = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	target: { entity: ResolvedCollection; data: object },
 	path: string,
 ): boolean => {
 	try {
-		const resolution = resolveDataPointer(scope.req.payload.config, {
+		const resolution = resolveDataPointer(env.req.payload.config, {
 			ref: target.entity,
 			doc: target.data,
 			pointer: path,
@@ -221,31 +221,31 @@ const isClientWritable = (
  * with every hook and the file.
  */
 export const fileWriteRefusal = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	target: { entity: ResolvedCollection; id?: DocumentId; data: object },
 ): Promise<CallToolResult | undefined> => {
 	const { entity, id } = target;
 
-	if (id !== undefined && (await sharesPublishedFile(scope.req, entity, id))) {
+	if (id !== undefined && (await sharesPublishedFile(env.req, entity, id))) {
 		return errorResult(
 			"The file was not replaced: the latest draft still uses the published file, which the replace would delete. Publish or discard the draft first.",
 		);
 	}
 
 	if (
-		uploadedFile(scope.req) !== undefined ||
+		uploadedFile(env.req) !== undefined ||
 		(hasDraftsEnabled(entity.config) &&
 			!hasDraftValidationEnabled(entity.config))
 	) {
 		return undefined;
 	}
 
-	const { blockers: found } = await collectPublishBlockers(scope.req, {
+	const { blockers: found } = await collectPublishBlockers(env.req, {
 		doc: { ...target.data, ...(id === undefined ? {} : { id }) },
 		entity,
 	});
 	const blockers = found.filter((blocker) =>
-		isClientWritable(scope, target, blocker.path),
+		isClientWritable(env, target, blocker.path),
 	);
 
 	return blockers.length === 0
@@ -268,10 +268,10 @@ const handoffUrl = (req: PayloadRequest, path: "file" | "upload"): string => {
  * is written: the PUT runs the same call again with the bytes attached.
  */
 export const uploadHandoff = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	call: { tool: string; args: Record<string, unknown> & { file: UploadFile } },
 ): Promise<CallToolResult> => {
-	const { req } = scope;
+	const { req } = env;
 	const { payload } = req;
 	const { slug, ...owner } = leaseContext(req);
 	// Before the grant, so a URL that fails to build leaves none behind.
@@ -305,14 +305,13 @@ export const uploadHandoff = async (
  * with its own top-level `download` field is left out, since the handoff
  * would overwrite it in the result.
  */
-export const downloadSlugs = (scope: McpxToolScope): string[] =>
-	scope.uploads
-		? scope.collections.readable.filter(
+export const downloadSlugs = (env: McpxToolEnv): string[] =>
+	env.uploads
+		? env.collections.readable.filter(
 				(slug) =>
-					scope.exposure.collections.find(
-						(candidate) => candidate.slug === slug,
-					)?.isUpload === true &&
-					!scope.req.payload.collections[slug]?.config.flattenedFields.some(
+					env.exposure.collections.find((candidate) => candidate.slug === slug)
+						?.isUpload === true &&
+					!env.req.payload.collections[slug]?.config.flattenedFields.some(
 						(field) => field.name === "download",
 					),
 			)
@@ -323,7 +322,7 @@ export const downloadSlugs = (scope: McpxToolScope): string[] =>
  * GET it.
  */
 export const downloadHandoff = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	target: {
 		collection: string;
 		id: DocumentId;
@@ -331,7 +330,7 @@ export const downloadHandoff = async (
 		locale: null | string;
 	},
 ): Promise<Record<string, unknown>> => {
-	const { req } = scope;
+	const { req } = env;
 	const { slug, ...owner } = leaseContext(req);
 	const url = handoffUrl(req, "file");
 	const { id, exp } = await issueGrant(req.payload, slug, {

@@ -622,10 +622,10 @@ mcpxPlugin({
 });
 ```
 
-### Custom tools: `McpxToolScope`
+### Custom tools: `McpxToolEnv`
 
 The slugs sit under `collections` and `globals`, and the locale settings under `localization`,
-which is `null` when localization is off. `McpxScopeSlugs` types the slug groups.
+which is `null` when localization is off. `McpxToolSlugs` types the slug groups.
 
 ```ts
 // before
@@ -648,7 +648,7 @@ Declare that shape where you need it.
 ### Custom tools: `mcpxReadRequest`
 
 A read on `req` populates relations into every collection the user may read. Pass
-`mcpxReadRequest(scope)` as `req` on reads to populate only into collections the key may read; see
+`mcpxReadRequest(env)` as `req` on reads to populate only into collections the key may read; see
 [custom-tools.md](./custom-tools.md#reads). Keep `req` on writes.
 
 ### Relation filters

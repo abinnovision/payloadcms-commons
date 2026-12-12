@@ -2,7 +2,7 @@ import { resolveCapabilities } from "../../src/capabilities.js";
 import { buildScope } from "../../src/endpoint/handler.js";
 
 import type { NormalizedOptions } from "../../src/options.js";
-import type { McpxExposedEntity, McpxToolScope } from "../../src/types.js";
+import type { McpxExposedEntity, McpxToolEnv } from "../../src/types.js";
 import type { PayloadRequest, SanitizedConfig } from "payload";
 
 /**
@@ -33,7 +33,7 @@ export const scopeFor = (
 	options: Partial<NormalizedOptions>,
 	keyCapabilities: unknown,
 	config?: SanitizedConfig,
-): McpxToolScope => {
+): McpxToolEnv => {
 	const resolved = {
 		collections: [],
 		globals: [],

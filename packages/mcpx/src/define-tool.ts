@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { McpxAnyTool, McpxTool, McpxToolScope } from "./types.js";
+import type { McpxAnyTool, McpxTool, McpxToolEnv } from "./types.js";
 
 /**
  * Fixed shape; arguments inferred from it.
@@ -15,7 +15,7 @@ export function defineMcpxTool<Shape extends z.ZodRawShape>(
  */
 export function defineMcpxTool<Shape extends z.ZodRawShape>(
 	tool: McpxTool<Shape> & {
-		inputSchema: (scope: McpxToolScope) => Shape;
+		inputSchema: (env: McpxToolEnv) => Shape;
 	},
 ): McpxAnyTool;
 /**
@@ -24,7 +24,7 @@ export function defineMcpxTool<Shape extends z.ZodRawShape>(
  */
 export function defineMcpxTool<Args>(
 	tool: McpxTool<z.ZodRawShape, Args> & {
-		inputSchema: (scope: McpxToolScope) => z.ZodRawShape;
+		inputSchema: (env: McpxToolEnv) => z.ZodRawShape;
 	},
 ): McpxAnyTool;
 export function defineMcpxTool(tool: McpxAnyTool): McpxAnyTool {
@@ -36,21 +36,18 @@ export function defineMcpxTool(tool: McpxAnyTool): McpxAnyTool {
  */
 export const toolInputSchema = (
 	tool: McpxAnyTool,
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 ): z.ZodObject =>
 	z.strictObject(
 		typeof tool.inputSchema === "function"
-			? tool.inputSchema(scope)
+			? tool.inputSchema(env)
 			: (tool.inputSchema ?? {}),
 	);
 
 /**
  * A tool that does not decide for itself is gated by its own grant in the preset.
  */
-export const isToolEnabled = (
-	tool: McpxAnyTool,
-	scope: McpxToolScope,
-): boolean =>
+export const isToolEnabled = (tool: McpxAnyTool, env: McpxToolEnv): boolean =>
 	tool.isEnabled
-		? tool.isEnabled(scope)
-		: scope.capabilities.tools[tool.name] === true;
+		? tool.isEnabled(env)
+		: env.capabilities.tools[tool.name] === true;

@@ -24,21 +24,21 @@ import {
 import { stripRowIds } from "../write/row-ids.js";
 
 import type { DocumentId } from "../entity.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 
 // Names the writable slugs this tool leaves out, so the gap reads as intent.
-const uploadSentence = (scope: McpxToolScope): string => {
-	const slugs = patchOnlySlugs(scope);
+const uploadSentence = (env: McpxToolEnv): string => {
+	const slugs = patchOnlySlugs(env);
 
 	return slugs.length === 0
 		? ""
 		: ` Documents in ${slugs.join(", ")} are files and cannot be created here. Upload the file in the admin panel, then edit its fields with patchDocument.`;
 };
 
-const DESCRIPTION = (scope: McpxToolScope): string =>
+const DESCRIPTION = (env: McpxToolEnv): string =>
 	`Creates a document in a collection. Use it only when the document does not exist yet. Returns "id", "status", "updatedAt" and, if any, "publishBlockers". "publishBlockersUnavailable" means that check failed. "data" may leave required fields empty for patchDocument to fill later, except in a collection whose listCapabilities entry has "draftValidation" true or "drafts" false. A field describeSchema does not list is refused, and "id" is always assigned. The response links the document with "adminUrl" and "previewUrl".
 
-${liveWriteSentence(scope, "create")}${uploadSentence(scope)}`;
+${liveWriteSentence(env, "create")}${uploadSentence(env)}`;
 
 /**
  * Collection-only, because a global always exists. A create in an upload
@@ -60,10 +60,10 @@ export const createDocument = defineMcpxTool({
 		idempotentHint: false,
 		openWorldHint: false,
 	},
-	isEnabled: (scope) => slugsFor(scope, "create").collections.length > 0,
-	inputSchema: (scope) => ({
-		collection: stringEnum(slugsFor(scope, "create").collections),
-		...localeShape(scope, {
+	isEnabled: (env) => slugsFor(env, "create").collections.length > 0,
+	inputSchema: (env) => ({
+		collection: stringEnum(slugsFor(env, "create").collections),
+		...localeShape(env, {
 			required: true,
 			description: 'Locale of the localized fields in "data".',
 		}),
@@ -71,22 +71,22 @@ export const createDocument = defineMcpxTool({
 			.record(z.string(), z.unknown())
 			.describe('Field values by name, e.g. {"title":"Home","slug":"home"}.'),
 		...fileShape(
-			scope,
+			env,
 			(slugs) =>
 				`Required in ${slugs}. The call returns an "upload" for the bytes instead of writing.`,
 		),
 	}),
-	handler: async ({ args, scope }) => {
-		const target = resolveCollection(scope, args.collection, "create");
+	handler: async ({ args, env }) => {
+		const target = resolveCollection(env, args.collection, "create");
 
-		const { payload } = scope.req;
-		const locale = localeOf(scope, args.locale);
+		const { payload } = env.req;
+		const locale = localeOf(env, args.locale);
 		const { file } = args;
 
 		if (file !== undefined) {
-			assertAcceptsFile(scope, target, file);
+			assertAcceptsFile(env, target, file);
 		} else if (
-			scope.exposure.collections.some(
+			env.exposure.collections.some(
 				(entity) => entity.slug === target.slug && entity.isUpload,
 			)
 		) {
@@ -120,10 +120,10 @@ export const createDocument = defineMcpxTool({
 			return errorResult("Nothing was created.", { problems });
 		}
 
-		const bytes = uploadedFile(scope.req);
+		const bytes = uploadedFile(env.req);
 
 		if (file !== undefined) {
-			const refusal = await fileWriteRefusal(scope, {
+			const refusal = await fileWriteRefusal(env, {
 				entity: target,
 				data: args.data,
 			});
@@ -133,7 +133,7 @@ export const createDocument = defineMcpxTool({
 			}
 
 			if (!bytes) {
-				return await uploadHandoff(scope, {
+				return await uploadHandoff(env, {
 					tool: "createDocument",
 					args: { ...args, file },
 				});
@@ -146,11 +146,11 @@ export const createDocument = defineMcpxTool({
 			depth: 0,
 			draft: true,
 			overrideAccess: false,
-			req: scope.req,
+			req: env.req,
 			...definedProps({ locale, file: bytes }),
 		})) as Record<string, unknown>;
 
-		return await writtenResult(scope, {
+		return await writtenResult(env, {
 			target: { ...target, id: created["id"] as DocumentId },
 			locale,
 		});

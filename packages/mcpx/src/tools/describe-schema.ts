@@ -22,7 +22,7 @@ import {
 	SchemaError,
 } from "../schema/index.js";
 
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 import type { PayloadRequest } from "payload";
 
 // Payload 4 only: Payload 3 exports `payload/internal` without this helper.
@@ -54,9 +54,9 @@ const PATHS_LIMIT = 400;
 type ActionShape = { action: z.ZodOptional<ReturnType<typeof stringEnum>> };
 
 // Only where the request may run an action.
-const actionShape = (scope: McpxToolScope): ActionShape => {
+const actionShape = (env: McpxToolEnv): ActionShape => {
 	const names = [
-		...new Set(reachableActions(scope).map((action) => action.name)),
+		...new Set(reachableActions(env).map((action) => action.name)),
 	];
 
 	return names.length === 0
@@ -77,14 +77,12 @@ const actionShape = (scope: McpxToolScope): ActionShape => {
  */
 export const describeSchema = defineMcpxTool({
 	name: "describeSchema",
-	description: (scope) =>
-		reachableActions(scope).length > 0
-			? `${DESCRIPTION}${ACTIONS}`
-			: DESCRIPTION,
+	description: (env) =>
+		reachableActions(env).length > 0 ? `${DESCRIPTION}${ACTIONS}` : DESCRIPTION,
 	annotations: { readOnlyHint: true, openWorldHint: false },
-	isEnabled: (scope) => reaches(scope, "read"),
-	inputSchema: (scope) => ({
-		...entityShape(scope, "read", 'Instead of "collection".'),
+	isEnabled: (env) => reaches(env, "read"),
+	inputSchema: (env) => ({
+		...entityShape(env, "read", 'Instead of "collection".'),
 		paths: z
 			.array(z.string())
 			.max(PATHS_LIMIT)
@@ -96,17 +94,17 @@ export const describeSchema = defineMcpxTool({
 			.describe(
 				'Return the top-level node and every node below it in one response, instead of "paths".',
 			),
-		...actionShape(scope),
+		...actionShape(env),
 	}),
-	handler: async ({ args, scope }) => {
-		const ref = resolveEntity(scope, args, "read");
+	handler: async ({ args, env }) => {
+		const ref = resolveEntity(env, args, "read");
 
 		if (args.action !== undefined) {
 			if (args.paths !== undefined || args.expand !== undefined) {
 				throw new APIError('Pass "action" without "paths" or "expand".', 400);
 			}
 
-			const action = reachableActions(scope).find(
+			const action = reachableActions(env).find(
 				(candidate) =>
 					candidate.kind === ref.kind &&
 					candidate.slug === ref.slug &&
@@ -124,12 +122,12 @@ export const describeSchema = defineMcpxTool({
 				[ref.kind]: ref.slug,
 				action: action.name,
 				scope: action.scope,
-				fields: describeFields(action.fields, translatorFor(scope.req.i18n)),
+				fields: describeFields(action.fields, translatorFor(env.req.i18n)),
 			});
 		}
 
-		const { config } = scope.req.payload;
-		const describeNode = nodeDescriber(translatorFor(scope.req.i18n));
+		const { config } = env.req.payload;
+		const describeNode = nodeDescriber(translatorFor(env.req.i18n));
 		const expanded =
 			args.expand === true ? reachableSchemaPaths(config, ref) : undefined;
 
@@ -144,7 +142,7 @@ export const describeSchema = defineMcpxTool({
 			? await getLLMInstructions?.({
 					slug: ref.slug,
 					type: ref.kind,
-					req: scope.req,
+					req: env.req,
 				})
 			: undefined;
 
@@ -170,7 +168,7 @@ export const describeSchema = defineMcpxTool({
 
 		// One root cause usually fails every path, so it is logged once.
 		if (failures.length > 0) {
-			scope.req.payload.logger.error({
+			env.req.payload.logger.error({
 				err: failures[0],
 				msg: `[payloadcms-mcpx] Describing ${String(failures.length)} schema paths failed.`,
 			});

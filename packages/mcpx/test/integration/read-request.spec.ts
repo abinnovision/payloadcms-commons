@@ -22,14 +22,14 @@ const readCasefile = defineMcpxTool({
 	name: "readCasefile",
 	description: "Reads a casefile with its dossier populated.",
 	inputSchema: { id: z.union([z.string(), z.number()]) },
-	handler: async ({ args, scope }) =>
+	handler: async ({ args, env }) =>
 		jsonResult(
-			await scope.req.payload.findByID({
+			await env.req.payload.findByID({
 				collection: "casefiles" as never,
 				id: args.id,
 				depth: 1,
 				overrideAccess: false,
-				req: mcpxReadRequest(scope),
+				req: mcpxReadRequest(env),
 			}),
 		),
 });

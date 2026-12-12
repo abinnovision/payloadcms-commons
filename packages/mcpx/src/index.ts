@@ -22,9 +22,9 @@ export type {
 	McpxPreset,
 	McpxRequestContext,
 	McpxResolvedCapabilities,
-	McpxScopeSlugs,
+	McpxToolSlugs,
 	McpxTool,
 	McpxToolContext,
 	McpxToolExtra,
-	McpxToolScope,
+	McpxToolEnv,
 } from "./types.js";

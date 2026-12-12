@@ -36,7 +36,7 @@ import { downloadHandoff, downloadSlugs } from "../upload/file.js";
 
 import type { DocumentId, ResolvedEntity } from "../entity.js";
 import type { VersionRead } from "./versions.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 const OUTLINE_ERROR =
@@ -50,7 +50,7 @@ const DESCRIPTION = `Reads one document or global, or with "path" only the value
 
 // Refuses `versionId` and `diffFrom` where they cannot apply.
 const assertVersionArgs = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	target: ResolvedEntity,
 	args: {
 		draft?: boolean | undefined;
@@ -63,7 +63,7 @@ const assertVersionArgs = (
 		return;
 	}
 
-	const { collections, globals } = slugsFor(scope, "versions");
+	const { collections, globals } = slugsFor(env, "versions");
 	const versioned = target.kind === "collection" ? collections : globals;
 
 	if (!versioned.includes(target.slug)) {
@@ -83,7 +83,7 @@ const assertVersionArgs = (
 };
 
 const diffResult = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	read: VersionRead,
 	diff: {
 		from: DocumentId;
@@ -94,8 +94,8 @@ const diffResult = async (
 ): Promise<CallToolResult> => {
 	const from =
 		diff.from === "published"
-			? await loadPublished(scope, read)
-			: await loadVersion(scope, read, diff.from);
+			? await loadPublished(env, read)
+			: await loadVersion(env, read, diff.from);
 
 	if (!from) {
 		return errorResult(
@@ -123,8 +123,8 @@ type VersionShape = {
  * Left out for a request that reaches no entity with exposed versions, so the
  * client is never offered what the refusal would answer.
  */
-const versionShape = (scope: McpxToolScope): VersionShape => {
-	if (!reaches(scope, "versions")) {
+const versionShape = (env: McpxToolEnv): VersionShape => {
+	if (!reaches(env, "versions")) {
 		return widen<VersionShape>({});
 	}
 
@@ -146,8 +146,8 @@ type DownloadShape = {
 };
 
 // Left out for a request that can download no file.
-const downloadShape = (scope: McpxToolScope): DownloadShape => {
-	const slugs = downloadSlugs(scope);
+const downloadShape = (env: McpxToolEnv): DownloadShape => {
+	const slugs = downloadSlugs(env);
 
 	return widen<DownloadShape>(
 		slugs.length === 0
@@ -165,7 +165,7 @@ const downloadShape = (scope: McpxToolScope): DownloadShape => {
 
 // Refuses `download` where it cannot apply.
 const assertDownloadArgs = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	target: ResolvedEntity,
 	args: {
 		path?: string | undefined;
@@ -173,7 +173,7 @@ const assertDownloadArgs = (
 		diffFrom?: DocumentId | undefined;
 	},
 ): void => {
-	if (target.kind === "global" || !downloadSlugs(scope).includes(target.slug)) {
+	if (target.kind === "global" || !downloadSlugs(env).includes(target.slug)) {
 		throw new APIError(`"${target.slug}" has no file to download.`, 400);
 	}
 
@@ -191,12 +191,12 @@ const assertDownloadArgs = (
 
 // The document with a handoff for its file, or a refusal when it has none.
 const withDownload = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	doc: Record<string, unknown>,
 	target: Parameters<typeof downloadHandoff>[1],
 ): Promise<CallToolResult> =>
 	typeof doc["filename"] === "string"
-		? jsonResult({ ...doc, download: await downloadHandoff(scope, target) })
+		? jsonResult({ ...doc, download: await downloadHandoff(env, target) })
 		: errorResult("This document has no file to download.");
 
 /**
@@ -206,20 +206,20 @@ const withDownload = async (
  */
 export const getDocument = defineMcpxTool({
 	name: "getDocument",
-	description: (scope) =>
-		reaches(scope, "versions") ? DESCRIPTION + VERSION_PARAGRAPH : DESCRIPTION,
+	description: (env) =>
+		reaches(env, "versions") ? DESCRIPTION + VERSION_PARAGRAPH : DESCRIPTION,
 	annotations: { readOnlyHint: true, openWorldHint: false },
-	isEnabled: (scope) => reaches(scope, "read"),
-	inputSchema: (scope) => ({
-		...entityShape(scope, "read"),
-		...idShape(scope, "read"),
+	isEnabled: (env) => reaches(env, "read"),
+	inputSchema: (env) => ({
+		...entityShape(env, "read"),
+		...idShape(env, "read"),
 		path: z
 			.string()
 			.regex(JSON_POINTER_PATTERN)
 			.optional()
 			.describe('e.g. "/layout/sections/0".'),
-		...depthShape(scope),
-		...localeShape(scope, {
+		...depthShape(env),
+		...localeShape(env, {
 			required: false,
 			description: READ_LOCALE_DESCRIPTION,
 		}),
@@ -233,16 +233,16 @@ export const getDocument = defineMcpxTool({
 			.describe(
 				'With "path" at a rich text field: list each node\'s pointer, type, "version" and text.',
 			),
-		...versionShape(scope),
-		...downloadShape(scope),
+		...versionShape(env),
+		...downloadShape(env),
 	}),
-	handler: async ({ args, scope }) => {
-		const target = resolveDocument(scope, args, "read");
+	handler: async ({ args, env }) => {
+		const target = resolveDocument(env, args, "read");
 
-		assertVersionArgs(scope, target, args);
+		assertVersionArgs(env, target, args);
 
 		if (args.download) {
-			assertDownloadArgs(scope, target, args);
+			assertDownloadArgs(env, target, args);
 		}
 
 		const prototyped = args.path
@@ -264,12 +264,12 @@ export const getDocument = defineMcpxTool({
 		const read = {
 			target,
 			depth: args.depth ?? 0,
-			locale: localeOf(scope, args.locale),
+			locale: localeOf(env, args.locale),
 		};
 		const doc =
 			args.versionId === undefined
-				? await readLive(scope, read, { draft: args.draft ?? true })
-				: (await loadVersion(scope, read, args.versionId))?.version;
+				? await readLive(env, read, { draft: args.draft ?? true })
+				: (await loadVersion(env, read, args.versionId))?.version;
 
 		if (!doc) {
 			return errorResult(`Version "${String(args.versionId)}" not found.`);
@@ -277,7 +277,7 @@ export const getDocument = defineMcpxTool({
 
 		if (args.diffFrom !== undefined) {
 			return await diffResult(
-				scope,
+				env,
 				read,
 				{ from: args.diffFrom, to: args.versionId, pointer },
 				doc,
@@ -290,7 +290,7 @@ export const getDocument = defineMcpxTool({
 			}
 
 			return args.download && args.id !== undefined
-				? await withDownload(scope, doc, {
+				? await withDownload(env, doc, {
 						collection: target.slug,
 						id: args.id,
 						draft: args.draft ?? true,
@@ -317,7 +317,7 @@ export const getDocument = defineMcpxTool({
 		let resolution;
 
 		try {
-			resolution = resolveDataPointer(scope.req.payload.config, {
+			resolution = resolveDataPointer(env.req.payload.config, {
 				doc,
 				pointer: path,
 				ref: target,

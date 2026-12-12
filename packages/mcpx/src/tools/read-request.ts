@@ -4,7 +4,7 @@ import {
 	isolateObjectProperty,
 } from "payload";
 
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 import type { PayloadRequest, TypeWithID } from "payload";
 
 /*
@@ -40,8 +40,8 @@ const LOADER_KEY = ((): { slug: number; id: number } => {
  * every depth, through a data loader of its own. A refused relation resolves to
  * its id. Each call returns a fresh request.
  */
-export const mcpxReadRequest = (scope: McpxToolScope): PayloadRequest => {
-	const req = isolateObjectProperty(scope.req, "payloadDataLoader");
+export const mcpxReadRequest = (env: McpxToolEnv): PayloadRequest => {
+	const req = isolateObjectProperty(env.req, "payloadDataLoader");
 	const loader = getDataLoader(req);
 	const load = loader.load.bind(loader);
 
@@ -50,7 +50,7 @@ export const mcpxReadRequest = (scope: McpxToolScope): PayloadRequest => {
 		const collection = parts[LOADER_KEY.slug];
 
 		return typeof collection === "string" &&
-			scope.collections.readable.includes(collection)
+			env.collections.readable.includes(collection)
 			? load(key)
 			: Promise.resolve(parts[LOADER_KEY.id] as TypeWithID);
 	};

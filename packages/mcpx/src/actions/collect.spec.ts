@@ -2,7 +2,7 @@ import { InvalidConfiguration } from "payload";
 import { describe, expect, it } from "vitest";
 
 import { collectActions } from "./collect.js";
-import { entity } from "../../test/builders/scope.js";
+import { entity } from "../../test/builders/env.js";
 
 import type { McpxActionMeta } from "../action.js";
 import type { Endpoint, Field, SanitizedConfig } from "payload";

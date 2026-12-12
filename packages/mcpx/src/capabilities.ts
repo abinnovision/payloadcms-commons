@@ -7,7 +7,7 @@ import type {
 	McpxEntityCapabilities,
 	McpxExposedEntity,
 	McpxResolvedCapabilities,
-	McpxScopeSlugs,
+	McpxToolSlugs,
 } from "./types.js";
 
 /*
@@ -272,7 +272,7 @@ export const presetChoices = (
  */
 export const scopeSlugs = (
 	entries: Record<string, McpxEntityCapabilities>,
-): McpxScopeSlugs => {
+): McpxToolSlugs => {
 	const slugsWith = (operation: CapabilityOperation): string[] =>
 		Object.entries(entries)
 			.filter(([, value]) => value[operation])

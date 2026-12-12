@@ -12,25 +12,25 @@ import { defineMcpxTool } from "../define-tool.js";
 import { withDuplicateIntent } from "../write/publish-intent.js";
 
 import type { DocumentId } from "../entity.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 
 /*
  * Upload collections are left out because Payload copies the file by fetching
  * it, which bypasses the upload grant.
  */
-const duplicableSlugs = (scope: McpxToolScope): string[] =>
-	slugsFor(scope, "create").collections.filter(
+const duplicableSlugs = (env: McpxToolEnv): string[] =>
+	slugsFor(env, "create").collections.filter(
 		(slug) =>
-			scope.req.payload.collections[slug]?.config.disableDuplicate !== true &&
-			!scope.exposure.collections.some(
+			env.req.payload.collections[slug]?.config.disableDuplicate !== true &&
+			!env.exposure.collections.some(
 				(entity) => entity.slug === slug && entity.isUpload,
 			),
 	);
 
-const DESCRIPTION = (scope: McpxToolScope): string =>
+const DESCRIPTION = (env: McpxToolEnv): string =>
 	`Copies a document into a new one in the same collection. Use it instead of getDocument and createDocument to copy a document. It copies the latest version, the draft if there is one, in every locale. Unique text fields get " - Copy" appended. Returns the same fields as createDocument. To rename the copy, call patchDocument with the returned "updatedAt".
 
-${liveWriteSentence(scope, "create")}`;
+${liveWriteSentence(env, "create")}`;
 
 /**
  * Wraps Payload's duplicate, which checks read access on the source and create
@@ -45,19 +45,19 @@ export const duplicateDocument = defineMcpxTool({
 		idempotentHint: false,
 		openWorldHint: false,
 	},
-	isEnabled: (scope) => duplicableSlugs(scope).length > 0,
-	inputSchema: (scope) => ({
-		collection: stringEnum(duplicableSlugs(scope)),
+	isEnabled: (env) => duplicableSlugs(env).length > 0,
+	inputSchema: (env) => ({
+		collection: stringEnum(duplicableSlugs(env)),
 		id: idSchema,
 	}),
-	handler: async ({ args, scope }) => {
-		const target = resolveCollection(scope, args.collection, "create");
+	handler: async ({ args, env }) => {
+		const target = resolveCollection(env, args.collection, "create");
 
-		if (!duplicableSlugs(scope).includes(target.slug)) {
-			throw new Forbidden(scope.req.t);
+		if (!duplicableSlugs(env).includes(target.slug)) {
+			throw new Forbidden(env.req.t);
 		}
 
-		const created = (await scope.req.payload.duplicate({
+		const created = (await env.req.payload.duplicate({
 			collection: target.slug,
 			id: args.id,
 			// Lets the draft guard keep the source id, which it strips otherwise.
@@ -65,12 +65,12 @@ export const duplicateDocument = defineMcpxTool({
 			depth: 0,
 			draft: true,
 			overrideAccess: false,
-			req: scope.req,
+			req: env.req,
 		})) as Record<string, unknown>;
 
-		return await writtenResult(scope, {
+		return await writtenResult(env, {
 			target: { ...target, id: created["id"] as DocumentId },
-			locale: localeOf(scope, undefined),
+			locale: localeOf(env, undefined),
 		});
 	},
 });

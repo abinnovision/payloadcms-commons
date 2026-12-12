@@ -13,7 +13,7 @@ import {
 } from "vitest";
 
 import { mcpxUpstream } from "./index.js";
-import { scopeFor } from "../../test/builders/scope.js";
+import { scopeFor } from "../../test/builders/env.js";
 import {
 	NOTES_TOOLS,
 	serveNotesUpstream,
@@ -96,12 +96,12 @@ const connect = async (
 			},
 		},
 	} as unknown as PayloadRequest;
-	const scope = scopeFor(options, {
+	const env = scopeFor(options, {
 		tools: Object.fromEntries(granted.map((name) => [name, true])),
 	});
-	await prepareTools({ ...scope, req }, options);
+	await prepareTools({ ...env, req }, options);
 
-	const server = createMcpServer({ ...scope, req }, options);
+	const server = createMcpServer({ ...env, req }, options);
 	const client = new Client({ name: "test", version: "0" });
 	const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
 

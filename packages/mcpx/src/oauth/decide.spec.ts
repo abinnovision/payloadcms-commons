@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseDecision } from "./decide.js";
-import { entity } from "../../test/builders/scope.js";
+import { entity } from "../../test/builders/env.js";
 
 import type { NormalizedOptions } from "../options.js";
 

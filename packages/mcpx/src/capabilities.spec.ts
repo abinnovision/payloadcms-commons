@@ -7,7 +7,7 @@ import {
 	scopeSlugs,
 	storedCapabilities,
 } from "./capabilities.js";
-import { entity } from "../test/builders/scope.js";
+import { entity } from "../test/builders/env.js";
 
 import type { NormalizedOptions } from "./options.js";
 

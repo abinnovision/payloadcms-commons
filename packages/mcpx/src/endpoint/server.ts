@@ -8,26 +8,26 @@ import { fileSlugs } from "../upload/file.js";
 import { MCPX_REPOSITORY_URL } from "../version.js";
 
 import type { NormalizedOptions } from "../options.js";
-import type { McpxAnyTool, McpxToolExtra, McpxToolScope } from "../types.js";
+import type { McpxAnyTool, McpxToolExtra, McpxToolEnv } from "../types.js";
 import type {
 	CallToolResult,
 	ToolAnnotations,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { PayloadRequest } from "payload";
 
-// May be built from the scope, to name the entities this connection writes live.
-const toolDescription = (tool: McpxAnyTool, scope: McpxToolScope): string =>
+// May be built from the env, to name the entities this connection writes live.
+const toolDescription = (tool: McpxAnyTool, env: McpxToolEnv): string =>
 	typeof tool.description === "function"
-		? tool.description(scope)
+		? tool.description(env)
 		: tool.description;
 
-// Like the description, may be built from the scope.
+// Like the description, may be built from the env.
 const toolAnnotations = (
 	tool: McpxAnyTool,
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 ): ToolAnnotations | undefined =>
 	typeof tool.annotations === "function"
-		? tool.annotations(scope)
+		? tool.annotations(env)
 		: tool.annotations;
 
 /**
@@ -35,7 +35,7 @@ const toolAnnotations = (
  * and skipped, so one broken tool cannot take the endpoint down.
  */
 export const prepareTools = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	options: NormalizedOptions,
 ): Promise<void> => {
 	const prepares = new Set(options.tools.map((tool) => tool.prepare));
@@ -43,9 +43,9 @@ export const prepareTools = async (
 	await Promise.all(
 		[...prepares].map(async (prepare) => {
 			try {
-				await prepare?.(scope);
+				await prepare?.(env);
 			} catch (error) {
-				scope.req.payload.logger.error({
+				env.req.payload.logger.error({
 					err: error,
 					msg: "[payloadcms-mcpx] Tool prepare failed.",
 				});
@@ -61,12 +61,23 @@ export const prepareTools = async (
 export const runTool = async (
 	tool: McpxAnyTool,
 	args: unknown,
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	req: PayloadRequest,
 	extra: McpxToolExtra,
 ): Promise<CallToolResult> => {
 	try {
-		return await tool.handler({ args: args as never, scope, req, extra });
+		const ctx = { args: args as never, env, req, extra };
+		// Fails 2.x handlers that still read `scope`; stays out of spreads and JSON.
+		Object.defineProperty(ctx, "scope", {
+			get() {
+				throw new Error(
+					"[payloadcms-mcpx] The handler argument scope was renamed to env.",
+				);
+			},
+			enumerable: false,
+		});
+
+		return await tool.handler(ctx);
 	} catch (error) {
 		return toToolError(error, req.payload.logger);
 	}
@@ -107,13 +118,13 @@ const DRAFTS_ONLY = "Every write is saved as a draft.";
 /**
  * The workflow for the tools this connection has, and what its writes reach.
  */
-const serverInstructions = (scope: McpxToolScope): string => {
+const serverInstructions = (env: McpxToolEnv): string => {
 	const enabled = new Set(
-		BUILTIN_TOOLS.filter((tool) => isToolEnabled(tool, scope)).map(
+		BUILTIN_TOOLS.filter((tool) => isToolEnabled(tool, env)).map(
 			(tool) => tool.name,
 		),
 	);
-	const uploads = fileSlugs(scope).length > 0;
+	const uploads = fileSlugs(env).length > 0;
 	const steps = WORKFLOW.flatMap((step) => {
 		const present = step.tools.filter((name) => enabled.has(name));
 
@@ -129,7 +140,7 @@ const serverInstructions = (scope: McpxToolScope): string => {
 		? ""
 		: " This connection cannot publish. A person publishes drafts in the admin panel.";
 	const drafts =
-		liveWriteSlugs(scope, "write").length === 0 ? DRAFTS_ONLY : DRAFTS;
+		liveWriteSlugs(env, "write").length === 0 ? DRAFTS_ONLY : DRAFTS;
 	const writes = enabled.has("patchDocument")
 		? `\n\n${drafts}${publishing}`
 		: "";
@@ -146,10 +157,10 @@ const serverInstructions = (scope: McpxToolScope): string => {
  * so a failed call cannot roll back a write another call reported as done.
  */
 export const createMcpServer = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	options: NormalizedOptions,
 ): McpServer => {
-	const { req } = scope;
+	const { req } = env;
 	let queue: Promise<unknown> = Promise.resolve();
 
 	const server = new McpServer(
@@ -159,28 +170,28 @@ export const createMcpServer = (
 			...(options.diagnostics ? { websiteUrl: MCPX_REPOSITORY_URL } : {}),
 		},
 		{
-			instructions: serverInstructions(scope),
+			instructions: serverInstructions(env),
 		},
 	);
 
 	for (const tool of [...BUILTIN_TOOLS, ...options.tools]) {
-		if (!isToolEnabled(tool, scope)) {
+		if (!isToolEnabled(tool, env)) {
 			continue;
 		}
 
-		const annotations = toolAnnotations(tool, scope);
+		const annotations = toolAnnotations(tool, env);
 
 		server.registerTool(
 			tool.name,
 			{
-				description: toolDescription(tool, scope),
-				inputSchema: toolInputSchema(tool, scope),
+				description: toolDescription(tool, env),
+				inputSchema: toolInputSchema(tool, env),
 				...(annotations ? { annotations } : {}),
 			},
 			(args, extra): Promise<CallToolResult> => {
 				const result = queue.then(
 					async (): Promise<CallToolResult> =>
-						await runTool(tool, args, scope, req, extra),
+						await runTool(tool, args, env, req, extra),
 				);
 
 				queue = result.catch(() => undefined);

@@ -3,8 +3,8 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { createMcpServer, prepareTools } from "./server.js";
-import { scopeFor } from "../../test/builders/scope.js";
+import { createMcpServer, prepareTools, runTool } from "./server.js";
+import { scopeFor } from "../../test/builders/env.js";
 import {
 	media,
 	pages,
@@ -19,7 +19,7 @@ import { normalizeOptions } from "../options.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
 
 import type { NormalizedOptions } from "../options.js";
-import type { McpxAnyTool, McpxToolScope } from "../types.js";
+import type { McpxAnyTool, McpxToolEnv } from "../types.js";
 import type { Config, PayloadRequest, SanitizedConfig } from "payload";
 
 const FULL_KEY = {
@@ -46,14 +46,14 @@ let withGlobals: NormalizedOptions;
  */
 let withUpload: NormalizedOptions;
 
-const schemaOf = (scope: McpxToolScope, name: string) => {
+const schemaOf = (env: McpxToolEnv, name: string) => {
 	const tool = BUILTIN_TOOLS.find((candidate) => candidate.name === name);
 
 	if (!tool) {
 		throw new Error(`Unknown tool ${name}`);
 	}
 
-	return z.toJSONSchema(toolInputSchema(tool, scope)) as {
+	return z.toJSONSchema(toolInputSchema(tool, env)) as {
 		additionalProperties?: boolean;
 		properties: Record<string, Record<string, unknown>>;
 		required?: string[];
@@ -124,7 +124,7 @@ describe("builtin tool shapes", () => {
 	});
 
 	it("offers an upload collection with mimeTypes to createDocument, with a file", () => {
-		const scope = scopeFor(
+		const env = scopeFor(
 			withUpload,
 			{
 				collections: {
@@ -134,18 +134,18 @@ describe("builtin tool shapes", () => {
 			},
 			config,
 		);
-		const create = schemaOf(scope, "createDocument");
+		const create = schemaOf(env, "createDocument");
 
 		expect(create.properties["collection"]).toMatchObject({
 			enum: ["pages", "media"],
 		});
 		expect(create.properties).toHaveProperty("file");
-		expect(schemaOf(scope, "patchDocument").properties).toHaveProperty("file");
+		expect(schemaOf(env, "patchDocument").properties).toHaveProperty("file");
 	});
 
 	it("enables write tools only for keys that may write", () => {
-		const enabled = (scope: McpxToolScope): string[] =>
-			BUILTIN_TOOLS.filter((tool) => isToolEnabled(tool, scope)).map(
+		const enabled = (env: McpxToolEnv): string[] =>
+			BUILTIN_TOOLS.filter((tool) => isToolEnabled(tool, env)).map(
 				(tool) => tool.name,
 			);
 
@@ -173,15 +173,15 @@ describe("builtin tool shapes", () => {
 	});
 
 	it("leaves the version tool and arguments out for a key that reaches no exposed versions", () => {
-		const scope = scopeFor(
+		const env = scopeFor(
 			options,
 			{ collections: { tags: { read: true } } },
 			config,
 		);
-		const names = BUILTIN_TOOLS.filter((tool) =>
-			isToolEnabled(tool, scope),
-		).map((tool) => tool.name);
-		const { properties } = schemaOf(scope, "getDocument");
+		const names = BUILTIN_TOOLS.filter((tool) => isToolEnabled(tool, env)).map(
+			(tool) => tool.name,
+		);
+		const { properties } = schemaOf(env, "getDocument");
 
 		expect(names).not.toContain("findVersions");
 		expect(properties).not.toHaveProperty("versionId");
@@ -189,12 +189,12 @@ describe("builtin tool shapes", () => {
 	});
 
 	it("offers the version arguments for a key that reaches an exposed entity", () => {
-		const scope = scopeFor(options, READ_ONLY_KEY, config);
-		const { properties } = schemaOf(scope, "getDocument");
+		const env = scopeFor(options, READ_ONLY_KEY, config);
+		const { properties } = schemaOf(env, "getDocument");
 
 		expect(properties).toHaveProperty("versionId");
 		expect(properties).toHaveProperty("diffFrom");
-		expect(schemaOf(scope, "findVersions").properties).toHaveProperty("status");
+		expect(schemaOf(env, "findVersions").properties).toHaveProperty("status");
 	});
 
 	it("offers locale only when localization is configured", () => {
@@ -224,22 +224,22 @@ describe("builtin tool shapes", () => {
 	});
 
 	it("rejects unknown arguments on every builtin tool", () => {
-		const scope = scopeFor(options, FULL_KEY, config);
+		const env = scopeFor(options, FULL_KEY, config);
 
 		for (const tool of BUILTIN_TOOLS) {
-			expect(schemaOf(scope, tool.name).additionalProperties).toBe(false);
+			expect(schemaOf(env, tool.name).additionalProperties).toBe(false);
 		}
 	});
 
 	it("keeps the whole builtin surface small", () => {
-		const scope = scopeFor(options, FULL_KEY, config);
+		const env = scopeFor(options, FULL_KEY, config);
 		const bytes = BUILTIN_TOOLS.reduce(
 			(sum, tool) =>
 				sum +
 				JSON.stringify({
 					name: tool.name,
 					description: tool.description,
-					inputSchema: schemaOf(scope, tool.name),
+					inputSchema: schemaOf(env, tool.name),
 				}).length,
 			0,
 		);
@@ -259,23 +259,23 @@ describe("builtin tool shapes with globals", () => {
 	const globalsOnly = () => scopeFor(withGlobals, GLOBAL_KEY, config);
 
 	it("leaves the schema untouched for a key that reaches no global", () => {
-		const scope = scopeFor(withGlobals, FULL_KEY, config);
+		const env = scopeFor(withGlobals, FULL_KEY, config);
 
 		for (const name of ["describeSchema", "getDocument", "patchDocument"]) {
-			expect(schemaOf(scope, name).properties).not.toHaveProperty("global");
-			expect(schemaOf(scope, name).required).toContain("collection");
+			expect(schemaOf(env, name).properties).not.toHaveProperty("global");
+			expect(schemaOf(env, name).required).toContain("collection");
 		}
 
 		for (const name of ["getDocument", "patchDocument"]) {
-			expect(schemaOf(scope, name).required).toContain("id");
+			expect(schemaOf(env, name).required).toContain("id");
 		}
 	});
 
 	it("drops collection and id for a key that reaches only globals", () => {
-		const scope = globalsOnly();
+		const env = globalsOnly();
 
 		for (const name of ["describeSchema", "getDocument", "patchDocument"]) {
-			const schema = schemaOf(scope, name);
+			const schema = schemaOf(env, name);
 
 			expect(schema.properties).not.toHaveProperty("collection");
 			expect(schema.properties).not.toHaveProperty("id");
@@ -371,12 +371,12 @@ describe("custom tool hooks", () => {
 				}),
 			],
 		};
-		const scope = scopeFor(opts, FULL_KEY, config);
+		const env = scopeFor(opts, FULL_KEY, config);
 		const req = {
 			payload: { logger: { error: (entry: unknown) => errors.push(entry) } },
 		} as unknown as PayloadRequest;
 
-		await prepareTools({ ...scope, req }, opts);
+		await prepareTools({ ...env, req }, opts);
 
 		expect(prepared).toEqual(["shared"]);
 		expect(errors).toHaveLength(1);
@@ -387,8 +387,8 @@ describe("custom tool hooks", () => {
 			...options,
 			tools: [
 				toolWith({
-					annotations: (scope) => ({
-						readOnlyHint: scope.collections.writable.length === 0,
+					annotations: (env) => ({
+						readOnlyHint: env.collections.writable.length === 0,
 					}),
 				}),
 			],
@@ -411,5 +411,41 @@ describe("custom tool hooks", () => {
 		expect(
 			await annotationsFor({ ...READ_ONLY_KEY, tools: { echo: true } }),
 		).toEqual({ readOnlyHint: true });
+	});
+});
+
+describe("handler context", () => {
+	const capture = async () => {
+		let ctx: Record<string, unknown> = {};
+		const req = { user: { id: 1 } } as unknown as PayloadRequest;
+		const tool = {
+			name: "probe",
+			description: "probe",
+			handler: (c: unknown) => {
+				ctx = c as Record<string, unknown>;
+
+				return { content: [] };
+			},
+		} as unknown as McpxAnyTool;
+		const env: unknown = {};
+		const extra: unknown = {};
+		await runTool(tool, {}, env as McpxToolEnv, req, extra as never);
+
+		return ctx;
+	};
+
+	it("throws a fix-it error when a handler reads the renamed scope", async () => {
+		const ctx = await capture();
+
+		expect(() => ctx["scope"]).toThrow(
+			"[payloadcms-mcpx] The handler argument scope was renamed to env.",
+		);
+	});
+
+	it("keeps the renamed scope out of spreads and JSON", async () => {
+		const ctx = await capture();
+
+		expect(() => ({ ...ctx })).not.toThrow();
+		expect(() => JSON.stringify(ctx)).not.toThrow();
 	});
 });

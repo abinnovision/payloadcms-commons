@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { liveWriteSentence, patchOnlySlugs, slugsFor } from "./shared.js";
-import { entity, scopeFor } from "../../test/builders/scope.js";
+import { entity, scopeFor } from "../../test/builders/env.js";
 
 /**
  * Writes without drafts, so nothing is left to publish.
@@ -22,7 +22,7 @@ describe("liveWriteSentence", () => {
 	});
 
 	it("names the slugs whose writes go live because they have no drafts", () => {
-		const scope = scopeFor(
+		const env = scopeFor(
 			{
 				collections: [entity("pages"), entity("tags", LIVE_ONLY)],
 				globals: [entity("banner", LIVE_ONLY)],
@@ -36,18 +36,18 @@ describe("liveWriteSentence", () => {
 			},
 		);
 
-		expect(liveWriteSentence(scope, "write")).toContain(
+		expect(liveWriteSentence(env, "write")).toContain(
 			"Writes to tags, banner go live immediately.",
 		);
-		expect(liveWriteSentence(scope, "write")).not.toContain("pages");
-		expect(liveWriteSentence(scope, "create")).toContain(
+		expect(liveWriteSentence(env, "write")).not.toContain("pages");
+		expect(liveWriteSentence(env, "create")).toContain(
 			"Writes to tags go live immediately.",
 		);
 	});
 });
 
 describe("slugsFor and patchOnlySlugs", () => {
-	const scope = scopeFor(
+	const env = scopeFor(
 		{
 			collections: [
 				entity("pages"),
@@ -66,13 +66,13 @@ describe("slugsFor and patchOnlySlugs", () => {
 	);
 
 	it("leaves upload collections and every global out of create", () => {
-		expect(slugsFor(scope, "create")).toEqual({
+		expect(slugsFor(env, "create")).toEqual({
 			collections: ["pages"],
 			globals: [],
 		});
 	});
 
 	it("names the writable slugs that cannot be created in", () => {
-		expect(patchOnlySlugs(scope)).toEqual(["media"]);
+		expect(patchOnlySlugs(env)).toEqual(["media"]);
 	});
 });

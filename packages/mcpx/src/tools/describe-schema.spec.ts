@@ -2,12 +2,12 @@ import { flattenAllFields } from "payload";
 import { describe, expect, it } from "vitest";
 
 import { describeSchema } from "./describe-schema.js";
-import { entity, scopeFor } from "../../test/builders/scope.js";
+import { entity, scopeFor } from "../../test/builders/env.js";
 import { toolInputSchema } from "../define-tool.js";
 import { parseResult } from "../result.js";
 
 import type { McpxAction } from "../action.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 import type { SanitizedConfig } from "payload";
 
 const translate: McpxAction = {
@@ -27,28 +27,28 @@ const translate: McpxAction = {
 const scopeWith = (
 	capabilities: unknown,
 	actions: McpxAction[] = [translate],
-): McpxToolScope => {
-	const scope = scopeFor(
+): McpxToolEnv => {
+	const env = scopeFor(
 		{ collections: [entity("posts")], actions },
 		capabilities,
 		{ collections: [{ slug: "posts" }] } as unknown as SanitizedConfig,
 	);
 
-	Object.assign(scope.req, {
+	Object.assign(env.req, {
 		i18n: { language: "en", fallbackLanguage: "en" },
 	});
 
-	return scope;
+	return env;
 };
 
 const WRITER = { collections: { posts: { read: true, write: true } } };
 const READER = { collections: { posts: { read: true } } };
 
-const call = async (scope: McpxToolScope, args: Record<string, unknown>) =>
+const call = async (env: McpxToolEnv, args: Record<string, unknown>) =>
 	await describeSchema.handler({
 		args: args as never,
-		scope,
-		req: scope.req,
+		env,
+		req: env.req,
 		extra: undefined as never,
 	});
 
@@ -80,13 +80,13 @@ describe("describeSchema with an action", () => {
 	});
 
 	it("refuses paths or expand next to action", async () => {
-		const scope = scopeWith(WRITER);
+		const env = scopeWith(WRITER);
 
 		await expect(
-			call(scope, { collection: "posts", action: "translate", paths: [] }),
+			call(env, { collection: "posts", action: "translate", paths: [] }),
 		).rejects.toThrow('Pass "action" without "paths" or "expand".');
 		await expect(
-			call(scope, { collection: "posts", action: "translate", expand: true }),
+			call(env, { collection: "posts", action: "translate", expand: true }),
 		).rejects.toThrow('Pass "action" without "paths" or "expand".');
 	});
 

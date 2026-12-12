@@ -13,15 +13,15 @@ import { withTrashIntent } from "../write/publish-intent.js";
 import { withTransaction } from "../write/transaction.js";
 
 import type { CollectionRef } from "../entity.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 import type { PayloadRequest, Where } from "payload";
 
 const REFUSALS = `Refused when the document is unknown, already in trash, changed since "expectedUpdatedAt" or not deletable by the user.`;
 
 // Names the collections whose deletes cannot be undone.
-const permanenceSentence = (scope: McpxToolScope): string => {
-	const permanent = slugsFor(scope, "delete").collections.filter(
-		(slug) => scope.req.payload.collections[slug]?.config.trash !== true,
+const permanenceSentence = (env: McpxToolEnv): string => {
+	const permanent = slugsFor(env, "delete").collections.filter(
+		(slug) => env.req.payload.collections[slug]?.config.trash !== true,
 	);
 
 	if (permanent.length === 0) {
@@ -30,7 +30,7 @@ const permanenceSentence = (scope: McpxToolScope): string => {
 
 	const sentence = ` Deletes in ${permanent.join(", ")} are permanent.`;
 
-	return permanent.length === slugsFor(scope, "delete").collections.length
+	return permanent.length === slugsFor(env, "delete").collections.length
 		? sentence
 		: `${sentence} Other documents move to trash.`;
 };
@@ -89,27 +89,27 @@ const mayDelete = async (
  */
 export const deleteDocument = defineMcpxTool({
 	name: "deleteDocument",
-	description: (scope) =>
-		`Deletes one document. ${REFUSALS}${permanenceSentence(scope)}`,
+	description: (env) =>
+		`Deletes one document. ${REFUSALS}${permanenceSentence(env)}`,
 	annotations: { destructiveHint: true, openWorldHint: false },
-	isEnabled: (scope) => scope.collections.deletable.length > 0,
-	inputSchema: (scope) => ({
-		collection: stringEnum(scope.collections.deletable),
+	isEnabled: (env) => env.collections.deletable.length > 0,
+	inputSchema: (env) => ({
+		collection: stringEnum(env.collections.deletable),
 		id: idSchema,
 		...expectedUpdatedAtShape,
 	}),
-	handler: async ({ args, scope }) => {
+	handler: async ({ args, env }) => {
 		const target: CollectionRef = {
-			...resolveCollection(scope, args.collection, "delete"),
+			...resolveCollection(env, args.collection, "delete"),
 			id: args.id,
 		};
-		const { req } = scope;
+		const { req } = env;
 		const { payload } = req;
 		// Typed as required, but unset unless the collection enables it.
 		const trash = (target.config.trash as boolean | undefined) ?? false;
 
 		return await withTransaction(req, async () => {
-			const doc = await readDraft(scope, {
+			const doc = await readDraft(env, {
 				target,
 				locale: undefined,
 				trash: true,
