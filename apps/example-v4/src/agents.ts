@@ -22,36 +22,29 @@ export const fluePluginOptions: FluePluginOptions = {
 			label: "Editor",
 			description:
 				"Reads, edits, publishes and deletes everything mcpx exposes.",
-			// Takes files in the chat; flue grants it read on `chat-uploads`.
+			// Takes files in the chat; flue adds `chat-uploads` to its allowlist.
 			files: true,
-			// Every collection and global mcpx exposes, deletes included.
-			capabilities: {
-				collections: {
-					pages: { read: true, write: true, publish: true, delete: true },
-					articles: { read: true, write: true, publish: true, delete: true },
-					posts: { read: true, write: true, publish: true, delete: true },
-					sections: { read: true, write: true, delete: true },
-					tags: { read: true, write: true, delete: true },
-					// Where `save_file` and `save_document` upload.
-					media: { read: true, write: true, delete: true },
-					documents: { read: true, write: true, delete: true },
-				},
-				globals: {
-					"site-settings": { read: true, write: true, publish: true },
-				},
+			scopes: ["publish", "delete"],
+			// `media` and `documents` are where `save_file` and `save_document` upload.
+			allow: {
+				collections: [
+					"pages",
+					"articles",
+					"posts",
+					"sections",
+					"tags",
+					"media",
+					"documents",
+				],
+				globals: ["site-settings"],
 			},
 		},
 		{
 			slug: "reviewer",
 			label: "Reviewer",
 			description: "Reviews pages, articles and posts without changing them.",
-			capabilities: {
-				collections: {
-					pages: { read: true },
-					articles: { read: true },
-					posts: { read: true },
-				},
-			},
+			scopes: ["read"],
+			allow: { collections: ["pages", "articles", "posts"] },
 			// Only users with "Agent access" ticked; the seed ticks it for reviewer@example.com.
 			access: ({ req }) => req.user?.agentAccess === true,
 		},
@@ -60,13 +53,8 @@ export const fluePluginOptions: FluePluginOptions = {
 			label: "Summarizer",
 			description:
 				"Summarises pages, articles and posts without changing them.",
-			capabilities: {
-				collections: {
-					pages: { read: true },
-					articles: { read: true },
-					posts: { read: true },
-				},
-			},
+			scopes: ["read"],
+			allow: { collections: ["pages", "articles", "posts"] },
 		},
 	],
 	agentUser: { email: AGENT_EMAIL },

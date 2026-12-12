@@ -65,29 +65,11 @@ const activeUser = async (
 	return user;
 };
 
-/*
- * Every operation the agent ticks on any collection or global, as mcpx scopes.
- * shortcut: widens a per-entity matrix to every exposed entity, until agents
- * declare scopes and an allowlist of their own.
- */
-const scopesOf = (agent: NormalizedOptions["agents"][number]): string[] => [
-	...new Set(
-		[
-			...Object.values(agent.capabilities.collections ?? {}),
-			...Object.values(agent.capabilities.globals ?? {}),
-		].flatMap((grant) =>
-			Object.entries(grant)
-				.filter(([, ticked]) => ticked)
-				.map(([operation]) => operation),
-		),
-	),
-];
-
 /**
  * The `flue-token` auth strategy. A `Bearer flue_…` token whose thread's live
  * window is still the one it was minted under, of an agent still configured
  * whose `access` still admits the user of a chat thread, authenticates as the
- * thread's user, with the agent's capabilities handed to mcpx as scopes under
+ * thread's user, with the agent's scopes and allowlist handed to mcpx under
  * the thread's principal. Any other header is ignored without a database read.
  * Never throws and never logs the token.
  */
@@ -134,7 +116,8 @@ export const createTokenStrategy = (
 					{ ...user, _strategy: FLUE_TOKEN_STRATEGY },
 					{
 						principal: `${THREAD_PRINCIPAL}${String(grant.thread)}`,
-						scopes: scopesOf(agent),
+						scopes: agent.scopes,
+						...(agent.allow && { allow: agent.allow }),
 					},
 				),
 			};

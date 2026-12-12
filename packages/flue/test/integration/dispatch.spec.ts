@@ -37,7 +37,8 @@ const JOBS = "payload-jobs";
 
 const DIGEST: FlueAgentConfig = {
 	slug: "digest",
-	capabilities: { collections: { pages: { read: true } } },
+	scopes: ["read"],
+	allow: { collections: ["pages"] },
 	ambient: { cron: "* * * * * *", message: "Summarise today's changes." },
 };
 

@@ -12,7 +12,7 @@ describe("flueQueues", () => {
 					EDITOR,
 					{
 						slug: "digest",
-						capabilities: { collections: { pages: { read: true } } },
+						scopes: ["read"],
 						ambient: { cron: "* * * * * *", message: "Summarise." },
 					},
 				],

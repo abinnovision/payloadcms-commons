@@ -178,6 +178,38 @@ describe("createMcpxClient", () => {
 		expect(textOf(result)).toMatch(/mesage/);
 	});
 
+	it("limits the client to the slugs its allowlist names", async () => {
+		const limited = await createMcpxClient(booted.payload, {
+			user,
+			scopes: ["write"],
+			allow: { collections: ["posts"] },
+		});
+		const find = async (collection: string) =>
+			(
+				(await limited.callTool({
+					name: "findDocuments",
+					arguments: { collection },
+				})) as CallToolResult
+			).isError;
+
+		try {
+			expect(await find("posts")).toBeFalsy();
+			expect(await find("pages")).toBe(true);
+		} finally {
+			await limited.close();
+		}
+	});
+
+	it("refuses an allowlist that names an unexposed slug", async () => {
+		await expect(
+			createMcpxClient(booted.payload, {
+				user,
+				scopes: ["read"],
+				allow: { collections: ["notes"] },
+			}),
+		).rejects.toThrow(/does not expose/);
+	});
+
 	it("refuses a user outside the user collection", async () => {
 		await expect(
 			createMcpxClient(booted.payload, {

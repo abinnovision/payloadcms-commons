@@ -46,16 +46,9 @@ describe("validateGrants", () => {
 	});
 
 	it("accepts an agent taking files of a collection mcpx exposes", () => {
-		expect(
-			validate(
-				{
-					...RESTRICTED,
-					files: true,
-					capabilities: { collections: { pages: { read: true } } },
-				},
-				files("pages"),
-			),
-		).toEqual([]);
+		expect(validate({ ...RESTRICTED, files: true }, files("pages"))).toEqual(
+			[],
+		);
 	});
 
 	it("refuses an agent taking files when mcpx does not expose the collection", () => {
@@ -66,29 +59,33 @@ describe("validateGrants", () => {
 		);
 	});
 
+	it("refuses an agent taking files without a scope that grants read", () => {
+		expect(() =>
+			validate(
+				{ slug: "filer", files: true, scopes: ["reports"] },
+				files("pages"),
+			),
+		).toThrow(/Agent "filer" takes files, so its scopes need "read"/);
+	});
+
 	it("accepts the fixture agents without warnings", () => {
 		expect(validate(EDITOR)).toEqual([]);
 		expect(validate(RESTRICTED)).toEqual([]);
 	});
 
-	it("refuses an operation mcpx does not expose", () => {
-		expect(() =>
-			validate({
-				slug: "editor",
-				capabilities: {
-					collections: { posts: { read: true, write: true, publish: true } },
-				},
-			}),
-		).toThrow(/Agent "editor": capabilities\.collections\.posts\.publish/);
-	});
-
-	it("refuses publish without write", () => {
-		expect(() =>
-			validate({
-				slug: "editor",
-				capabilities: { collections: { pages: { read: true, publish: true } } },
-			}),
-		).toThrow(/collections\.pages\.publish needs collections\.pages\.write/);
+	it.each([
+		[{ scopes: [] }, /needs at least one scope/],
+		[{ scopes: ["bogus"] }, /has the scope "bogus", which mcpx does not know/],
+		[
+			{ scopes: ["read"], allow: { collections: ["notes"] } },
+			/allows collections "notes", which mcpx does not expose/,
+		],
+		[
+			{ scopes: ["read"], allow: { globals: ["pages"] } },
+			/allows globals "pages", which mcpx does not expose/,
+		],
+	])("refuses %j", (config, message) => {
+		expect(() => validate({ slug: "editor", ...config })).toThrow(message);
 	});
 
 	it("warns on delete for an ambient agent", () => {

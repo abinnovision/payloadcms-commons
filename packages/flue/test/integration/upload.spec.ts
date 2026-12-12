@@ -32,12 +32,8 @@ const TEXT = "A summary of the page.\n";
 
 const UPLOADER: FlueAgentConfig = {
 	slug: "uploader",
-	capabilities: {
-		collections: {
-			files: { read: true, write: true },
-			archive: { read: true },
-		},
-	},
+	scopes: ["write"],
+	allow: { collections: ["files"] },
 };
 
 const users: CollectionConfig = { slug: "users", auth: true, fields: [] };

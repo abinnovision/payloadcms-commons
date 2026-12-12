@@ -7,7 +7,7 @@ import { isStrategyPrincipal, strategyAuthOf } from "../strategy.js";
 
 import type { DocumentId } from "../entity.js";
 import type { NormalizedOptions } from "../options.js";
-import type { McpxAuthResult, McpxUser } from "../types.js";
+import type { McpxAllow, McpxAuthResult, McpxUser } from "../types.js";
 import type { Payload, PayloadRequest } from "payload";
 
 const BEARER = /^Bearer\s+(\S+)\s*$/i;
@@ -57,6 +57,43 @@ export const isValidAuthResult = (
 	isStrategyPrincipal(auth["principal"]);
 
 /**
+ * A copy of `allow`, or `null` when it is malformed or lists a slug mcpx
+ * does not expose.
+ */
+export const parseAllow = (
+	allow: unknown,
+	options: Pick<NormalizedOptions, "collections" | "globals">,
+): McpxAllow | null => {
+	if (
+		!isPlainObject(allow) ||
+		Object.keys(allow).some((key) => key !== "collections" && key !== "globals")
+	) {
+		return null;
+	}
+
+	const parsed: McpxAllow = {};
+
+	for (const key of ["collections", "globals"] as const) {
+		const list = allow[key];
+
+		if (list === undefined) {
+			continue;
+		}
+
+		if (
+			!Array.isArray(list) ||
+			!list.every((slug) => options[key].some((entity) => entity.slug === slug))
+		) {
+			return null;
+		}
+
+		parsed[key] = [...(list as string[])];
+	}
+
+	return parsed;
+};
+
+/**
  * Runs Payload's auth strategies for `req` again with admin autologin
  * disabled and makes their user `req.user`. Payload resolved `req.user`
  * before the endpoint ran, and with `admin.autoLogin` that is the autologin
@@ -84,7 +121,8 @@ export const authenticateRequest = async (
 /**
  * The auth a Payload auth strategy attached to `req.user` with
  * `withMcpxAuth`, or `null`. A cookie or JWT user carries none. Malformed
- * attached auth is logged and yields `null`.
+ * attached auth, or an `allow` listing a slug mcpx does not expose, is
+ * logged and yields `null`.
  */
 export const resolveStrategyAuth = (
 	req: PayloadRequest,
@@ -119,7 +157,23 @@ export const resolveStrategyAuth = (
 		return null;
 	}
 
-	return { user, principal, scopes };
+	const allow = propOf(attached, "allow");
+
+	if (allow === undefined) {
+		return { user, principal, scopes };
+	}
+
+	const parsed = parseAllow(allow, options);
+
+	if (!parsed) {
+		req.payload.logger.error(
+			`[payloadcms-mcpx] A Payload auth strategy attached MCP auth for "${principal}" whose allow lists a slug this server does not expose.`,
+		);
+
+		return null;
+	}
+
+	return { user, principal, scopes, allow: parsed };
 };
 
 /**

@@ -1,4 +1,5 @@
 import type { McpxScope } from "./scopes.js";
+import type { McpxAllow } from "./types.js";
 
 // A symbol cannot come from a database row or JSON, so stored data cannot forge it.
 const AUTH = Symbol.for("@abinnovision/payloadcms-mcpx/auth");
@@ -27,6 +28,11 @@ export interface McpxStrategyAuth {
 	 * know are dropped, and auth without a known scope is refused.
 	 */
 	scopes: readonly McpxScope[];
+	/**
+	 * Limits the request to these exposed slugs; every slug not listed is
+	 * denied, in both namespaces. A slug mcpx does not expose refuses the auth.
+	 */
+	allow?: McpxAllow;
 }
 
 /**

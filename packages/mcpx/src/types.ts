@@ -281,6 +281,10 @@ export interface McpxAuthResult {
 	 * The granted scopes, implications expanded.
 	 */
 	scopes: ReadonlySet<string>;
+	/**
+	 * Slugs a strategy limits the request to.
+	 */
+	allow?: McpxAllow;
 }
 
 /**
@@ -387,15 +391,17 @@ export interface McpxRequestContext {
 	 */
 	scopes: ReadonlySet<string>;
 	/**
-	 * Slugs the request is limited to. Not set or read yet.
+	 * Slugs the request is limited to; see {@link McpxAllow}.
 	 */
 	allow?: McpxAllow;
 }
 
 /**
- * Slugs a request is limited to, per namespace.
+ * Slugs a request is limited to, per namespace. Every exposed slug it does
+ * not list is denied, in both namespaces: an unset list counts as empty.
+ * Server-side only: strategies and `createMcpxClient` set it, OAuth never does.
  */
 export interface McpxAllow {
-	collections?: string[];
-	globals?: string[];
+	collections?: readonly string[];
+	globals?: readonly string[];
 }

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
 	isValidAuthResult,
+	parseAllow,
 	parseBearer,
 	resolveStrategyAuth,
 } from "./resolve.js";
@@ -136,5 +137,29 @@ describe("resolveStrategyAuth", () => {
 		expect([
 			...(resolveStrategyAuth(req, strategyOptions)?.scopes ?? []),
 		]).toEqual(["publish", "write", "read", "reports"]);
+	});
+});
+
+describe("parseAllow", () => {
+	const exposure = {
+		collections: [{ slug: "pages" }, { slug: "posts" }],
+		globals: [{ slug: "settings" }],
+	} as unknown as NormalizedOptions;
+
+	it("copies an allowlist of exposed slugs", () => {
+		const allow = { collections: ["pages"], globals: [] };
+
+		expect(parseAllow(allow, exposure)).toEqual(allow);
+		expect(parseAllow({}, exposure)).toEqual({});
+	});
+
+	it.each([
+		{ collections: ["notes"] },
+		{ globals: ["pages"] },
+		{ collections: "pages" },
+		{ collection: ["pages"] },
+		null,
+	])("refuses %j", (allow) => {
+		expect(parseAllow(allow, exposure)).toBeNull();
 	});
 });

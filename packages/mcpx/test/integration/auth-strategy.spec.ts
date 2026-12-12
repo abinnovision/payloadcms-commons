@@ -174,6 +174,37 @@ describe("scopes from a Payload auth strategy", () => {
 			error.mockRestore();
 		});
 
+		it("limits the request to the slugs its allowlist names", async () => {
+			const allowed = createMcpClient(booted, `allowed-${String(ownerId)}`);
+			const tools = await allowed.list();
+
+			expect(
+				collectionEnumOf(tools.find((tool) => tool.name === "findDocuments")),
+			).toEqual(["tags"]);
+			expect(
+				(await allowed.call("findDocuments", { collection: "pages" })).isError,
+			).toBe(true);
+			expect(
+				(await allowed.call("findDocuments", { collection: "tags" })).isError,
+			).toBeFalsy();
+		});
+
+		it("refuses an allowlist that names an unexposed slug", async () => {
+			const error = vi
+				.spyOn(booted.payload.logger, "error")
+				.mockImplementation(() => undefined);
+			const { status } = await createMcpClient(
+				booted,
+				`unexposed-${String(ownerId)}`,
+			).rpc("tools/list");
+
+			expect(status).toBe(401);
+			expect(error).toHaveBeenCalledWith(
+				expect.stringContaining(`"test:${String(ownerId)}"`),
+			);
+			error.mockRestore();
+		});
+
 		it("refuses a session cookie alone", async () => {
 			const response = await mcpPost(booted, {
 				headers: { cookie: ownerCookie },

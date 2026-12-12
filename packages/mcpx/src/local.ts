@@ -1,7 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
-import { relationId } from "./auth/resolve.js";
+import { parseAllow, relationId } from "./auth/resolve.js";
 import { actAs } from "./endpoint/handler.js";
 import { createMcpServer, prepareTools } from "./endpoint/server.js";
 import { optionsOf } from "./plugin.js";
@@ -10,7 +10,7 @@ import { knownScopes, parseScopes } from "./scopes.js";
 import { MCPX_VERSION } from "./version.js";
 
 import type { McpxScope } from "./scopes.js";
-import type { McpxUser } from "./types.js";
+import type { McpxAllow, McpxUser } from "./types.js";
 import type { Payload } from "payload";
 
 /**
@@ -19,11 +19,13 @@ import type { Payload } from "payload";
  * Implied scopes are added and names the server does not know are dropped. The caller vouches for
  * `user`: no connection is checked, and Payload's access control runs as that
  * user. Without a connection there is nothing to upload against, so uploads
- * are unavailable. `close` also closes the server.
+ * are unavailable. `allow` limits the client to the exposed slugs it lists;
+ * every other slug is denied, in both namespaces. `close` also closes the
+ * server.
  */
 export const createMcpxClient = async (
 	payload: Payload,
-	args: { user: McpxUser; scopes: readonly McpxScope[] },
+	args: { user: McpxUser; scopes: readonly McpxScope[]; allow?: McpxAllow },
 ): Promise<Client> => {
 	const options = optionsOf(payload);
 	const { user } = args;
@@ -37,9 +39,18 @@ export const createMcpxClient = async (
 		);
 	}
 
+	const allow = args.allow && parseAllow(args.allow, options);
+
+	if (allow === null) {
+		throw new Error(
+			"[payloadcms-mcpx] createMcpxClient got an allow that lists a slug this server does not expose.",
+		);
+	}
+
 	const req = await createLocalRequest(payload, user);
 	const scope = await actAs(req, options, user, {
 		scopes: parseScopes(args.scopes, knownScopes(options)).scopes,
+		...(allow && { allow }),
 	});
 	const localScope = { ...scope, uploads: false };
 

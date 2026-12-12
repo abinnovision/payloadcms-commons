@@ -82,8 +82,8 @@ export interface PayloadRun {
 	 * handed out; a 401 exchanges again and retries once, so `init.body` must
 	 * be one that can be sent twice. For trusted agent code only: never wire
 	 * it into a model tool, since the token is a full user session over REST
-	 * that agent capabilities, the draft guard and `publish: false` do not
-	 * narrow. The model reaches Payload through mcpx's tools alone.
+	 * that the agent's scopes and allowlist, the draft guard and mcpx's access
+	 * rules do not narrow. The model reaches Payload through mcpx's tools alone.
 	 */
 	fetch: (path: string, init?: RequestInit) => Promise<Response>;
 }

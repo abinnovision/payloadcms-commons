@@ -196,6 +196,7 @@ export const authenticateAs = (
 	actAs(req, options, auth.user, {
 		principal: auth.principal,
 		scopes: auth.scopes,
+		...(auth.allow && { allow: auth.allow }),
 	});
 
 /**

@@ -38,7 +38,7 @@ const plugins = (mcpxOptions?: Record<string, unknown>) => {
 
 const editor: FlueAgentConfig = {
 	slug: "editor",
-	capabilities: { collections: { pages: { read: true } } },
+	scopes: ["read"],
 };
 
 const options = (
@@ -354,23 +354,18 @@ describe("normalizeOptions", () => {
 			});
 		});
 
-		it("adds the read grant on the collection for an agent taking files", () => {
+		it("adds the collection to the allowlist of an agent taking files", () => {
 			const { agents } = files({ collection: "uploads" }, [
-				{
-					...editor,
-					files: true,
-					capabilities: {
-						collections: { pages: { read: true }, uploads: { write: true } },
-					},
-				},
-				{ slug: "other", capabilities: {} },
+				{ ...editor, files: true, allow: { globals: ["settings"] } },
+				{ ...editor, slug: "reader", files: true },
+				{ ...editor, slug: "other", allow: { collections: ["pages"] } },
 			]);
 
-			expect(agents[0]?.capabilities.collections).toEqual({
-				pages: { read: true },
-				uploads: { write: true, read: true },
-			});
-			expect(agents[1]?.capabilities).toEqual({});
+			expect(agents.map((agent) => agent.allow)).toEqual([
+				{ globals: ["settings"], collections: ["uploads"] },
+				undefined,
+				{ collections: ["pages"] },
+			]);
 		});
 
 		it("refuses an agent taking files without the files option", () => {

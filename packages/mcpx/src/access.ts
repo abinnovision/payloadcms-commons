@@ -65,16 +65,30 @@ export const combineAccess = (
 const isTrashMove = (data: unknown): boolean =>
 	hasTrashIntent(data) && Boolean(data["deletedAt"]);
 
+// With an allowlist, a slug it does not list is denied; an unset list is empty.
+const isAllowed = (req: PayloadRequest, { kind, slug }: EntityRef): boolean => {
+	const allow = req.context.mcpx?.allow;
+
+	return (
+		allow === undefined ||
+		(allow[kind === "collection" ? "collections" : "globals"] ?? []).includes(
+			slug,
+		)
+	);
+};
+
 /**
  * `original` as is off MCP. On an MCP request: denied without the scope
- * `operation` needs, else the original result narrowed by `added`. An
- * `original` of `undefined` is Payload's default, which needs a user. A
- * marked trash move needs `delete` instead of `write`.
+ * `operation` needs or outside the request's allowlist, else the original
+ * result narrowed by `added`. An `original` of `undefined` is Payload's
+ * default, which needs a user. A marked trash move needs `delete` instead of
+ * `write`.
  */
 export const wrapAccess = (
 	original: Access | undefined,
 	operation: McpxOperation,
 	added: Access | boolean,
+	ref: EntityRef,
 ): Access => {
 	const own: Access = original ?? (({ req }) => Boolean(req.user));
 	const wrapped: Access = async (args) => {
@@ -87,7 +101,7 @@ export const wrapAccess = (
 				? "delete"
 				: SCOPE_OF[operation];
 
-		if (!hasScope(args.req, scope)) {
+		if (!hasScope(args.req, scope) || !isAllowed(args.req, ref)) {
 			return false;
 		}
 
@@ -117,19 +131,21 @@ const wrapEntity = (
 	access: Record<string, Access | undefined>,
 	entity: McpxExposedEntity,
 	operations: Record<string, McpxOperation>,
+	ref: EntityRef,
 ): void => {
 	for (const [name, operation] of Object.entries(operations)) {
 		access[name] = wrapAccess(
 			access[name],
 			operation,
 			entity.access[operation],
+			ref,
 		);
 	}
 
 	// A publish is an update that also needs the `publish` scope and rule.
 	publishRules.set(
 		access,
-		wrapAccess(access["update"], "publish", entity.access.publish),
+		wrapAccess(access["update"], "publish", entity.access.publish, ref),
 	);
 };
 
@@ -162,6 +178,7 @@ export const ensureAccessWrapped = (
 				collection.access as Record<string, Access | undefined>,
 				entity,
 				COLLECTION_OPERATIONS,
+				{ kind: "collection", slug: entity.slug },
 			);
 		}
 	}
@@ -174,6 +191,7 @@ export const ensureAccessWrapped = (
 				global.access as Record<string, Access | undefined>,
 				entity,
 				GLOBAL_OPERATIONS,
+				{ kind: "global", slug: entity.slug },
 			);
 		}
 	}

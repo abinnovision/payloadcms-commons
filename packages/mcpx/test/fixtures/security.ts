@@ -1,6 +1,6 @@
 import { withMcpxAuth } from "../../src/index.js";
 
-import type { McpxScope } from "../../src/index.js";
+import type { McpxAllow, McpxScope } from "../../src/index.js";
 import type { Access, CollectionConfig, FieldAccess } from "payload";
 
 /*
@@ -35,7 +35,8 @@ export const apiKeyUsers: CollectionConfig = {
 	fields: [],
 };
 
-const STRATEGY_BEARER = /^Bearer (test|shared|connection)-(\d+)$/;
+const STRATEGY_BEARER =
+	/^Bearer (test|shared|connection|allowed|unexposed)-(\d+)$/;
 
 // The principal each bearer source attaches; `test` attaches `test:<userId>`.
 const FIXED_PRINCIPALS: Record<string, string> = {
@@ -43,12 +44,20 @@ const FIXED_PRINCIPALS: Record<string, string> = {
 	connection: "connection:1",
 };
 
+// The allowlist each bearer source attaches; the others attach none.
+const ALLOWS: Record<string, McpxAllow> = {
+	allowed: { collections: ["tags"] },
+	unexposed: { collections: ["tags", "notes"] },
+};
+
 /**
  * Users with a Payload auth strategy: `Authorization: Bearer test-<userId>`
  * authenticates as that user, attaching `scopes` and the principal
  * `test:<userId>`. `Bearer shared-<userId>` attaches the principal
  * `test:shared`, which every user shares, and `Bearer connection-<userId>`
- * the reserved `connection:1`. Password login and Payload API keys stay
+ * the reserved `connection:1`. `Bearer allowed-<userId>` limits the request
+ * to `tags`, `Bearer unexposed-<userId>` also lists the unexposed `notes`.
+ * Password login and Payload API keys stay
  * available.
  */
 export const strategyUsers = (
@@ -82,6 +91,7 @@ export const strategyUsers = (
 										principal:
 											FIXED_PRINCIPALS[source!] ?? `test:${String(user.id)}`,
 										scopes,
+										...(ALLOWS[source!] && { allow: ALLOWS[source!] }),
 									},
 								)
 							: null,

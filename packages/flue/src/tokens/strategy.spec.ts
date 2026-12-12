@@ -7,7 +7,7 @@ import type { NormalizedOptions } from "../options.js";
 import type { Payload, PayloadRequest } from "payload";
 
 const settings = {
-	agents: [{ slug: "editor", capabilities: {} }],
+	agents: [{ slug: "editor", scopes: ["read"] }],
 	mcpx: { userCollection: "users" },
 } as unknown as Pick<NormalizedOptions, "agents" | "mcpx">;
 

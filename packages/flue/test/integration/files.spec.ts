@@ -88,21 +88,21 @@ const pdfOf = (size: number): Uint8Array<ArrayBuffer> => {
 const FILER: FlueAgentConfig = {
 	slug: "filer",
 	files: true,
-	capabilities: {
-		collections: { [UPLOADS]: { write: true }, pages: { read: true } },
-	},
+	scopes: ["write"],
+	allow: { collections: ["pages"] },
 };
 
 // Takes files and attaches whatever Flue takes natively.
 const GREEDY: FlueAgentConfig = {
 	slug: "greedy",
 	files: { deliver: () => "attach" },
-	capabilities: {},
+	scopes: ["read"],
 };
 
 const PLAIN: FlueAgentConfig = {
 	slug: "plain",
-	capabilities: { collections: { pages: { read: true } } },
+	scopes: ["read"],
+	allow: { collections: ["pages"] },
 };
 
 const users: CollectionConfig = {
@@ -364,6 +364,16 @@ describe("chat files", () => {
 			expect(await idsFound(sessionOf(otherHandle))).toEqual([
 				String(other.id),
 			]);
+		});
+
+		it("keeps the files collection from an allowlisted agent that takes no files", async () => {
+			const plain = (await chatOk(owner, { message: "C" }, PLAIN.slug)).handle!;
+
+			await expect(
+				sessionOf(plain, PLAIN.slug).callTool("findDocuments", {
+					collection: UPLOADS,
+				}),
+			).rejects.toThrow();
 		});
 
 		it("refuses another thread's file and an unbound one on getDocument and download", async () => {

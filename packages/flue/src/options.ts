@@ -256,8 +256,9 @@ const normalizeAdmin = (
 };
 
 /*
- * The agents with the read grant on the files collection added for each
- * agent that takes files; `flueThreadScoped` narrows it to the thread's files.
+ * The agents with the files collection added to the allowlist of each agent
+ * that takes files and sets one; `flueThreadScoped` narrows reads to the
+ * thread's files.
  */
 const withFileGrants = (
 	agents: FlueAgentConfig[],
@@ -274,21 +275,19 @@ const withFileGrants = (
 			);
 		}
 
-		const collections = agent.capabilities.collections ?? {};
+		const { allow } = agent;
 
-		return {
-			...agent,
-			capabilities: {
-				...agent.capabilities,
-				collections: {
-					...collections,
-					[files.collection]: {
-						...collections[files.collection],
-						read: true,
+		return allow
+			? {
+					...agent,
+					allow: {
+						...allow,
+						collections: [
+							...new Set([...(allow.collections ?? []), files.collection]),
+						],
 					},
-				},
-			},
-		};
+				}
+			: agent;
 	});
 
 /**

@@ -1,5 +1,6 @@
 import type { FileDeliver } from "./protocol/attachments.js";
 import type { ChatContext, RunKind } from "./protocol/context.js";
+import type { McpxAllow, McpxScope } from "@abinnovision/payloadcms-mcpx";
 import type {
 	CollectionConfig,
 	DefaultDocumentIDType,
@@ -14,36 +15,24 @@ declare module "payload" {
 	}
 }
 
-/** What an agent may do with one collection, handed to mcpx with its token. */
-export interface FlueCollectionGrant {
-	read?: boolean;
-	write?: boolean;
-	publish?: boolean;
-	/** Deletes, or moves to trash where the collection enables it. */
-	delete?: boolean;
-}
-
-/** What an agent may do with one global. Globals cannot be deleted. */
-export type FlueGlobalGrant = Omit<FlueCollectionGrant, "delete">;
-
-/**
- * An agent's capabilities, keyed by collection slug, global slug and mcpx
- * custom tool name. Anything left out is refused. Payload access control
- * still applies to the acting user underneath.
- */
-export interface FlueCapabilities {
-	collections?: Record<string, FlueCollectionGrant>;
-	globals?: Record<string, FlueGlobalGrant>;
-	tools?: Record<string, boolean>;
-}
-
 /** One agent the sidecar serves. */
 export interface FlueAgentConfig {
 	/** The slug the agent is mounted under in the sidecar. */
 	slug: string;
 	label?: string;
 	description?: string;
-	capabilities: FlueCapabilities;
+	/**
+	 * The mcpx scopes the agent's token carries, such as `["write"]`; implied
+	 * ones are added. Payload access control still applies to the acting user
+	 * underneath.
+	 */
+	scopes: readonly McpxScope[];
+	/**
+	 * Limits the agent to these exposed slugs; every slug not listed is
+	 * denied, in both namespaces. Without it, the agent reaches every exposed
+	 * collection and global its scopes allow.
+	 */
+	allow?: McpxAllow;
 	/**
 	 * Who may see and chat with the agent. Depend on `req.user` only: the token
 	 * exchange evaluates it again on a request without headers or session.
@@ -55,8 +44,9 @@ export interface FlueAgentConfig {
 	ambient?: { cron: string; message: string };
 	/**
 	 * Lets chat users send the agent files of `files.collection`; `deliver`
-	 * replaces the plugin-wide policy for this agent. Implies the read grant
-	 * on the collection, which `flueThreadScoped` narrows. Default off.
+	 * replaces the plugin-wide policy for this agent. Needs a scope that
+	 * grants `read`; with `allow`, the collection is added to its collections.
+	 * `flueThreadScoped` narrows reads to the thread's files. Default off.
 	 */
 	files?: boolean | { deliver?: FileDeliver };
 }
