@@ -185,7 +185,7 @@ token's `expiresAt` is the earlier of now plus `tokenTtlMs` and the window's exp
 
 The `flue-token` auth strategy, which the plugin adds to mcpx's user collection, turns that token
 into the thread's user on every request, as long as the token is unexpired, the window is open, the
-agent is still configured and the user is active. It hands mcpx the agent's capabilities and the
+agent is still configured and the user is active. It hands mcpx the agent's scopes, its `allow` and the
 principal `flue-thread:<threadId>`, which mcpx binds the thread's upload grants to. A token also
 authenticates Payload's REST API (see [agent tokens](./security.md#agent-tokens)).
 

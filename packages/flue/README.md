@@ -4,7 +4,7 @@ A [Payload CMS](https://payloadcms.com/) 4 plugin that lets agents built with
 [Flue](https://flueframework.com/) work inside a Payload admin. Agents read and
 write Payload only through
 [`@abinnovision/payloadcms-mcpx`](https://github.com/abinnovision/payloadcms-commons/tree/main/packages/mcpx),
-with the capabilities the integrator configures per agent, and Payload access
+with the scopes the integrator configures per agent, and Payload access
 control applies to the user each run acts as.
 
 Runs come in three kinds:
@@ -18,7 +18,7 @@ Runs come in three kinds:
 Flue runs as a private sidecar process. Payload proxies the panel's stream to
 it, and the sidecar trades a per-conversation handle for a short-lived agent
 token, which a Payload auth strategy turns into the thread's user with the
-agent's capabilities at mcpx.
+agent's scopes at mcpx.
 [`docs/concepts.md`](./docs/concepts.md) explains the model, and
 [`docs/security.md`](./docs/security.md) states what each side can reach.
 
@@ -93,7 +93,8 @@ const flue: FluePluginOptions = {
   agents: [
     {
       slug: "editor",
-      capabilities: { collections: { pages: { read: true, write: true } } },
+      scopes: ["write"],
+      allow: { collections: ["pages"] }, // optional: only these exposed slugs
     },
   ],
   agentUser: { email: "agent@example.com" }, // for reactive and ambient runs

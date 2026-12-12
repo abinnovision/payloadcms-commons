@@ -10,14 +10,14 @@ Every MCP request authenticates through a Payload auth strategy on the admin use
 handler, and the MCP handler accepts these results:
 
 1. **A strategy that attached MCP auth.** A strategy that returns its user through
-   `withMcpxAuth(user, { principal, capabilities })` hands that user and those capabilities to the
-   endpoint. See [Capabilities from a Payload auth
-   strategy](./integration.md#capabilities-from-a-payload-auth-strategy).
+   `withMcpxAuth(user, { principal, scopes, allow? })` hands that user and those scopes to the
+   endpoint. See [Scopes from a Payload auth
+   strategy](./integration.md#scopes-from-a-payload-auth-strategy).
 2. **mcpx's own strategy, `mcpx`.** It resolves OAuth access tokens to their connection. See [OAuth](#oauth).
 3. **A Payload API key.** With `auth.useAPIKey` on the admin user collection, a request with
    `Authorization: <slug> API-Key <key>` resolves to its user through Payload's own strategy. The
-   handler looks up that user's `apiKey` connection. Saving the user with a key creates it at
-   `read`, inside the save's transaction; a key saved before that existed gets it on first use.
+   handler looks up that user's `apiKey` connection. Saving the user with a key creates it with
+   the `read` scope, inside the save's transaction; a key saved before that existed gets it on first use.
    Neither path re-creates a trashed row. A key of another collection, or a user without a live
    connection, gets 401.
 
@@ -37,12 +37,12 @@ Any other caller, such as `/api/users/me`, a REST read, GraphQL or the admin, ge
 whatever the token. If Payload ever passed a copy of the headers, the strategy would fail closed.
 
 A Payload API key keeps its normal power on REST and GraphQL: that is Payload's feature and is
-off until the host sets `useAPIKey`. On MCP it reaches only what its connection's preset allows.
+off until the host sets `useAPIKey`. On MCP it reaches only what its connection's scopes allow.
 It never acts as an admin session. A request authenticated by a native key (`_strategy: "api-key"`)
 is refused in two places:
 
 - the connections collection: it cannot read, edit, trash or restore rows, so it cannot raise its
-  own preset;
+  own scopes;
 - OAuth consent: it cannot approve a client.
 
 The CSRF and same-origin checks of the consent endpoints are unchanged.
@@ -55,15 +55,15 @@ approve OAuth clients.
 The attached auth is a property keyed by `Symbol.for("@abinnovision/payloadcms-mcpx/auth")`. A
 database row or a JSON body cannot carry a symbol key, so stored data and request bodies cannot
 forge it; only server code such as a strategy can set it. A strategy that sets `req.user` already
-acts as that user everywhere in Payload, and the plugin config caps the capabilities it attaches,
+acts as that user everywhere in Payload, and the plugin config caps the scopes it attaches,
 so the plugin accepts it from any strategy. A
 principal must match `^[a-z][a-z0-9-]*:[A-Za-z0-9_-]+$` and cannot use the `connection:` prefix.
 Malformed attached auth (a user outside the admin user collection, a bad principal, or
-capabilities that are not an object) is logged as an error on every request and treated as
+scopes that name no known scope, or an `allow` that lists a slug mcpx does not expose) is logged as an error on every request and treated as
 absent: the request then falls through to the other sources and gets 401 unless they accept it.
 
 Payload API key lookups are Payload's own, and on Payload 4 cover every keyring secret. Connection
-checks refuse a connection that is trashed, expired or has an unknown preset, and a user who was
+checks refuse a connection that is trashed, expired or holds no known scope, and a user who was
 deleted, is unverified (`_verified: false`) or is locked out (`lockUntil` in the future). A strategy
 makes the same checks itself, as part of deciding who the request is. Grant ids are hashed under
 the active secret only: they live at most 5 minutes, so those issued just before a rotation are
@@ -77,7 +77,7 @@ connections over MCP.
 
 ## Connections
 
-A connection is one row of `mcpx-connections`: the user, the source (`oauth` or `apiKey`) and a preset by name. Users read and update only their own rows. Nobody creates one
+A connection is one row of `mcpx-connections`: the user, the source (`oauth` or `apiKey`) and its granted scopes, stored as a space-separated string. Users read and update only their own rows. Nobody creates one
 through the API: consent, saving a user with a native key, and a first native-key request do, on
 the server.
 
@@ -100,11 +100,12 @@ the server.
   none, trashed ones included, so a revoked key stays revoked.
 - **User deletion** removes the user's connections first, trashed ones included.
 - **The join field** `mcpxConnections` on the user lists the untrashed rows only.
-- **Presets are code.** A row stores the preset name as text. A name the config no longer defines
-  refuses the connection with 401 and one warning, never a wider grant.
+- **Scopes are names.** A row stores the scope names as text. A name the config no longer
+  declares is dropped, and a row left with no known scope is refused with 401 and one warning,
+  never a wider grant.
 
-Anyone signed in can raise their own connections up to `everything`. The user's Payload access
-still caps what each tool does.
+Anyone signed in can raise their own connections to any scope the server offers, `delete`
+included. The user's Payload access still caps what each tool does.
 
 ### Who can manage connections
 
@@ -120,7 +121,7 @@ headless keys away from MCP. To cut a user off:
 
 OAuth is on by default where `serverURL` and the database KV are present. A signed-in admin user
 approves an MCP client on the consent view. Each approval creates an `oauth` connection that acts
-as that user, with the preset picked on the view. Setup is in
+as that user, with the scopes ticked on the view. Setup is in
 [integration.md](./integration.md#oauth).
 
 - **Public endpoints.** Turning OAuth on adds endpoints that need no authentication: the metadata
@@ -178,32 +179,48 @@ The fetch:
 The consent view marks the client name as unverified and shows the metadata host and the redirect
 host. Clients that register through `/register` are unaffected by the limit.
 
-## Capabilities
+## Scopes and access
 
-The plugin config sets the upper bound and a connection's preset grants operations within it, as
-described under [Capabilities](../README.md#capabilities) in the README. Auth collections cannot be
-exposed at all, since their documents carry credentials.
+A connection holds scopes: `read`, `write`, `publish`, an opt-in `delete`, and the app scopes the
+config declares. `publish` implies `write`, `write` and `delete` imply `read`. An OAuth connection
+gets the scopes the user ticked on the consent view, a native key starts at `read`, and a strategy
+or `createMcpxClient` caller names them in code. The connection row is the source of truth, so an
+edit applies on the client's next request.
 
-The user's Payload access narrows the result once per request, through `getAccessResults`: a
-capability is dropped where the user's access denies its operation on the entity (`read` for read,
-`update` for write and publish, `delete` for delete), and what depends on it goes with it. Access
-that answers with a query counts as allowed, because the tools run with `overrideAccess: false`
-and the query applies then. This applies to connections and strategies alike, so `tools/list` and
-`listCapabilities` only offer what the user could do. A user who may create but not update loses
-`write` on that collection.
+The config's `collections.<slug>.access` narrows each operation on top of the scopes. It never
+widens: a scope and the entity's own Payload access must allow an operation as well. Auth
+collections cannot be exposed at all, since their documents carry credentials.
 
-Without `collections`, the plugin exposes every non-hidden, non-auth collection and every global
-with `read`, `write` and `publish`, never `delete`. Read the config as a ceiling: with the default
-it is wide, so set `collections` to an allow-list where that is too much. A new native-key
-connection starts at `read`. Where an entity has no drafts, `write` changes live content.
-`publish: false` keeps writes as drafts on an entity with drafts. Plugins with `order` above 100
-add collections after mcpx has run, and those are not exposed.
+mcpx enforces this through the `access` of each exposed collection and global. On an MCP request
+the wrapped access first requires the scope for the operation (`read`, `write` for create and
+update, `publish`, `delete`), then the entity's own access, then the config's rule; two `Where`
+results are joined with `and`. Off MCP the entity's own access applies unchanged. The scopes and
+the optional server-side `allow` cap every Local API call that carries the MCP `req` and sets
+`overrideAccess: false`, on the collections and globals mcpx exposes. They do not cap a call with
+`overrideAccess: true`, a call on a fresh `req`, or an entity mcpx does not expose. Custom tools,
+actions and upstreams own those cases; see [Custom tools](#custom-tools).
 
-Grants depend on each other: `publish` needs `write`, and `write` and `delete` need `read`. A
-preset without `read` on an entity cannot write it, because a write-only client would still learn
-document contents: the `test` patch operation answers whether a value matches, errors reveal
-structure, and the publish checks re-read the document. A grant whose prerequisite is off counts
-as no, and the config refuses `write`, `publish` or `delete` on an entity with `read: false`.
+`tools/list` and `listCapabilities` follow the same checks, so a client sees only what it may do.
+Access that answers with a query counts as allowed, because the tools run with
+`overrideAccess: false` and the query applies then.
+
+Without `collections`, the plugin exposes every non-hidden, non-auth collection and every global,
+with the `read`, `write` and `publish` scopes working and `delete` off. Read the config as a
+ceiling: with the default it is wide, so set `collections` to an allow-list where that is too much.
+Where an entity has no drafts, `write` changes live content. `access.publish: false` keeps writes
+as drafts on an entity with drafts. Plugins with `order` above 100 add collections after mcpx has
+run, and those are not exposed.
+
+Scopes depend on each other because a write-only client would still learn document contents: the
+`test` patch operation answers whether a value matches, errors reveal structure, and the publish
+checks re-read the document. That is why `write` and `delete` imply `read`, and why the config
+refuses `access.read: false` together with a declared `create`, `update` or `delete`.
+
+A connection row that holds no scope this server knows is refused with 401 and one warning in the
+log, never a wider grant. A scope name the server no longer declares is dropped from the row's
+effective scopes. A server-side `allow` limits a request to the listed collections and globals; a
+slug it does not list is denied in both namespaces, and an unset list counts as empty. OAuth never
+sets it.
 
 ## Access control
 
@@ -371,10 +388,10 @@ of shared transcripts. The plugin never logs it, but APM tools may record custom
   written there by other code or straight to the database cannot be claimed without the secret.
 - The claim is a unique-key insert that no rollback undoes, so of two PUTs with one id exactly one
   runs. A failed PUT uses the grant up, and the client calls the tool again.
-- The PUT reloads the connection and refuses it when it was trashed, expired or lost the capability
+- The PUT reloads the connection and refuses it when it was trashed, expired or lost the scope
   since, or its user is locked out or unverified. It always acts as the connection's user, whatever
   cookie the request carries. For a strategy's grant it acts as the user the strategy resolved on
-  the PUT, with the capabilities attached then. `?locale` and `?uploadEdits` on the URL are ignored,
+  the PUT, with the scopes attached then. `?locale` and `?uploadEdits` on the URL are ignored,
   so the locale is the one of the tool call.
 - The body must have exactly the size the call declared. The request's `Content-Type` is ignored:
   the file carries the declared `mimeType`, which must match `upload.mimeTypes`.
@@ -426,10 +443,10 @@ that is still in use:
 ## Deletes
 
 Deletes run without human approval. `deleteDocument` deletes as soon as it is called, so what
-limits it is the connection's preset (only `everything` grants `delete` among the built-in ones),
-the config's `delete: true`, Payload's access control, and trash where the collection enables it.
+limits it is the connection's `delete` scope, the config's `access.delete`, Payload's access
+control, and trash where the collection enables it.
 
-- It checks the `read` and `delete` capabilities, reads the document as the acting user, and
+- It checks the `read` and `delete` scopes, reads the document as the acting user, and
   checks `access.delete` (and `access.update` for a trash move), the trash state and
   `expectedUpdatedAt`, all in one transaction with the delete.
 - On a collection with `trash: true` the delete moves the document to trash, which its owner can
@@ -437,17 +454,23 @@ the config's `delete: true`, Payload's access control, and trash where the colle
   trash. Without trash the document is deleted permanently with its file. Payload's
   `beforeDelete` and `afterDelete` hooks run as usual.
 - Deletes need no KV adapter.
-- Set `trash: true` on every collection exposed with `delete`, and keep `everything` for clients
-  you would let delete without asking.
+- Set `trash: true` on every collection exposed with `access.delete`, and tick the `delete` scope
+  only for clients you would let delete without asking.
 
 ## Custom tools
 
 Custom tools are trusted code. A handler receives the raw request with `req.user` set to the
 connection's user. Payload's Local API skips access control by default, so the tool must pass
-`overrideAccess: false` and `req` to every call. A read that passes `mcpxReadRequest(scope)` is
+`overrideAccess: false` and `req` to every call. A read that passes `mcpxReadRequest(env)` is
 held to the population bound; a read on the plain `req` populates relations into any collection
-the user's access allows. A tool that defines `isEnabled` without checking its own capability is
-available to every connection.
+the user's access allows.
+
+The scope cap reaches only Local API calls that carry the MCP `req` with `overrideAccess: false`
+on exposed entities. A tool that calls with `overrideAccess: true`, builds a fresh `req`, touches
+an entity mcpx does not expose, or reaches an outside system is not capped, and must check scopes
+itself with `access` or `hasScope`. A standalone tool without `access` does not start. A negative
+check such as `!hasScope(req, "x")` is only sound for OAuth app scopes: a strategy or
+`createMcpxClient` caller that never lists the scope passes it.
 
 Custom authentication is a Payload auth strategy. Do not trust `req.user` in a tool unless
 `strategyAuthOf(req.user)` says it carries attached MCP auth: Payload sets it from cookies before
@@ -463,9 +486,8 @@ key. Upstream content is untrusted data, like document content, and may carry pr
 An allowlisted tool that itself calls other tools or servers exposes everything it reaches.
 
 `omit` and the strict argument check cover top-level arguments only, so nested fields that matter
-for identity or scope must be checked in `call`. The `everything` preset includes every upstream
-tool, including write and destructive ones, so adding an upstream widens every existing
-`everything` connection. Grant upstream tools through app presets where that is too broad.
+for identity or scope must be checked in `call`. An upstream's `access` is required and gates all of its tools, so
+grant it through an app scope and keep it off the built-in ones.
 
 Tool descriptions and schemas are listed from the upstream at runtime with the credentials of the
 request that triggers the listing, and shared with every connection until the cache expires. They
@@ -474,15 +496,16 @@ are upstream content too, and the listing must not differ by user.
 ## Actions
 
 An action is an annotated Payload endpoint that `runAction` calls, see [actions.md](./actions.md).
-`requires` gates entry only. Inside, the handler acts with whatever access its own Local API calls request: other collections, deletes
+`requires` (and `access`) gate entry only. Inside, the handler acts with whatever access its own Local API calls request: other collections, deletes
 and external calls. Payload 3's Local API skips access checks unless `overrideAccess: false` is
 passed, so pass `req` and `overrideAccess: false`. The draft guard forces drafts for writes that
 pass `req` on entities with drafts enabled; on entities without drafts, writes go live. Deletes are
 not guarded.
 
-Once `actions: true` is set, existing entity grants cover actions without a new consent: a
-connection with `write` on `posts` reaches every write-level `posts` action. Annotate only
-endpoints you would hand to that user over REST.
+Once `actions: true` is set, existing scopes cover actions without a new consent: a connection
+with the `write` scope reaches every `posts` action whose `requires` is `update` (the default)
+and that `posts`' `update` access allows. Annotate only endpoints you would hand to that user over
+REST.
 
 ## Known limitations
 
@@ -499,5 +522,5 @@ endpoints you would hand to that user over REST.
   [Version history](#version-history) for a `readVersions` filter.
 - `admin.hidden` set on a row, collapsible, unnamed group or tab is not applied to the fields
   inside it, in the schema or in reads; set it on the fields themselves.
-- Custom tools are not stripped of `admin.hidden` fields, with `req` or `mcpxReadRequest(scope)`.
+- Custom tools are not stripped of `admin.hidden` fields, with `req` or `mcpxReadRequest(env)`.
   A tool that must withhold them filters its own output.

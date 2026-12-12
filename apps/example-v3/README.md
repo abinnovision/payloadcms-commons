@@ -99,15 +99,15 @@ claude mcp add --transport http payload http://localhost:3000/api/mcpx \
   --header "Authorization: users API-Key <key>"
 ```
 
-The first call creates a connection with the `read` preset. Raise it to `write`
+The first call creates a connection with the `read` scope. Raise it to `write`
 under **MCP → MCP Connections**. A client that supports OAuth can skip the key
 and approve itself in the admin panel.
 
 `describeSchema` on `pages` stops at `/layout` and names the block slugs;
 `/layout/section-wrapper/modules/hero-module` descends into one. `createDocument`
 leaves a draft, which 404s on the site, and `publishDocument` makes it routable
-at whatever URL the mapping says it lives at. Every collection allows
-`deleteDocument` into the trash for a connection on the `everything` preset.
+at whatever URL the mapping says it lives at. The config opts several collections into
+`deleteDocument`, which moves to the trash for a connection with the `delete` scope.
 
 ## Running jobs on Hatchet
 

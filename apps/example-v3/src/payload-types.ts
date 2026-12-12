@@ -371,7 +371,7 @@ export interface User {
 	collection: "users";
 }
 /**
- * MCP clients acting as you: OAuth clients and your Payload API key. Each may only do what its preset and your access allow. Deleting a connection moves it to trash and cuts its MCP access; it does not revoke a Payload API key.
+ * MCP clients acting as you: OAuth clients and your Payload API key. Each may only do what its scopes and your access allow. Deleting a connection moves it to trash and cuts its MCP access; it does not revoke a Payload API key.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "mcpx-connections".
@@ -385,10 +385,7 @@ export interface McpxConnection {
 	user: number | User;
 	source: string;
 	slot: string;
-	/**
-	 * What this connection may do, capped by your access: read (Read), write (Write), everything (Everything).
-	 */
-	preset: string;
+	scopes?: string | null;
 	/**
 	 * Updated at most once an hour.
 	 */
@@ -828,7 +825,7 @@ export interface McpxConnectionsSelect<T extends boolean = true> {
 	user?: T;
 	source?: T;
 	slot?: T;
-	preset?: T;
+	scopes?: T;
 	lastUsedAt?: T;
 	expiresAt?: T;
 	clientId?: T;

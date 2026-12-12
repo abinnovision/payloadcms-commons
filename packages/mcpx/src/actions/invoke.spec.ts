@@ -62,7 +62,7 @@ const payload = { config: { localization: { localeCodes: ["en", "de"] } } };
 const custom = () => ({
 	payload,
 	user: { id: 1, collection: "users" },
-	context: { mcpx: { capabilities: {} } },
+	context: { mcpx: { scopes: new Set<string>() } },
 	data: { original: true },
 	query: { original: true },
 	routeParams: { original: true },

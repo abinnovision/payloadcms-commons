@@ -72,7 +72,8 @@ Pass `req` and `overrideAccess: false` on every Local API call, as in
 | ------------- | -------------------------------------------------------------------------------------- |
 | `name`        | camelCase, unique per collection or global.                                            |
 | `description` | Shown to the client in `listCapabilities`.                                             |
-| `requires`    | `'read'`, `'write'` or `'delete'`. Defaults to `'write'`, for every method.            |
+| `requires`    | `'read'`, `'create'`, `'update'` or `'delete'`. Defaults to `'update'`.                |
+| `access`      | Optional Payload `Access`. Must also return `true` for the request; a `Where` denies.  |
 | `fields`      | Payload fields that describe the input. Optional; without them no `args` are accepted. |
 
 A malformed annotation fails startup with `InvalidConfiguration`. So do a duplicate name, a path
@@ -80,11 +81,11 @@ parameter other than `:id`, a wildcard, a disallowed method, `requires: 'delete'
 disallowed field type, and `custom.mcpx` on a root `config.endpoints` entry (actions live on
 collections and globals only).
 
-## Scopes
+## Where an action applies
 
-mcpx infers the scope from where the endpoint lives and its path:
+mcpx infers the kind from where the endpoint lives and its path:
 
-| Endpoint                             | Scope      | `runAction` arguments |
+| Endpoint                             | Kind       | `runAction` arguments |
 | ------------------------------------ | ---------- | --------------------- |
 | On a global                          | global     | `global`, no `id`     |
 | On a collection, path contains `:id` | document   | `collection`, `id`    |
@@ -101,8 +102,11 @@ are `get`, `post`, `put`, `patch` and `delete`.
    fields returns an empty list.
 3. `runAction({ collection | global, action, id?, locale?, args? })` runs it.
 
-An action is reachable when `actions` is on, the entity is exposed, and the connection holds the
-action's `requires` operation on that entity, after Payload access narrowing. `runAction` is absent
+An action is reachable when `actions` is on, the entity is exposed, the entity's access allows the
+action's `requires` operation for the request, and its `access`, if any, returns `true`. The
+operation maps to the connection's scopes: `read` needs `read`, `create` and `update` need `write`,
+and `delete` needs `delete`, as for the builtin tools. A document action checks the operation on
+the document. `runAction` is absent
 from `tools/list` when nothing is reachable. For a document action, mcpx first reads the document
 with the caller's access, so an unreadable `id` answers "Not found".
 
@@ -173,7 +177,8 @@ See [limitations.md](./limitations.md#actions) and [security.md](./security.md#a
 
 ## Enabling actions on an existing setup
 
-Once `actions: true` is set, existing entity grants cover actions. A connection with `write` on
-`posts` reaches every write-level `posts` action, with no new consent. At startup mcpx logs each
-action with its scope, method and `requires`. With `actions` unset, annotated endpoints on exposed
+Once `actions: true` is set, existing scopes cover actions. A connection with the `write` scope
+reaches every `posts` action whose `requires` is `update` (the default) and that the `posts`
+`update` access allows, with no new consent. At startup mcpx logs each action with its kind,
+method and `requires`. With `actions` unset, annotated endpoints on exposed
 collections and globals are ignored, and one note says how many.

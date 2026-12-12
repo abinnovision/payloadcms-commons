@@ -4,6 +4,27 @@ The plugin owns who may read which bytes. What a tool reads, how much it reads a
 are the app's policy. This page shows the seams and the example sidecar's tools, which are meant to
 be copied. They live in `apps/example-v4-agents/src/tools/`.
 
+## Narrowing an agent to a few collections
+
+Without `allow`, an agent reaches every collection and global mcpx exposes that its scopes allow,
+so a `read` agent reads all of them. List the slugs an agent needs. Every other exposed slug is
+denied, in both namespaces:
+
+```ts
+agents: [
+  {
+    slug: "reviewer",
+    scopes: ["read"],
+    // Pages and posts only. No globals, since `globals` is unset.
+    allow: { collections: ["pages", "posts"] },
+  },
+];
+```
+
+An agent that takes chat files gets the files collection added to its `allow` by the plugin. `allow`
+caps only mcpx's collections and globals. An agent with an app scope reaches the custom tools,
+actions and upstreams that scope gates, whatever `allow` lists.
+
 ## The files collection
 
 Payload's own seams apply to the files collection (see [files](./integration.md#files)).

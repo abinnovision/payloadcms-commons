@@ -26,7 +26,7 @@ const WRITE_TOOLS = [
 	"validateDocument",
 ];
 
-describe("capabilities narrowed to Payload permissions", () => {
+describe("listCapabilities narrowed to Payload permissions", () => {
 	let booted: Booted;
 	let editor: McpClient;
 	let viewer: McpClient;
@@ -72,7 +72,7 @@ describe("capabilities narrowed to Payload permissions", () => {
 		expect(names.filter((name) => WRITE_TOOLS.includes(name))).toEqual([]);
 	});
 
-	it("reports the narrowed capabilities", async () => {
+	it("reports the narrowed listCapabilities", async () => {
 		const capabilities = async (client: McpClient) =>
 			JSON.stringify((await client.call("listCapabilities")).data);
 

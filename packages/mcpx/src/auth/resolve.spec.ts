@@ -43,7 +43,7 @@ describe("isValidAuthResult", () => {
 	const auth = (overrides: Record<string, unknown> = {}): unknown => ({
 		user: { id: 1, collection: "users" },
 		principal: "my-agent:a_1-B",
-		capabilities: {},
+		scopes: new Set<string>(),
 		...overrides,
 	});
 

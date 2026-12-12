@@ -20,7 +20,7 @@ sidecar  -- grant + token -->    Payload  PUT /api/mcpx/upload, the bytes of use
 - The sidecar calls Payload in three ways: the exchange, authenticated by the same secret plus
   the handle of an unarchived thread with an open live window; mcpx and REST, authenticated by the
   token the exchange returned; and settlement reports, authenticated by the secret.
-- mcpx applies the agent's capabilities, capped by mcpx's config, and Payload access control as
+- mcpx applies the agent's scopes and `allow`, capped by mcpx's config, and Payload access control as
   the thread's user.
 
 The sidecar has no authentication of its own beyond the secret check in its `app.ts` (see
@@ -85,10 +85,13 @@ It replaces mcpx API keys for agents: flue creates no rows in mcpx's connections
 - **Thread binding.** The strategy hands mcpx the principal `flue-thread:<threadId>`. mcpx binds
   upload grants to it and to the thread's user, so a token of one thread cannot claim another
   thread's uploads. `flueThreadScoped` reads the thread from the token too.
-- **Capabilities.** Read from the live agent config on every request, never from the KV row, and
+- **Scopes.** The scopes and `allow` are read from the live agent config on every request, never from the KV row, and
   capped by mcpx's config. A config change applies at once. A delete runs without approval.
 - **Access.** For a chat thread, every request runs the agent's `access` again for the thread's
   user, as the exchange does, so a user the rule no longer admits loses their tokens at once.
+- **No allowlist, no narrowing.** An agent without `allow` reaches every exposed collection and
+  global its scopes allow, so set `allow` for agents that should see less. See
+  [recipes](./recipes.md#narrowing-an-agent-to-a-few-collections).
 - **Header only.** The strategy reads `Authorization: Bearer flue_…` and nothing else. Any other
   header is ignored without a database read. Each token request reads the token row, the window and
   the user. A user who was deleted, is unverified or is locked out is refused.
@@ -99,7 +102,7 @@ It replaces mcpx API keys for agents: flue creates no rows in mcpx's connections
 ### The token is a full user session over REST
 
 What mcpx enforces binds the model, which reaches Payload only through mcpx's tools: the agent's
-capabilities, the draft guard and `publish: false`. None of it binds the
+scopes, `allow`, the draft guard and `access.publish: false`. None of it binds the
 token itself. Over Payload's REST and GraphQL APIs a token is a full session of the thread's user,
 held only by Payload access control. Code holding it can, wherever that access allows:
 
@@ -156,7 +159,7 @@ Reactive and ambient threads belong to the agent user. By default nobody else re
 conversation route their whole transcript. The panel's Runs tab lists them for every agent,
 including agents whose `access` refuses the user.
 
-That transcript was produced under the agent user's access and the agent's capabilities. Any
+That transcript was produced under the agent user's access and the agent's scopes. Any
 content the agent user can read through mcpx can appear in it, including documents the reader
 could not open themselves. Grant `readAgentRuns` only to users who may see what the agent user
 sees, and keep the agent user's own access narrow.
@@ -179,8 +182,8 @@ user can, which lets them start ambient runs at will.
 
 ## Deletes
 
-A flue grant with `delete` deletes without human approval, as any mcpx delete does: the agent's
-capabilities, mcpx's config, the acting user's Payload access and trash where the collection
+An agent with the `delete` scope deletes without human approval, as any mcpx delete does: the agent's
+scopes and `allow`, mcpx's config, the acting user's Payload access and trash where the collection
 enables it are the only limits. For reactive and ambient runs the acting user is the agent user,
 so those deletes run with nobody watching. The plugin warns at startup for an ambient agent that
 may delete; a reactive run of an agent with `delete` gets no warning. Grant `delete` only on
@@ -209,7 +212,7 @@ The preamble of a turn with attachments is not a trust boundary. Payload writes 
 reads only the preamble at the start of the body, so `contextOf` and `filesOf` cannot be forged.
 The model, however, reads the whole body: a user can still type a `<payload-context .../>` tag
 into their text and mislead the model with it. Never treat the context, or anything the model
-concludes from it, as authorization; the agent's capabilities and Payload access control decide what
+concludes from it, as authorization; the agent's scopes and Payload access control decide what
 a run may
 do.
 

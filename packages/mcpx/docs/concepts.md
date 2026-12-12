@@ -26,13 +26,13 @@ the same.
 by `limits.maxDepth`; `limit` defaults to 10 and is capped by `limits.maxLimit`. `draft` defaults
 to `true`, so reads return the latest draft.
 
-`listCapabilities` is registered for every connection, whatever its preset. It returns the
+`listCapabilities` is registered for every connection, whatever its scopes. It returns the
 collections and globals the connection may read or write, whether a collection can also be created
 in (`create`, which is `false` for an upload collection whose files MCP does not accept), draft and
 version settings, the id type, the configured locales, the limits in force and the custom tools the
 connection may call. Collection and global descriptions from `admin.description` are included. What
 it reports, and what `tools/list` offers, is already narrowed to the user's Payload access; see
-[security.md](./security.md#capabilities).
+[security.md](./security.md#scopes-and-access).
 
 Every input schema is strict. An unknown argument is refused by name.
 
@@ -164,8 +164,8 @@ A global is exposed like a collection and uses the same tools:
 
 ```ts
 mcpxPlugin({
-  collections: { pages: { publish: false } },
-  globals: { "site-settings": { publish: false } },
+  collections: { pages: { access: { publish: false } } },
+  globals: { "site-settings": { access: { publish: false } } },
 });
 ```
 
@@ -174,8 +174,7 @@ left out with `global`. JSON Schema cannot express these rules, so the handler e
 refusal names the argument and the slug.
 `findDocuments` and `createDocument` take collections only, since a global always exists.
 
-A grant names a global under `capabilities.globals`, apart from `capabilities.collections`, so a
-global and a collection may share a name.
+A global takes `read`, `update` and `publish` access, and no `create` or `delete`.
 
 `expectedUpdatedAt` works as for collections, since Payload adds `updatedAt` to every global,
 except on a global that has never been saved; see [limitations.md](./limitations.md#known-gaps).
@@ -226,24 +225,23 @@ of its `collection` enum and says why in its description. The requirements and r
 
 ## Drafts and publishing
 
-`write` and `publish` set how far MCP writes to an entity reach. Both default to `true`:
+The `write` scope covers creating and updating, and `publish` adds `publishDocument`. On the
+entity, `access.update` and `access.publish` set how far MCP writes reach. Both default to `true`:
 
-| `write` | `publish` | With `versions.drafts`                                  | Without                         |
-| ------- | --------- | ------------------------------------------------------- | ------------------------------- |
-| `false` | any       | no write tool reaches it                                | no write tool reaches it        |
-| `true`  | `false`   | writes land as drafts, nothing is published             | refused at startup              |
-| `true`  | `true`    | writes land as drafts, and `publishDocument` is exposed | writes change the live document |
+| `access.update` | `access.publish` | With `versions.drafts`                                  | Without                         |
+| --------------- | ---------------- | ------------------------------------------------------- | ------------------------------- |
+| `false`         | any              | no write tool reaches it                                | no write tool reaches it        |
+| allowed         | `false`          | writes land as drafts, nothing is published             | refused at startup              |
+| allowed         | allowed          | writes land as drafts, and `publishDocument` is exposed | writes change the live document |
 
-Writing needs reading. `write: true`, `publish: true` or `delete` with `read: false` is refused at
-startup, a `write` left at its default follows `read`, and a preset's `write` counts only with
-`read`. A write-only client could not learn the schema or find an id, and what a patch
-reports would reveal what it may not read.
+Writing needs reading. `access.read: false` together with a declared `create`, `update` or `delete`
+is refused at startup, and the `write` and `delete` scopes imply `read`. A write-only client could
+not learn the schema or find an id, and what a patch reports would reveal what it may not read.
 
-`publish: true` on an entity without drafts, or with `write: false`, is refused at startup. So is
-`publish: false` on an entity without drafts: every write there goes live, so set `write: false`
-instead. Left at its default, `publish` is derived off. Without drafts there is no draft stage, so a
-write changes live content; that is the only way an MCP write reaches live content apart from
-`publishDocument`. Where it happens, the `patchDocument` and `createDocument` descriptions name
+`access.publish` on an entity without drafts is refused at startup. Left at its default, publishing
+is derived off there. Without drafts there is no draft stage, so a write changes live content; set
+`access.update: false` to keep MCP out. That is the only way an MCP write reaches live content apart
+from `publishDocument`. Where it happens, the `patchDocument` and `createDocument` descriptions name
 those slugs for the connection in question, so a client is not told its writes are drafts when they
 are not.
 
@@ -286,14 +284,15 @@ blocker carries its `locale`. Because the hooks run, it carries no `readOnlyHint
 ## Deleting
 
 `delete` is off by default and exists on collections only. Where a collection sets
-`delete: true` and the connection's preset grants `read` and `delete`, `deleteDocument` deletes one
+`access.delete` to `true` or an access function and the connection holds the `delete` scope,
+`deleteDocument` deletes one
 document. It is refused when the document is unknown, already in trash, changed since
 `expectedUpdatedAt` or not deletable by the user. It returns the `collection`, the `id` and
 `movedToTrash`. A batch cleanup is one `deleteDocument` call per document.
 
 On a collection with `trash: true` the document moves to trash, as the admin's own delete does.
 Without trash it is deleted permanently, and an upload collection's file leaves storage. Set
-`trash` on every collection exposed with `delete`. Nobody approves a delete: the preset and
+`trash` on every collection exposed with `access.delete`. Nobody approves a delete: the scope and
 Payload's access decide. See [security.md](./security.md#deletes).
 
 ## Versions and diffs
@@ -301,7 +300,7 @@ Payload's access decide. See [security.md](./security.md#deletes).
 Version history has no switch of its own. It follows the connection's read on a collection or global
 that has Payload `versions`, with or without drafts. `findVersions` lists the history newest first:
 `versionId`, timestamps, `status`, `latest` and `autosave`, without bodies. It follows the `read`
-capability. The document's `read` access is checked first, then Payload's `readVersions`, which
+scope. The document's `read` access is checked first, then Payload's `readVersions`, which
 defaults to any logged-in user; see [security.md](./security.md#version-history).
 
 A connection that reaches no entity with Payload `versions` has no `findVersions`, and `getDocument`
