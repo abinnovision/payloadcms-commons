@@ -40,7 +40,8 @@ describe("collections the config does not expose", () => {
 		});
 
 		plainKey = plain.key;
-		forgedKey = (await seedConnection(payload, { preset: "everything" })).key;
+		forgedKey = (await seedConnection(payload, { scopes: "publish delete" }))
+			.key;
 
 		await payload.update({
 			collection: MCPX_CONNECTIONS_SLUG as never,
@@ -140,7 +141,7 @@ describe("collections the config does not expose", () => {
 		];
 	};
 
-	it("authenticates the forged preset and lists only exposed collections", async () => {
+	it("authenticates the forged scopes and lists only exposed collections", async () => {
 		const { isError, data } = await createMcpClient(booted, forgedKey).call(
 			"listCapabilities",
 		);
@@ -154,7 +155,7 @@ describe("collections the config does not expose", () => {
 
 	for (const [variant, keyOf] of [
 		["a connection on everything", () => plainKey],
-		["a connection whose preset names the slug", () => forgedKey],
+		["a connection whose scopes name the slug", () => forgedKey],
 	] as const) {
 		for (const slug of ["users", MCPX_CONNECTIONS_SLUG, "notes"]) {
 			it(`refuses every builtin tool on ${slug} for ${variant}`, async () => {

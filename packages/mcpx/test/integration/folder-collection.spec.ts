@@ -159,7 +159,7 @@ describe("folder collection", () => {
 
 	it("keeps a read connection from creating folders", async () => {
 		const { payload } = booted;
-		const reader = await seedConnection(payload, { preset: "read" });
+		const reader = await seedConnection(payload, { scopes: "read" });
 		const user = await payload.findByID({
 			collection: "users",
 			id: reader.userId,

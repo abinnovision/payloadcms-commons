@@ -50,7 +50,7 @@ describe("duplicateDocument", () => {
 			},
 		});
 
-		const { key } = await seedConnection(booted.payload, { preset: "write" });
+		const { key } = await seedConnection(booted.payload, { scopes: "write" });
 
 		mcp = createMcpClient(booted, key);
 	});

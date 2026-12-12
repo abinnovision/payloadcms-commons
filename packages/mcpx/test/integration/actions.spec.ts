@@ -160,12 +160,12 @@ describe("endpoint actions", () => {
 		});
 	});
 
-	describe("preset gating", () => {
+	describe("scope gating", () => {
 		it("keeps a write action out of reach of a read connection", async () => {
 			const id = await createGadget();
 			const reader = createMcpClient(
 				booted,
-				(await seedConnection(booted.payload, { preset: "read" })).key,
+				(await seedConnection(booted.payload, { scopes: "read" })).key,
 			);
 			const before = echoCalls.count;
 
@@ -183,7 +183,7 @@ describe("endpoint actions", () => {
 		it("narrows the action enum of a read connection to read actions", async () => {
 			const reader = createMcpClient(
 				booted,
-				(await seedConnection(booted.payload, { preset: "read" })).key,
+				(await seedConnection(booted.payload, { scopes: "read" })).key,
 			);
 			const tool = (await reader.list()).find(
 				(candidate) => candidate.name === "runAction",
@@ -197,7 +197,7 @@ describe("endpoint actions", () => {
 		it("lets a read connection run a read action", async () => {
 			const reader = createMcpClient(
 				booted,
-				(await seedConnection(booted.payload, { preset: "read" })).key,
+				(await seedConnection(booted.payload, { scopes: "read" })).key,
 			);
 
 			const result = await reader.call("runAction", {
@@ -214,7 +214,7 @@ describe("endpoint actions", () => {
 				booted,
 				(
 					await seedConnection(booted.payload, {
-						preset: "read",
+						scopes: "read",
 						user: { email: NO_ACTIONS_EMAIL },
 					})
 				).key,

@@ -33,13 +33,13 @@ describe("live writes", () => {
 
 		live = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "write" })).key,
+			(await seedConnection(booted.payload, { scopes: "write" })).key,
 		);
 		draftsOnly = createMcpClient(
 			booted,
 			(
 				await seedConnection(booted.payload, {
-					preset: "write",
+					scopes: "write",
 					user: { email: DRAFTS_ONLY },
 				})
 			).key,

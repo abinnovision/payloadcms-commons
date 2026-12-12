@@ -3,8 +3,9 @@ import crypto from "node:crypto";
 import { executeAuthStrategies } from "payload";
 
 import { createClientMetadataFetch } from "./safe-fetch.js";
-import { CONNECTION_PRESETS, isOwnerUser } from "../connections/collection.js";
+import { isOwnerUser } from "../connections/collection.js";
 import { grantTokenHooks } from "../connections/tokens.js";
+import { offeredScopes, parseScopes, scopeChoices } from "../scopes.js";
 
 import type {
 	GrantAuthorization,
@@ -78,6 +79,7 @@ export const createMcpxAuthlet = (
 			hosts: options.oauth?.clientMetadataHosts,
 		}),
 		tokens: grantTokenHooks(options, holder),
+		scopes: offeredScopes(scopeChoices(options)),
 	});
 };
 
@@ -92,10 +94,8 @@ export const createConsentLoader = (
 	authlet: McpxAuthlet,
 ) => {
 	const issuer = `${resourceOf(config, options)}/oauth`;
-	const presets = CONNECTION_PRESETS.map(({ name, label }) => ({
-		name,
-		label,
-	}));
+	const choices = scopeChoices(options);
+	const offered = offeredScopes(choices);
 
 	// `readConsent` reads only the headers; the page request's URL is not a real one.
 	return async (headers: Headers, consent: string) => {
@@ -110,13 +110,16 @@ export const createConsentLoader = (
 
 		const { client } = found;
 		const redirect = new URL(client.redirectUri);
+		// What the client asked for, at least Read.
+		const scopes = parseScopes(found.scope, offered).scopes.add("read");
 
 		return {
 			clientName: client.name,
 			...(client.kind === "metadata" ? { metadataHost: client.host } : {}),
 			redirectHost: redirect.host,
 			loopback: LOOPBACK_HOSTS.has(redirect.hostname),
-			presets,
+			choices,
+			scopes: [...scopes],
 		};
 	};
 };

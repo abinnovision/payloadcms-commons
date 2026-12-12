@@ -86,7 +86,7 @@ describe("old versions under a filtered read access", () => {
 
 		mcp = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "read" })).key,
+			(await seedConnection(booted.payload, { scopes: "read" })).key,
 		);
 	});
 

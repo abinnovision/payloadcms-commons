@@ -51,7 +51,7 @@ describe("createMcpxClient", () => {
 		user = { ...created, collection: "users" };
 		client = await createMcpxClient(booted.payload, {
 			user,
-			scopes: ["publish"],
+			scopes: ["publish", "reports"],
 		});
 	});
 

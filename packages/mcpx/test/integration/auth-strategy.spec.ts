@@ -96,7 +96,7 @@ describe("scopes from a Payload auth strategy", () => {
 	beforeAll(async () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
-			users: strategyUsers(["publish", "delete"]),
+			users: strategyUsers(["publish", "delete", "reports"]),
 			collections: [scans],
 			plugin: {
 				collections: {
@@ -293,7 +293,7 @@ describe("scopes from a Payload auth strategy", () => {
 					source: "apiKey",
 					slot: `apiKey:${String(ownerId)}`,
 					name: "owned",
-					preset: "read",
+					scopes: "read",
 				},
 				overrideAccess: true,
 			});
@@ -317,7 +317,7 @@ describe("scopes from a Payload auth strategy", () => {
 					await send(one, {
 						method: "PATCH",
 						key,
-						body: { preset: "everything" },
+						body: { scopes: "publish delete" },
 					})
 				).status,
 			).toBe(403);

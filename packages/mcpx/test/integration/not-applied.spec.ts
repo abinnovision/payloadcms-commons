@@ -35,13 +35,13 @@ describe("notApplied on a field closed to the key's user", () => {
 		mcp = createMcpClient(booted, (await seedConnection(booted.payload)).key);
 		visitor = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "write" })).key,
+			(await seedConnection(booted.payload, { scopes: "write" })).key,
 		);
 		keeper = createMcpClient(
 			booted,
 			(
 				await seedConnection(booted.payload, {
-					preset: "write",
+					scopes: "write",
 					user: { email: KEEPER_EMAIL, password: "keeper-secret" },
 				})
 			).key,

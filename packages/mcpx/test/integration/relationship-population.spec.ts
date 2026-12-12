@@ -88,7 +88,7 @@ describe("relationships into the user collection", () => {
 
 		mcp = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "read" })).key,
+			(await seedConnection(payload, { scopes: "read" })).key,
 		);
 	});
 

@@ -30,14 +30,14 @@ import type {
 } from "payload";
 
 /**
- * Custom tool echoing what the handler can see about the caller. Its access
- * stands in for an app scope: only connections that may publish see it.
+ * Custom tool echoing what the handler can see about the caller. Only
+ * connections granted the `reports` app scope see it.
  */
 export const echoTool = defineMcpxTool({
 	name: "echo",
 	description:
 		"Echoes a message together with the resolved user and principal.",
-	access: ({ req }) => hasScope(req, "publish"),
+	access: ({ req }) => hasScope(req, "reports"),
 	inputSchema: { message: z.string() },
 	handler: ({ args, req }) => ({
 		content: [
@@ -100,6 +100,7 @@ const defaultPluginOptions: McpxPluginOptions = {
 		posts: { access: { publish: false } },
 		tags: { access: { update: false } },
 	},
+	scopes: { reports: { label: "Run site reports" } },
 	tools: [echoTool],
 };
 

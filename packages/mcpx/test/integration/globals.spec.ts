@@ -43,13 +43,13 @@ describe("globals", () => {
 
 		full = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "write" })).key,
+			(await seedConnection(booted.payload, { scopes: "write" })).key,
 		);
 		collectionsOnly = createMcpClient(
 			booted,
 			(
 				await seedConnection(booted.payload, {
-					preset: "write",
+					scopes: "write",
 					user: { email: PAGES_ONLY },
 				})
 			).key,

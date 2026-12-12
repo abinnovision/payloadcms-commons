@@ -80,13 +80,13 @@ describe("mcpxReadRequest in a custom tool", () => {
 
 		withDossiers = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "read" })).key,
+			(await seedConnection(payload, { scopes: "read" })).key,
 		);
 		withoutDossiers = createMcpClient(
 			booted,
 			(
 				await seedConnection(payload, {
-					preset: "read",
+					scopes: "read",
 					user: { email: WITHOUT_DOSSIERS },
 				})
 			).key,

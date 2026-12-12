@@ -67,7 +67,7 @@ describe("custom tools", () => {
 			},
 		});
 		seeded = await seedConnection(booted.payload);
-		tagsOnly = (await seedConnection(booted.payload, { preset: "read" })).key;
+		tagsOnly = (await seedConnection(booted.payload, { scopes: "read" })).key;
 	});
 
 	afterAll(async () => {
@@ -75,7 +75,7 @@ describe("custom tools", () => {
 	});
 
 	it("registers a standalone tool only where its access allows", async () => {
-		const without = (await seedConnection(booted.payload, { preset: "write" }))
+		const without = (await seedConnection(booted.payload, { scopes: "write" }))
 			.key;
 
 		expect(await createMcpClient(booted, seeded.key).names()).toContain("echo");
@@ -131,7 +131,7 @@ describe("custom tools", () => {
 	it("narrows a scope-built enum to what the key may read", async () => {
 		const tagsReader = (
 			await seedConnection(booted.payload, {
-				preset: "read",
+				scopes: "read",
 				user: { email: TAGS_READER },
 			})
 		).key;

@@ -1,6 +1,6 @@
-import { CONNECTION_PRESETS, CONNECTION_PRINCIPAL } from "./collection.js";
+import { CONNECTION_PRINCIPAL } from "./collection.js";
 import { checkUser, parseBearer, relationId, toTime } from "../auth/resolve.js";
-import { BUILTIN_SCOPES, parseScopes } from "../scopes.js";
+import { knownScopes, parseScopes } from "../scopes.js";
 import {
 	findConnectionRow,
 	hashGrantSecret,
@@ -17,8 +17,8 @@ import type { AuthStrategy, Payload } from "payload";
 // Module-private: only this module attaches or reads a connection.
 const CONNECTION = Symbol("mcpx-connection");
 
-// Rows whose unknown preset was already warned about in this process.
-const warnedPresets = new Set<string>();
+// Rows refused for their scopes and already warned about in this process.
+const warnedRows = new Set<string>();
 
 /**
  * The name of mcpx's auth strategy on the admin user collection.
@@ -26,9 +26,10 @@ const warnedPresets = new Set<string>();
 const MCPX_STRATEGY = "mcpx";
 
 /**
- * The auth of a connection: its row is live and not expired, its preset is
- * known, and its user passes {@link checkUser}. Otherwise `null`; an unknown
- * preset is warned about once per row.
+ * The auth of a connection: its row is live and not expired, grants a scope
+ * this server knows, and its user passes {@link checkUser}. Otherwise `null`;
+ * a row granting no known scope is warned about once. Unknown scopes next to
+ * known ones are dropped.
  */
 export const checkConnection = async (
 	payload: Payload,
@@ -47,15 +48,18 @@ export const checkConnection = async (
 		return null;
 	}
 
-	const preset = CONNECTION_PRESETS.find(({ name }) => name === row.preset);
+	const { scopes } = parseScopes(
+		typeof row.scopes === "string" ? row.scopes : "",
+		knownScopes(options),
+	);
 
-	if (!preset) {
-		if (!warnedPresets.has(String(row.id))) {
-			warnedPresets.add(String(row.id));
+	if (scopes.size === 0) {
+		if (!warnedRows.has(String(row.id))) {
+			warnedRows.add(String(row.id));
 			payload.logger.warn({
 				connectionId: row.id,
-				preset: row.preset,
-				msg: "[payloadcms-mcpx] Refused an MCP connection whose preset is unknown.",
+				scopes: row.scopes,
+				msg: `[payloadcms-mcpx] Refused MCP connection ${String(row.id)}: it grants no scope this server knows. Reconnect the client or edit this connection.`,
 			});
 		}
 
@@ -68,7 +72,7 @@ export const checkConnection = async (
 		? {
 				user: { ...user, _strategy: strategy },
 				principal: `${CONNECTION_PRINCIPAL}${String(row.id)}`,
-				scopes: parseScopes(preset.scopes, BUILTIN_SCOPES).scopes,
+				scopes,
 			}
 		: null;
 };

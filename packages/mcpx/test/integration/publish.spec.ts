@@ -122,11 +122,11 @@ describe("publishDocument", () => {
 
 		publisher = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "everything" })).key,
+			(await seedConnection(booted.payload, { scopes: "publish delete" })).key,
 		);
 		writer = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "write" })).key,
+			(await seedConnection(booted.payload, { scopes: "write" })).key,
 		);
 	});
 

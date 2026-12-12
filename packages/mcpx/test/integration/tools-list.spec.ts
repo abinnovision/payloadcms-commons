@@ -16,19 +16,19 @@ const CACHE_KEY = "mcpx-integration-tools-list";
  */
 const SNAPSHOTS = "./__snapshots__/tools-list";
 
-// The preset each labelled connection is seeded with.
+// The scopes each labelled connection is seeded with.
 const KEYS: Record<string, string> = {
-	full: "everything",
+	full: "publish delete",
 	"read-only": "read",
-	"collections-only": "everything",
+	"collections-only": "publish delete",
 	/* May write the upload collection, which createDocument leaves out. */
 	uploads: "write",
-	"globals-only": "everything",
+	"globals-only": "publish delete",
 	"no-versions": "write",
 	/* Write without read: writing needs read, so no write tools are offered. */
 	"write-only": "write",
 	/* May ask to delete, permanently in tags. */
-	deletes: "everything",
+	deletes: "publish delete",
 	"drafts-only": "write",
 };
 
@@ -141,9 +141,9 @@ describe("tools/list and initialize", () => {
 
 		keys = {};
 
-		for (const [label, preset] of Object.entries(KEYS)) {
+		for (const [label, scopes] of Object.entries(KEYS)) {
 			const seeded = await seedConnection(booted.payload, {
-				preset,
+				scopes,
 				user: { email: emailOf(label) },
 			});
 

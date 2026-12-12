@@ -131,7 +131,7 @@ describe("uploads through MCP", () => {
 
 		mcp = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "everything" })).key,
+			(await seedConnection(booted.payload, { scopes: "publish delete" })).key,
 		);
 	});
 
@@ -749,12 +749,12 @@ describe("uploads through MCP", () => {
 
 		it.each([
 			["trashed", () => ({ deletedAt: new Date().toISOString() })],
-			["narrowed", () => ({ preset: "read" })],
+			["narrowed", () => ({ scopes: "read" })],
 		])(
 			"refuses a connection %s after the grant was issued",
 			async (_label, change) => {
 				const { key, connectionId } = await seedConnection(booted.payload, {
-					preset: "everything",
+					scopes: "publish delete",
 				});
 				const upload = await issue(
 					"createDocument",
@@ -1000,7 +1000,7 @@ describe("uploads through MCP", () => {
 
 		it("refuses a connection that lost read after the grant was issued", async () => {
 			const { key, connectionId } = await seedConnection(booted.payload, {
-				preset: "everything",
+				scopes: "publish delete",
 			});
 			const { id } = await createMedia(booted.payload, "Unticked");
 			const download = await issueDownload(
@@ -1012,7 +1012,8 @@ describe("uploads through MCP", () => {
 			await booted.payload.update({
 				collection: MCPX_CONNECTIONS_SLUG as never,
 				id: connectionId,
-				data: { preset: "write" },
+				// An app scope alone grants no read.
+				data: { scopes: "reports" },
 				overrideAccess: true,
 			});
 

@@ -49,11 +49,11 @@ describe("capabilities", () => {
 		});
 		keys.full = (await seedConnection(booted.payload)).key;
 		keys.readOnly = (
-			await seedConnection(booted.payload, { preset: "read" })
+			await seedConnection(booted.payload, { scopes: "read" })
 		).key;
 		keys.tagsOnly = (
 			await seedConnection(booted.payload, {
-				preset: "read",
+				scopes: "read",
 				user: { email: TAGS_ONLY },
 			})
 		).key;

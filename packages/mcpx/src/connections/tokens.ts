@@ -36,10 +36,11 @@ const CONNECTIONS = CONNECTIONS_SLUG as never;
 const lastPurge = new WeakMap<Payload, number>();
 
 /**
- * What the user allowed on the consent page: the name of a preset.
+ * What the user allowed on the consent page: the granted scopes,
+ * space-separated, implied ones included.
  */
 export interface GrantAuthorization {
-	preset: string;
+	scopes: string;
 }
 
 /**
@@ -157,7 +158,7 @@ export interface ConnectionRow {
 	user?: unknown;
 	source?: unknown;
 	clientId?: unknown;
-	preset?: unknown;
+	scopes?: unknown;
 	expiresAt?: unknown;
 	lastUsedAt?: unknown;
 	deletedAt?: unknown;
@@ -230,7 +231,7 @@ export const grantTokenHooks = (
 				clientKind: client.kind,
 				...(client.kind === "metadata" ? { clientHost: client.host } : {}),
 				redirectHost: new URL(client.redirectUri).host,
-				preset: authorization.preset,
+				scopes: authorization.scopes,
 				refreshHash: hashGrantSecret(secret),
 				refreshExpiresAt: iso(Date.now() + PENDING_TTL_MS),
 			},
@@ -241,6 +242,7 @@ export const grantTokenHooks = (
 		return { refreshToken: formatGrantToken("rt", row.id, secret) };
 	},
 
+	// authlet's `scope` is ignored: every request reads the row's `scopes`.
 	refresh: async ({ refreshToken, client }) => {
 		const { payload } = holder;
 

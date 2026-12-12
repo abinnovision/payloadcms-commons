@@ -60,20 +60,20 @@ describe("version history", () => {
 		});
 
 		const clientOn = async (
-			preset: string,
+			scopes: string,
 			label: string,
 		): Promise<McpClient> =>
 			createMcpClient(
 				booted,
 				(
 					await seedConnection(booted.payload, {
-						preset,
+						scopes,
 						user: { email: `${label}@versions.test` },
 					})
 				).key,
 			);
 
-		editor = await clientOn("everything", "editor");
+		editor = await clientOn("publish delete", "editor");
 		postsOnly = await clientOn("read", "posts-only");
 		tagsOnly = await clientOn("read", "tags-only");
 		snippetsOnly = await clientOn("read", "snippets-only");

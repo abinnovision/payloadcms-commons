@@ -83,7 +83,7 @@ describe("grantTokenHooks", () => {
 		const issued = await tokens.issue({
 			user: { id: String(user.id), payloadId: user.id },
 			client: CLIENT,
-			authorization: { preset: "read" },
+			authorization: { scopes: "read" },
 			resource: `${SERVER_URL}/api/mcpx`,
 			scope: undefined,
 		});
@@ -183,7 +183,7 @@ describe("grantTokenHooks", () => {
 		expect(await stored(code)).toBeNull();
 	});
 
-	it("records the last use and keeps an owner's preset change", async () => {
+	it("records the last use and keeps an owner's scopes change", async () => {
 		const first = await refresh(await issue());
 		const used = await stored(first!.refreshToken);
 
@@ -194,7 +194,7 @@ describe("grantTokenHooks", () => {
 		await payload.update({
 			collection: CONNECTIONS,
 			id: idOf(first!.refreshToken),
-			data: { preset: "write" },
+			data: { scopes: "write" },
 			overrideAccess: false,
 			user: alice,
 		});
@@ -203,7 +203,7 @@ describe("grantTokenHooks", () => {
 
 		expect(second).not.toBeNull();
 		expect(await stored(second!.refreshToken)).toMatchObject({
-			preset: "write",
+			scopes: "write",
 		});
 	});
 
@@ -385,7 +385,7 @@ describe("grantTokenHooks", () => {
 			await early.issue({
 				user: { id: String(alice.id), payloadId: alice.id },
 				client: CLIENT,
-				authorization: { preset: "read" },
+				authorization: { scopes: "read" },
 				resource: `${SERVER_URL}/api/mcpx`,
 				scope: undefined,
 			}),
@@ -443,7 +443,7 @@ describe("grantTokenHooks", () => {
 				source: "apiKey",
 				slot: `apiKey:${String(alice.id)}`,
 				name: "Payload API key",
-				preset: "read",
+				scopes: "read",
 				expiresAt: new Date(start - MINUTE).toISOString(),
 			},
 			overrideAccess: true,

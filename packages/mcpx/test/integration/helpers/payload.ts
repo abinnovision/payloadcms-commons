@@ -85,13 +85,13 @@ let seeded = 0;
 
 /**
  * Creates a user with a Payload API key, whose save creates the key's
- * connection, and sets that connection to `preset` (default `everything`).
+ * connection, and sets that connection to `scopes` (default `publish delete reports`).
  * `user` is merged over the generated email and password. `key` is the full
  * `Authorization` header value.
  */
 export const seedConnection = async (
 	payload: Payload,
-	args: { preset?: string; user?: Record<string, unknown> } = {},
+	args: { scopes?: string; user?: Record<string, unknown> } = {},
 ): Promise<{
 	userId: number | string;
 	connectionId: number | string;
@@ -114,7 +114,7 @@ export const seedConnection = async (
 	const { docs } = await payload.update({
 		collection: MCPX_CONNECTIONS_SLUG as never,
 		where: { slot: { equals: `apiKey:${String(user.id)}` } },
-		data: { preset: args.preset ?? "everything" },
+		data: { scopes: args.scopes ?? "publish delete reports" },
 		overrideAccess: true,
 	});
 

@@ -4,18 +4,23 @@ import { PayloadLogo } from "@payloadcms/ui/shared";
 import React from "react";
 
 import { McpxConsentFrameGuard } from "./consent-frame-guard.js";
+import { McpxScopePicker } from "./scope-picker.js";
 import { T } from "./tokens.js";
+
+import type { McpxScopeChoices } from "./scope-picker.js";
 
 /**
  * What `loadConsent` returns for a pending authorization the signed-in admin
- * user may answer. `presets` lists the choices.
+ * user may answer. `choices` lists what may be granted, `scopes` what is
+ * picked at first.
  */
 export interface McpxConsentData {
 	clientName: string;
 	metadataHost?: string;
 	redirectHost: string;
 	loopback: boolean;
-	presets: { name: string; label: string }[];
+	choices: McpxScopeChoices;
+	scopes: string[];
 }
 
 interface McpxConsentViewProps {
@@ -50,13 +55,6 @@ const MESSAGES = {
 		"This request could not be completed. Connect again from your MCP client.",
 };
 
-// What each preset does.
-const DESCRIPTIONS: Record<string, string> = {
-	read: "Find and read content.",
-	write: "Read and edit drafts.",
-	everything: "Write, plus publish and delete.",
-};
-
 const styles = {
 	heading: { marginBottom: T.base },
 	facts: { margin: `0 0 ${T.base}`, color: T.textSecondary },
@@ -67,20 +65,6 @@ const styles = {
 		borderRadius: T.radius,
 		color: T.text,
 	},
-	fieldset: {
-		border: `1px solid ${T.border}`,
-		borderRadius: T.radius,
-		padding: `calc(${T.base} * 0.75)`,
-		margin: `0 0 ${T.base}`,
-	},
-	option: {
-		display: "flex",
-		gap: `calc(${T.base} * 0.5)`,
-		alignItems: "baseline",
-		marginBottom: `calc(${T.base} * 0.5)`,
-		color: T.text,
-	},
-	hint: { color: T.textTertiary },
 	brand: { marginBottom: `calc(${T.base} * 2)` },
 	buttons: { display: "flex", gap: `calc(${T.base} * 0.5)` },
 } as const;
@@ -169,27 +153,11 @@ export const McpxConsentView = async ({
 				</p>
 				<form action={decideUrl} method="post">
 					<input name="consent" type="hidden" value={consent} />
-					<fieldset style={styles.fieldset}>
-						<legend>Access</legend>
-						{data.presets.map((preset) => (
-							<label key={preset.name} style={styles.option}>
-								<input
-									defaultChecked={preset.name === "read"}
-									name="access"
-									type="radio"
-									value={preset.name}
-								/>
-								<span>
-									{preset.label}{" "}
-									<span style={styles.hint}>
-										{Object.hasOwn(DESCRIPTIONS, preset.name)
-											? DESCRIPTIONS[preset.name]
-											: null}
-									</span>
-								</span>
-							</label>
-						))}
-					</fieldset>
+					<McpxScopePicker
+						choices={data.choices}
+						name="scope"
+						value={new Set(data.scopes)}
+					/>
 					{/* The first submit button is the form's default, so Enter allows. */}
 					<div style={styles.buttons}>
 						<Button

@@ -122,7 +122,7 @@ describe("oauth consent", () => {
 				overrideAccess: true,
 				depth: 0,
 			})
-		).docs as unknown as { id: number; preset: string }[];
+		).docs as unknown as { id: number; scopes: string }[];
 
 	// Registers a client and opens `/authorize` as the signed-in admin.
 	const authorize = async () => {
@@ -172,10 +172,12 @@ describe("oauth consent", () => {
 			body: new URLSearchParams(fields).toString(),
 		});
 
-	const allow = (consent: string, access = "read"): [string, string][] => [
+	const allow = (consent: string, ...scopes: string[]): [string, string][] => [
 		["consent", consent],
 		["allow", "true"],
-		["access", access],
+		...(scopes.length > 0 ? scopes : ["read"]).map(
+			(scope): [string, string] => ["scope", scope],
+		),
 	];
 
 	describe("loadConsent", () => {
@@ -188,6 +190,12 @@ describe("oauth consent", () => {
 				clientName: "Inspector",
 				redirectHost: "127.0.0.1:4000",
 				loopback: true,
+				choices: {
+					publish: false,
+					delete: false,
+					apps: [{ name: "reports", label: "Run site reports" }],
+				},
+				scopes: ["read"],
 			});
 			expect(data).not.toHaveProperty("metadataHost");
 		});
@@ -246,7 +254,7 @@ describe("oauth consent", () => {
 			};
 			const [grant] = await grants();
 
-			expect(grant).toMatchObject({ preset: "read", source: "oauth" });
+			expect(grant).toMatchObject({ scopes: "read", source: "oauth" });
 
 			await booted.payload.delete({
 				collection: CONNECTIONS,
@@ -333,7 +341,7 @@ describe("oauth consent", () => {
 			expect(await grants()).toEqual([]);
 		});
 
-		it("ignores capability checkboxes next to a preset", async () => {
+		it("ignores other fields next to the scopes", async () => {
 			const { consent } = await authorize();
 			const decided = await decide([
 				...allow(consent),
@@ -346,24 +354,24 @@ describe("oauth consent", () => {
 			const [grant, ...rest] = await grants();
 
 			expect(rest).toEqual([]);
-			expect(grant).toMatchObject({ preset: "read" });
+			expect(grant).toMatchObject({ scopes: "read" });
 		});
 
-		it("stores another known preset", async () => {
+		it("stores a higher level with an app scope", async () => {
 			const { consent } = await authorize();
 
-			await decide(allow(consent, "everything"));
+			await decide(allow(consent, "write", "reports"));
 
 			expect(await grants()).toEqual([
-				expect.objectContaining({ preset: "everything" }),
+				expect.objectContaining({ scopes: "read write reports" }),
 			]);
 		});
 
-		it.each(["custom", "unknown"])(
-			"refuses the preset %j and creates nothing",
-			async (access) => {
+		it.each([["custom"], ["read", "unknown"], ["read", "delete"]])(
+			"refuses the scopes %j and creates nothing",
+			async (...scopes) => {
 				const { consent } = await authorize();
-				const decided = await decide(allow(consent, access));
+				const decided = await decide(allow(consent, ...scopes));
 
 				expect(decided.status).toBe(400);
 				expect(decided.headers.get("content-security-policy")).toBeNull();

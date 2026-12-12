@@ -89,7 +89,7 @@ describe("admin.hidden fields below the top level", () => {
 
 		firstVersionId = versions.docs[0]?.id as number | string;
 
-		const { key } = await seedConnection(payload, { preset: "read" });
+		const { key } = await seedConnection(payload, { scopes: "read" });
 
 		mcp = createMcpClient(booted, key);
 	});

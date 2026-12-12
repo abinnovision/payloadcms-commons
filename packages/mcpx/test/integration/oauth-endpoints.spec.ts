@@ -206,7 +206,7 @@ describe("oauth endpoints", () => {
 					"sec-fetch-dest": "document",
 				},
 			}),
-			{ consent, allow: true, authorization: { preset: "read" } },
+			{ consent, allow: true, authorization: { scopes: "read" } },
 		);
 		const redirect = new URL(decided.headers.get("location")!);
 

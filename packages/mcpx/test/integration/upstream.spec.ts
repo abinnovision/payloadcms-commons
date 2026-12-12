@@ -13,8 +13,8 @@ describe("upstream tools", () => {
 	let upstream: Awaited<ReturnType<typeof serveNotesUpstream>>;
 	let booted: Booted;
 
-	const upstreamNames = async (preset: string): Promise<string[]> => {
-		const { key } = await seedConnection(booted.payload, { preset });
+	const upstreamNames = async (scopes: string): Promise<string[]> => {
+		const { key } = await seedConnection(booted.payload, { scopes });
 
 		return (await createMcpClient(booted, key).names()).filter((name) =>
 			name.startsWith("notes"),
@@ -63,7 +63,7 @@ describe("upstream tools", () => {
 
 	it("calls the upstream as the connection's user, without the client's credentials", async () => {
 		const { key, userId } = await seedConnection(booted.payload, {
-			preset: "write",
+			scopes: "write",
 		});
 		const result = await createMcpClient(booted, key).call("notesFindNotes", {
 			query: "a",

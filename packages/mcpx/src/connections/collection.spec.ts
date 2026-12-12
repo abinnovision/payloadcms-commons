@@ -94,16 +94,23 @@ describe("createConnectionsCollection", () => {
 		expect(connections.versions).toBeFalsy();
 	});
 
-	it("validates the preset against the known presets", () => {
-		const preset = named(connections.fields, "preset");
+	it("validates the scopes against the known scopes", () => {
+		const field = named(connections.fields, "scopes");
 		const validate =
-			preset && "validate" in preset
-				? (preset.validate as (value: unknown) => string | true)
+			field && "validate" in field
+				? (field.validate as (
+						value: unknown,
+						options: { previousValue?: unknown },
+					) => string | true)
 				: undefined;
 
-		expect(validate?.("read")).toBe(true);
-		expect(validate?.("everything")).toBe(true);
-		expect(validate?.("custom")).toEqual(expect.any(String));
+		expect(validate?.("read", {})).toBe(true);
+		expect(validate?.("publish delete", {})).toBe(true);
+		expect(validate?.("", {})).toBe(true);
+		expect(validate?.("read custom", {})).toBe("Unknown scopes: custom.");
+		expect(validate?.("read custom", { previousValue: "read custom" })).toBe(
+			true,
+		);
 	});
 
 	describe("delete access", () => {
@@ -188,10 +195,10 @@ describe("createConnectionsCollection", () => {
 			);
 			expect(
 				run(
-					{ deletedAt: null, preset: "everything" },
+					{ deletedAt: null, scopes: "publish delete" },
 					{ ...trashed, source: "apiKey" },
 				),
-			).toEqual({ deletedAt: null, ...cleared, preset: "read" });
+			).toEqual({ deletedAt: null, ...cleared, scopes: "read" });
 		});
 	});
 });

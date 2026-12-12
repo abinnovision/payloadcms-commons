@@ -90,13 +90,13 @@ describe("findDocuments where and sort through relations", () => {
 
 		wide = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "read" })).key,
+			(await seedConnection(payload, { scopes: "read" })).key,
 		);
 		narrow = createMcpClient(
 			booted,
 			(
 				await seedConnection(payload, {
-					preset: "read",
+					scopes: "read",
 					user: { email: NARROW },
 				})
 			).key,

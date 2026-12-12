@@ -1,3 +1,4 @@
+import type { McpxExposedEntity } from "./types.js";
 import type { PayloadRequest } from "payload";
 
 /**
@@ -44,6 +45,44 @@ export type McpxScope = keyof McpxRegisteredScopes extends never
 export const knownScopes = (options: {
 	scopes: Record<string, unknown>;
 }): string[] => [...BUILTIN_SCOPES, ...Object.keys(options.scopes)];
+
+/**
+ * What a connection may be granted, as the consent page and the connection
+ * field offer it: `publish` and `delete` only where some exposed entity allows
+ * them, plus the app scopes by label. `./admin` declares the same shape.
+ */
+export interface McpxScopeChoices {
+	publish: boolean;
+	delete: boolean;
+	apps: { name: string; label: string }[];
+}
+
+export const scopeChoices = (options: {
+	collections: McpxExposedEntity[];
+	globals: McpxExposedEntity[];
+	scopes: Record<string, { label: string }>;
+}): McpxScopeChoices => ({
+	publish: [...options.collections, ...options.globals].some(
+		(entity) => entity.publish,
+	),
+	delete: options.collections.some((entity) => entity.delete),
+	apps: Object.entries(options.scopes).map(([name, { label }]) => ({
+		name,
+		label,
+	})),
+});
+
+/**
+ * The scope names of `choices`, in canonical order.
+ */
+export const offeredScopes = (choices: McpxScopeChoices): string[] => [
+	...BUILTIN_SCOPES.filter(
+		(scope) =>
+			(scope !== "publish" || choices.publish) &&
+			(scope !== "delete" || choices.delete),
+	),
+	...choices.apps.map(({ name }) => name),
+];
 
 // What each built-in scope grants on top of itself.
 const IMPLIES: Record<string, string | undefined> = {

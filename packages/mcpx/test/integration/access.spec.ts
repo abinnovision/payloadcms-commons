@@ -127,8 +127,8 @@ describe("scopes enforced through Payload access", () => {
 
 		const { payload } = booted;
 
-		writer = await seedConnection(payload, { preset: "write" });
-		reader = await seedConnection(payload, { preset: "read" });
+		writer = await seedConnection(payload, { scopes: "write" });
+		reader = await seedConnection(payload, { scopes: "read" });
 
 		const memo = (title: string, author: number | string) =>
 			payload.create({
