@@ -21,9 +21,13 @@ agents: [
 ];
 ```
 
-An agent that takes chat files gets the files collection added to its `allow` by the plugin. `allow`
-caps only mcpx's collections and globals. An agent with an app scope reaches the custom tools,
-actions and upstreams that scope gates, whatever `allow` lists.
+An agent that takes chat files gets the files collection added to its `allow` by the plugin. Expose
+the files collection to mcpx as `{ access: { update: false } }` when agents should only read files.
+
+`allow` caps only mcpx's collections and globals. It does not limit standalone custom tools or
+upstreams: an agent with an app scope reaches the custom tools, actions and upstreams that scope
+gates, whatever `allow` lists. Gate each of them with an app scope, such as
+`access: ({ req }) => hasScope(req, "crm")`, and give that scope only to agents that need it.
 
 ## The files collection
 

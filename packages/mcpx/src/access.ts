@@ -1,4 +1,8 @@
-import { combineQueries, executeAccess } from "payload";
+import {
+	appendVersionToQueryKey,
+	combineQueries,
+	executeAccess,
+} from "payload";
 
 import { isMcpxRequest } from "./request.js";
 import { hasScope } from "./scopes.js";
@@ -33,6 +37,7 @@ const COLLECTION_OPERATIONS = {
 	readVersions: "read",
 	create: "create",
 	update: "update",
+	validate: "update",
 	delete: "delete",
 } as const satisfies Record<string, McpxOperation>;
 
@@ -40,6 +45,7 @@ const GLOBAL_OPERATIONS = {
 	read: "read",
 	readVersions: "read",
 	update: "update",
+	validate: "update",
 } as const satisfies Record<string, McpxOperation>;
 
 /**
@@ -127,6 +133,18 @@ export const wrapAccess = (
 // The publish rule of each wrapped entity, keyed by its access object.
 const publishRules = new WeakMap<object, Access>();
 
+// Versions keep the document's fields under `version`, so a `Where` moves there.
+const onVersions = (rule: Access | boolean): Access | boolean =>
+	typeof rule === "boolean"
+		? rule
+		: async (args) => {
+				const result = await rule(args);
+
+				return typeof result === "object"
+					? appendVersionToQueryKey(result)
+					: result;
+			};
+
 const wrapEntity = (
 	access: Record<string, Access | undefined>,
 	entity: McpxExposedEntity,
@@ -134,10 +152,12 @@ const wrapEntity = (
 	ref: EntityRef,
 ): void => {
 	for (const [name, operation] of Object.entries(operations)) {
+		const rule = entity.access[operation];
+
 		access[name] = wrapAccess(
 			access[name],
 			operation,
-			entity.access[operation],
+			name === "readVersions" ? onVersions(rule) : rule,
 			ref,
 		);
 	}
@@ -174,6 +194,8 @@ export const ensureAccessWrapped = (
 		);
 
 		if (collection) {
+			// Its own copy, so entities sharing one access object are wrapped apart.
+			collection.access = { ...collection.access };
 			wrapEntity(
 				collection.access as Record<string, Access | undefined>,
 				entity,
@@ -187,6 +209,7 @@ export const ensureAccessWrapped = (
 		const global = config.globals.find(({ slug }) => slug === entity.slug);
 
 		if (global) {
+			global.access = { ...global.access };
 			wrapEntity(
 				global.access as Record<string, Access | undefined>,
 				entity,

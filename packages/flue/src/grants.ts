@@ -30,7 +30,7 @@ export const validateGrants = (
 		if (agent.files && files) {
 			if (!exposure.collections.some(({ slug }) => slug === files.collection)) {
 				refuse(
-					`takes files, but mcpx does not expose "${files.collection}". Add "${files.collection}": {} to mcpxPlugin({ collections }) so agents with files can read it.`,
+					`takes files, but mcpx does not expose "${files.collection}". Add "${files.collection}": { access: { update: false } } to mcpxPlugin({ collections }) so agents with files can read it.`,
 				);
 			}
 

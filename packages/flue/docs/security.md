@@ -92,6 +92,8 @@ It replaces mcpx API keys for agents: flue creates no rows in mcpx's connections
 - **No allowlist, no narrowing.** An agent without `allow` reaches every exposed collection and
   global its scopes allow, so set `allow` for agents that should see less. See
   [recipes](./recipes.md#narrowing-an-agent-to-a-few-collections).
+- **Allowlist covers entities only.** `allow` does not limit standalone custom tools or upstreams.
+  Gate them with app scopes (`access: ({ req }) => hasScope(req, "crm")`).
 - **Header only.** The strategy reads `Authorization: Bearer flue_…` and nothing else. Any other
   header is ignored without a database read. Each token request reads the token row, the window and
   the user. A user who was deleted, is unverified or is locked out is refused.
@@ -227,7 +229,8 @@ do.
   writable by the plugin only: a value a client sends on create or update is dropped.
 - **Default scope.** The plugin changes no access on the files collection. An agent acts as its
   user, so without `flueThreadScoped` it reads every file the collection lets the user read,
-  across all of the user's threads.
+  across all of the user's threads. Expose the collection to mcpx as
+  `{ access: { update: false } }` when agents should only read files.
 - **Thread scope.** `flueThreadScoped(access?)` is opt-in access for the files collection.
   Without `access` it admits the files the requesting user created, compared by collection and
   id, for users of mcpx's user collection only, and refuses everything when the plugin is not

@@ -55,7 +55,7 @@ describe("validateGrants", () => {
 		expect(() =>
 			validate({ ...RESTRICTED, files: true }, files("uploads")),
 		).toThrow(
-			/Agent "restricted" takes files, but mcpx does not expose "uploads"\. Add "uploads": \{\} to mcpxPlugin\(\{ collections \}\) so agents with files can read it\./,
+			/Agent "restricted" takes files, but mcpx does not expose "uploads"\. Add "uploads": \{ access: \{ update: false \} \} to mcpxPlugin\(\{ collections \}\) so agents with files can read it\./,
 		);
 	});
 

@@ -79,8 +79,10 @@ import { chatUploads } from "./collections/chat-uploads"; // From recipes.md.
 buildConfig({
   collections: [/* ... */ chatUploads],
   plugins: [
-    // The read access the agents' grants need.
-    mcpxPlugin({ collections: { "chat-uploads": {} } }),
+    // Read-only for agents; the grants need read.
+    mcpxPlugin({
+      collections: { "chat-uploads": { access: { update: false } } },
+    }),
     fluePlugin({
       // ...
       agents: [{ slug: "editor", files: true, scopes: ["write"] }],

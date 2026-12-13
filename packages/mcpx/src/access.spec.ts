@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { combineAccess, ensureAccessWrapped, wrapAccess } from "./access.js";
+import {
+	allowsDocument,
+	combineAccess,
+	ensureAccessWrapped,
+	wrapAccess,
+} from "./access.js";
 import { parseScopes } from "./scopes.js";
 import { withTrashIntent } from "./write/publish-intent.js";
 import { entity } from "../test/builders/env.js";
@@ -164,5 +169,71 @@ describe("ensureAccessWrapped", () => {
 		ensureAccessWrapped(payload, exposure);
 
 		expect(pages!.access.read).toBe(wrapped);
+	});
+
+	it("wraps globals that share one access object apart", async () => {
+		const shared = { read: () => true, update: () => true };
+		const config = {
+			collections: [],
+			globals: [
+				{ slug: "header", access: shared },
+				{ slug: "footer", access: shared },
+			],
+		};
+		const payload = { config } as unknown as Payload;
+
+		ensureAccessWrapped(payload, {
+			collections: [],
+			globals: [
+				entity("header"),
+				entity("footer", {
+					access: { ...entity("footer").access, publish: false },
+				}),
+			],
+		});
+
+		const req = {
+			...argsFor("read write publish", { globals: ["header"] }).req,
+			payload,
+		};
+		const allows = (slug: string, operation: "read" | "publish") =>
+			allowsDocument(req, { kind: "global", slug }, operation);
+
+		expect(await allows("header", "publish")).toBe(true);
+		expect(await allows("footer", "publish")).toBe(false);
+		expect(await allows("header", "read")).toBe(true);
+		expect(await allows("footer", "read")).toBe(false);
+	});
+
+	it("wraps validate like update and moves a read Where onto versions", async () => {
+		const config = {
+			collections: [
+				{
+					slug: "pages",
+					access: {
+						readVersions: (() => true) as Access,
+						validate: (() => true) as Access,
+					},
+				},
+			],
+			globals: [],
+		};
+
+		ensureAccessWrapped({ config } as unknown as Payload, {
+			collections: [
+				entity("pages", {
+					access: { ...entity("pages").access, read: () => published },
+				}),
+			],
+			globals: [],
+		});
+
+		const { validate, readVersions } = config.collections[0]!.access;
+
+		expect(await validate(argsFor("read"))).toBe(false);
+		expect(await validate(argsFor("write"))).toBe(true);
+		expect(await readVersions(argsFor("read"))).toEqual({
+			"version._status": { equals: "published" },
+		});
 	});
 });

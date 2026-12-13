@@ -45,6 +45,9 @@ const notices = authored("notices", { versions: { drafts: true } });
 
 const bins = authored("bins", { trash: true });
 
+// Versioned; a connection reads only its own logs.
+const logs = authored("logs", { versions: true });
+
 // Every user reads every card; its document action is held to the author.
 const cards = authored("cards", {
 	endpoints: [
@@ -64,6 +67,7 @@ const plugin: Partial<McpxPluginOptions> = {
 		notices: { access: { publish: own } },
 		bins: { access: { delete: true } },
 		cards: { access: { update: own } },
+		logs: { access: { read: own } },
 	},
 	actions: true,
 };
@@ -121,7 +125,7 @@ describe("scopes enforced through Payload access", () => {
 	beforeAll(async () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
-			collections: [memos, notices, bins, cards],
+			collections: [memos, notices, bins, cards, logs],
 			plugin,
 		});
 
@@ -224,7 +228,7 @@ describe("scopes enforced through Payload access", () => {
 			collections: payload.collections,
 		};
 		const config = await buildFixtureConfig({
-			collections: [memos, notices, bins, cards],
+			collections: [memos, notices, bins, cards, logs],
 			plugin,
 		});
 
@@ -367,6 +371,61 @@ describe("scopes enforced through Payload access", () => {
 
 		expect((await stamp(await card(writer.userId))).isError).toBe(false);
 		expect((await stamp(await card(reader.userId))).isError).toBe(true);
+	});
+
+	it("moves a read Where onto the versions it lists", async () => {
+		const { payload } = booted;
+		const log = async (author: number | string) => {
+			const { id } = await payload.create({
+				collection: "logs" as never,
+				data: { title: "One", author },
+				overrideAccess: true,
+			});
+
+			await payload.update({
+				collection: "logs" as never,
+				id,
+				data: { title: "Two" },
+				overrideAccess: true,
+			});
+
+			return id;
+		};
+
+		const mineLog = await log(writer.userId);
+
+		await log(reader.userId);
+
+		const found = await createMcpClient(booted, writer.key).call(
+			"findVersions",
+			{ collection: "logs", id: mineLog },
+		);
+
+		expect(found.isError).toBe(false);
+		expect(found.data["totalDocs"]).toBe(2);
+
+		const user: McpxUser = {
+			...(await payload.findByID({
+				collection: "users",
+				id: writer.userId,
+				overrideAccess: true,
+			})),
+			collection: "users",
+		};
+		const req = await createLocalRequest(payload, user);
+
+		await actAs(req, optionsOf(payload), user, {
+			scopes: new Set(["read"]),
+		});
+
+		const { docs } = await payload.findVersions({
+			collection: "logs" as never,
+			depth: 0,
+			overrideAccess: false,
+			req,
+		});
+
+		expect(docs.map((doc) => doc.parent)).toEqual([mineLog, mineLog]);
 	});
 
 	it("wraps a config once however often it is asked", () => {

@@ -220,7 +220,8 @@ A connection row that holds no scope this server knows is refused with 401 and o
 log, never a wider grant. A scope name the server no longer declares is dropped from the row's
 effective scopes. A server-side `allow` limits a request to the listed collections and globals; a
 slug it does not list is denied in both namespaces, and an unset list counts as empty. OAuth never
-sets it.
+sets it. `allow` does not limit standalone custom tools or upstreams, so gate them with app scopes
+(`access: ({ req }) => hasScope(req, "crm")`).
 
 ## Access control
 
