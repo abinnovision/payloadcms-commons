@@ -132,7 +132,7 @@ describe("exchangeHandler", () => {
 		await shutdown(booted);
 	});
 
-	it("trades a live handle for a token that authenticates at mcpx with the agent's capabilities", async () => {
+	it("trades a live handle for a token that authenticates at mcpx with the agent's scopes", async () => {
 		const { thread, handle } = await startChat(seeded.first);
 		const before = Date.now();
 		const response = await exchange(booted, { handle, agent: "editor" });

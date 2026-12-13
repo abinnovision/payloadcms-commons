@@ -1,9 +1,52 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
+import { defineMcpxTool, hasScope } from "../../src/index.js";
+import { createMcpxClient } from "../../src/local.js";
+import { echoTool, reachAccess } from "../fixtures/config.js";
 
 import type { Booted } from "./helpers/payload.js";
+import type { McpxUser } from "../../src/types.js";
+
+const TAGS_READER = "tags-reader@custom-tools.test";
+
+// The tags reader reads tags alone.
+const reach = reachAccess({ [TAGS_READER]: { tags: ["read"] } });
+
+const empty = () => ({ content: [] });
+
+/**
+ * Bound to reading tags; its enum is narrowed to what the key may read.
+ */
+const whichCollectionTool = defineMcpxTool({
+	name: "whichCollection",
+	description: "Echoes back one of the collections this key may read.",
+	collection: "tags",
+	requires: "read",
+	inputSchema: (env) => ({
+		collection: z.enum(env.collections.readable as [string, ...string[]]),
+	}),
+	handler: ({ args }) => ({
+		content: [{ type: "text", text: JSON.stringify(args) }],
+	}),
+});
+
+const touchPageTool = defineMcpxTool({
+	name: "touchPage",
+	description: "Bound to updating pages.",
+	collection: "pages",
+	requires: "update",
+	handler: empty,
+});
+
+const siteReportTool = defineMcpxTool({
+	name: "siteReport",
+	description: "Needs the reports app scope.",
+	access: ({ req }) => hasScope(req, "reports"),
+	handler: empty,
+});
 
 describe("custom tools", () => {
 	let booted: Booted;
@@ -11,24 +54,65 @@ describe("custom tools", () => {
 	let tagsOnly: string;
 
 	beforeAll(async () => {
-		booted = await bootPayload();
+		booted = await bootPayload({
+			key: "mcpx-integration-custom-tools",
+			plugin: {
+				collections: {
+					pages: { access: { ...reach("pages"), publish: false } },
+					posts: { access: { ...reach("posts"), publish: false } },
+					tags: { access: { update: false } },
+				},
+				scopes: { reports: { label: "Run site reports" } },
+				tools: [echoTool, whichCollectionTool, touchPageTool, siteReportTool],
+			},
+		});
 		seeded = await seedConnection(booted.payload);
-		tagsOnly = (await seedConnection(booted.payload, { preset: "tags-only" }))
-			.key;
+		tagsOnly = (await seedConnection(booted.payload, { scopes: "read" })).key;
 	});
 
 	afterAll(async () => {
 		await booted.payload.destroy();
 	});
 
-	it("registers the tool only when the preset grants it", async () => {
-		const without = (await seedConnection(booted.payload, { preset: "write" }))
+	it("registers a standalone tool only where its access allows", async () => {
+		const without = (await seedConnection(booted.payload, { scopes: "write" }))
 			.key;
 
 		expect(await createMcpClient(booted, seeded.key).names()).toContain("echo");
 		expect(await createMcpClient(booted, without).names()).not.toContain(
 			"echo",
 		);
+	});
+
+	it("hides a bound tool from a key its operation is denied to", async () => {
+		const full = await createMcpClient(booted, seeded.key).names();
+		const reader = await createMcpClient(booted, tagsOnly).names();
+
+		expect(full).toEqual(
+			expect.arrayContaining(["whichCollection", "touchPage"]),
+		);
+		expect(reader).toContain("whichCollection");
+		expect(reader).not.toContain("touchPage");
+	});
+
+	it("hides a standalone tool without its app scope", async () => {
+		const found = await booted.payload.findByID({
+			collection: "users",
+			id: seeded.userId,
+			overrideAccess: true,
+		});
+		const user: McpxUser = { ...found, collection: "users" };
+		const namesFor = async (scopes: string[]): Promise<string[]> => {
+			const client = await createMcpxClient(booted.payload, { user, scopes });
+			const { tools } = await client.listTools();
+
+			await client.close();
+
+			return tools.map((tool) => tool.name);
+		};
+
+		expect(await namesFor(["read", "reports"])).toContain("siteReport");
+		expect(await namesFor(["read"])).not.toContain("siteReport");
 	});
 
 	it("hands the handler the acting user and the connection principal", async () => {
@@ -46,7 +130,10 @@ describe("custom tools", () => {
 
 	it("narrows a scope-built enum to what the key may read", async () => {
 		const tagsReader = (
-			await seedConnection(booted.payload, { preset: "tags-which-collection" })
+			await seedConnection(booted.payload, {
+				scopes: "read",
+				user: { email: TAGS_READER },
+			})
 		).key;
 		const full = await createMcpClient(booted, seeded.key).list();
 		const narrowed = await createMcpClient(booted, tagsReader).list();
@@ -59,13 +146,6 @@ describe("custom tools", () => {
 				narrowed.find((tool) => tool.name === "whichCollection"),
 			),
 		).toEqual(["tags"]);
-		/*
-		 * The tags-only preset does not grant `whichCollection`, so the tool is
-		 * absent rather than narrowed: the grant and the scope both gate it.
-		 */
-		expect(await createMcpClient(booted, tagsOnly).names()).not.toContain(
-			"whichCollection",
-		);
 	});
 
 	it("rejects an unknown argument by name", async () => {

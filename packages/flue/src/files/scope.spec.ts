@@ -25,7 +25,7 @@ const requestOf = ({
 				? USER
 				: withMcpxAuth(
 						{ ...USER, _strategy: "flue-token" },
-						{ principal: `flue-thread:${thread}`, capabilities: {} },
+						{ principal: `flue-thread:${thread}`, scopes: ["read"] },
 					),
 		payload: {
 			config: { custom: installed ? { [SCOPE_SETTINGS_KEY]: settings } : {} },
@@ -80,7 +80,7 @@ describe("flueThreadScoped", () => {
 			...req,
 			user: withMcpxAuth(
 				{ ...USER, _strategy: "other" },
-				{ principal: "flue-thread:7", capabilities: {} },
+				{ principal: "flue-thread:7", scopes: ["read"] },
 			),
 		} as unknown as PayloadRequest;
 

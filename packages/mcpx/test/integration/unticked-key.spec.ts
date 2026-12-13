@@ -25,23 +25,18 @@ describe("a key with nothing ticked", () => {
 			plugin: {
 				collections: { pages: true, tags: true, snippets: true },
 				globals: { "site-settings": true, banner: true },
-				presets: {
-					empty: { label: "Empty", capabilities: {} },
-					"pages-read": {
-						label: "Read pages",
-						capabilities: { collections: { pages: { read: true } } },
-					},
-				},
+				scopes: { audit: { label: "Audit" } },
 			},
 		});
 
+		// An app scope alone grants no built-in scope.
 		mcp = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "empty" })).key,
+			(await seedConnection(booted.payload, { scopes: "audit" })).key,
 		);
 		readOnly = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "pages-read" })).key,
+			(await seedConnection(booted.payload, { scopes: "read" })).key,
 		);
 
 		const page = await createDraft<{ id: number | string }>(

@@ -2,10 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { strategyAuthOf, withMcpxAuth } from "./strategy.js";
 
-const auth = {
-	principal: "test:1",
-	capabilities: { collections: { tags: { read: true } } },
-};
+const auth = { principal: "test:1", scopes: ["read"] };
 
 describe("withMcpxAuth", () => {
 	it("attaches auth that strategyAuthOf reads back", () => {

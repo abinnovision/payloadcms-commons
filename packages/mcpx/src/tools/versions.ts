@@ -6,7 +6,7 @@ import { definedProps, isPlainObject } from "../guards.js";
 import { stripAdminHidden } from "../schema/index.js";
 
 import type { DocumentId, DocumentRef } from "../entity.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 import type { PaginatedDocs, SelectType, Where } from "payload";
 import type { Operation } from "rfc6902";
 
@@ -36,7 +36,7 @@ const NEWEST_FIRST = ["-updatedAt", "-id"];
  * fields.
  */
 export const readLive = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	read: VersionRead,
 	options: { draft: boolean; select?: SelectType },
 ): Promise<Record<string, unknown>> => {
@@ -44,30 +44,30 @@ export const readLive = async (
 		depth: read.depth,
 		draft: options.draft,
 		overrideAccess: false,
-		req: mcpxReadRequest(scope),
+		req: mcpxReadRequest(env),
 		...definedProps({ select: options.select, locale: read.locale }),
 	};
 
 	const doc = await (read.target.kind === "collection"
-		? scope.req.payload.findByID({
+		? env.req.payload.findByID({
 				...shared,
 				collection: read.target.slug,
 				id: read.target.id,
 			})
-		: scope.req.payload.findGlobal({ ...shared, slug: read.target.slug }));
+		: env.req.payload.findGlobal({ ...shared, slug: read.target.slug }));
 
-	return stripAdminHidden(scope.req.payload.config, read.target, doc);
+	return stripAdminHidden(env.req.payload.config, read.target, doc);
 };
 
 // A stored version with the `admin.hidden` fields of its body removed.
 const withoutHidden = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	read: VersionRead,
 	stored: StoredVersion,
 ): StoredVersion => ({
 	...stored,
 	version: stripAdminHidden(
-		scope.req.payload.config,
+		env.req.payload.config,
 		read.target,
 		stored.version,
 	),
@@ -78,10 +78,10 @@ const withoutHidden = (
  * document itself is read first and throws when the connection's user may not see it.
  */
 const assertReadable = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	read: VersionRead,
 ): Promise<void> => {
-	await readLive(scope, { ...read, depth: 0 }, { draft: true, select: {} });
+	await readLive(env, { ...read, depth: 0 }, { draft: true, select: {} });
 };
 
 /**
@@ -107,19 +107,19 @@ export const isVersionOf = (
  * document from opening the history of another.
  */
 export const loadVersion = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	read: VersionRead,
 	versionId: DocumentId,
 ): Promise<null | StoredVersion> => {
-	await assertReadable(scope, read);
+	await assertReadable(env, read);
 
-	const { payload } = scope.req;
+	const { payload } = env.req;
 	const shared = {
 		id: versionId as string,
 		depth: read.depth,
 		disableErrors: true,
 		overrideAccess: false,
-		req: mcpxReadRequest(scope),
+		req: mcpxReadRequest(env),
 		...definedProps({ locale: read.locale }),
 	};
 
@@ -141,18 +141,18 @@ export const loadVersion = async (
 		return null;
 	}
 
-	return withoutHidden(scope, read, version);
+	return withoutHidden(env, read, version);
 };
 
 /**
  * One page of a document's or global's history, newest first.
  */
 export const queryVersions = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	read: VersionRead,
 	options: { status?: "draft" | "published"; limit: number; page?: number },
 ): Promise<PaginatedDocs<StoredVersion>> => {
-	await assertReadable(scope, read);
+	await assertReadable(env, read);
 
 	const where: Where = {
 		...(read.target.kind === "collection"
@@ -167,17 +167,17 @@ export const queryVersions = async (
 		limit: options.limit,
 		sort: NEWEST_FIRST,
 		overrideAccess: false,
-		req: mcpxReadRequest(scope),
+		req: mcpxReadRequest(env),
 		where,
 		...definedProps({ page: options.page, locale: read.locale }),
 	};
 
 	return await (read.target.kind === "collection"
-		? scope.req.payload.findVersions({
+		? env.req.payload.findVersions({
 				...shared,
 				collection: read.target.slug,
 			})
-		: scope.req.payload.findGlobalVersions({
+		: env.req.payload.findGlobalVersions({
 				...shared,
 				slug: read.target.slug,
 			}));
@@ -187,7 +187,7 @@ export const queryVersions = async (
  * The newest version whose status is published, or `null` if none is.
  */
 export const loadPublished = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	read: VersionRead,
 ): Promise<null | StoredVersion> => {
 	// Without drafts no version has a status, and Payload refuses the query.
@@ -195,14 +195,14 @@ export const loadPublished = async (
 		return null;
 	}
 
-	const result = await queryVersions(scope, read, {
+	const result = await queryVersions(env, read, {
 		status: "published",
 		limit: 1,
 	});
 
 	const [newest] = result.docs;
 
-	return newest ? withoutHidden(scope, read, newest) : null;
+	return newest ? withoutHidden(env, read, newest) : null;
 };
 
 const strip = (doc: Record<string, unknown>): Record<string, unknown> =>

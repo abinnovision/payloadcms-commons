@@ -6,7 +6,13 @@ import type {
 	ServerRequest,
 	ToolAnnotations,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { CollectionSlug, GlobalSlug, PayloadRequest } from "payload";
+import type {
+	Access,
+	AccessResult,
+	CollectionSlug,
+	GlobalSlug,
+	PayloadRequest,
+} from "payload";
 import type { z } from "zod";
 
 declare module "payload" {
@@ -25,40 +31,53 @@ declare module "payload" {
 export type McpxUser = NonNullable<PayloadRequest["user"]>;
 
 /**
- * What an entity exposes. The config names the entities that are reachable and
- * only takes capabilities away; a connection's preset decides per connection.
- * `true` is shorthand for `{}`, which exposes everything the entity supports.
+ * Payload access an exposed collection adds for MCP requests, on top of the
+ * connection's scopes: `read` needs the `read` scope, `create` and `update`
+ * need `write`, `publish` needs `publish` and `delete` needs `delete`. Each
+ * value only narrows: `false` denies, a function returning a `Where` limits
+ * the documents, and `true` adds nothing. Off MCP the collection's own access
+ * applies unchanged.
  */
-export interface McpxCollectionOptions {
+export interface McpxCollectionAccess {
 	/**
-	 * Expose `describeSchema`, `findDocuments`, `getDocument`. Default `true`.
+	 * `describeSchema`, `findDocuments`, `getDocument` and version history.
 	 */
-	read?: boolean;
+	read?: Access | boolean;
 	/**
-	 * Expose `patchDocument`, `validateDocument`, `createDocument` and
-	 * `duplicateDocument`. An upload collection is created in only where MCP
-	 * accepts its files, and is never duplicated. Without drafts
-	 * a write changes live content. Needs `read`. Default `true` while `read` is.
+	 * `createDocument` and `duplicateDocument`. Defaults to `false` where
+	 * `update` is `false`.
 	 */
-	write?: boolean;
+	create?: Access | boolean;
 	/**
-	 * Expose `publishDocument`, which promotes a draft to live content. Needs
-	 * `versions.drafts` and `write`. Default `true` where the entity has drafts.
-	 * `false` keeps writes as drafts and is refused where there are none.
+	 * `patchDocument` and `validateDocument`. Without drafts a write changes
+	 * live content.
 	 */
-	publish?: boolean;
+	update?: Access | boolean;
 	/**
-	 * Expose `deleteDocument`, which deletes one document. On a collection with
-	 * `trash` it moves the document to trash. Needs `read`. Default `false`.
+	 * `publishDocument`. `false` keeps writes as drafts; refused where the
+	 * entity has no drafts.
 	 */
-	delete?: boolean;
+	publish?: Access | boolean;
+	/**
+	 * `deleteDocument`, which moves the document to trash where the collection
+	 * has `trash`. Default `false`: set it to opt in.
+	 */
+	delete?: Access | boolean;
 }
 
 /**
- * The same options without `delete`. A singleton, so neither `findDocuments`,
- * `createDocument` nor `deleteDocument` reaches one.
+ * What an exposed collection takes. `true` is shorthand for `{}`.
  */
-export type McpxGlobalOptions = Omit<McpxCollectionOptions, "delete">;
+export interface McpxCollectionOptions {
+	access?: McpxCollectionAccess;
+}
+
+/**
+ * The same options without `create` and `delete`: a global is a singleton.
+ */
+export interface McpxGlobalOptions {
+	access?: Omit<McpxCollectionAccess, "create" | "delete">;
+}
 
 export type McpxToolExtra = RequestHandlerExtra<
 	ServerRequest,
@@ -66,7 +85,7 @@ export type McpxToolExtra = RequestHandlerExtra<
 >;
 
 /**
- * What the config exposes, before a connection's preset narrows it. The
+ * What the config exposes, before a connection's scopes narrow it. The
  * operations are the config's side of {@link McpxEntityCapabilities}: `write`
  * covers draft and live writes, and `publish` is only true where drafts exist.
  */
@@ -87,15 +106,16 @@ export interface McpxExposedEntity extends McpxEntityCapabilities {
 	 */
 	isUpload: boolean;
 	/**
-	 * Name of the entity's group in the field-keyed capability shape.
+	 * The access added for MCP requests, defaults filled in. `create` and
+	 * `delete` are `false` on a global.
 	 */
-	fieldName: string;
+	access: Required<McpxCollectionAccess>;
 }
 
 /**
  * The slugs a request may read, write, publish and delete.
  */
-export interface McpxScopeSlugs {
+export interface McpxToolSlugs {
 	readable: string[];
 	writable: string[];
 	publishable: string[];
@@ -105,11 +125,10 @@ export interface McpxScopeSlugs {
 /**
  * What a tool knows about the current request.
  */
-export interface McpxToolScope {
+export interface McpxToolEnv {
 	req: PayloadRequest;
-	capabilities: McpxResolvedCapabilities;
-	collections: McpxScopeSlugs;
-	globals: McpxScopeSlugs;
+	collections: McpxToolSlugs;
+	globals: McpxToolSlugs;
 	/**
 	 * `null` when localization is off.
 	 */
@@ -127,16 +146,21 @@ export interface McpxToolScope {
 		collections: McpxExposedEntity[];
 		globals: McpxExposedEntity[];
 		/**
-		 * The endpoint actions of exposed entities. Empty while `actions` is off.
+		 * The endpoint actions of exposed entities whose `access` lets this
+		 * request run them. Empty while `actions` is off.
 		 */
 		actions: McpxAction[];
+		/**
+		 * The custom tools of the config.
+		 */
+		tools: McpxAnyTool[];
 	};
 }
 
 /**
  * What every tool declares, apart from the handler.
  */
-interface McpxToolBase<Shape extends z.ZodRawShape> {
+export interface McpxToolBase<Shape extends z.ZodRawShape> {
 	/**
 	 * camelCase, unique, not one of the builtin tool names.
 	 */
@@ -144,62 +168,96 @@ interface McpxToolBase<Shape extends z.ZodRawShape> {
 	/**
 	 * Built per request so it can state what this request's writes do.
 	 */
-	description: string | ((scope: McpxToolScope) => string);
+	description: string | ((env: McpxToolEnv) => string);
 	/**
 	 * Built per request, like `description`, when it is a function.
 	 */
 	annotations?:
-		ToolAnnotations | ((scope: McpxToolScope) => ToolAnnotations | undefined);
+		ToolAnnotations | ((env: McpxToolEnv) => ToolAnnotations | undefined);
 	/**
-	 * Awaited before every MCP request, ahead of `isEnabled`, `description`,
+	 * Awaited before every MCP request, ahead of `access`, `description`,
 	 * `annotations` and `inputSchema`, so a tool can load what they read. Must
 	 * be cheap once warm. A throw is logged and the request goes on, so handle
 	 * failures here. Tools sharing one function run it once per request.
 	 */
-	prepare?: (scope: McpxToolScope) => Promise<void>;
-	/**
-	 * A tool that is not enabled never appears in `tools/list`. Defaults to the
-	 * tool's own grant in the request's capabilities; defining it replaces that check rather
-	 * than adding to it.
-	 */
-	isEnabled?: (scope: McpxToolScope) => boolean;
+	prepare?: (env: McpxToolEnv) => Promise<void>;
 	/**
 	 * Built per request so enums can be narrowed to what the request may touch.
 	 * Registered strictly either way: an unknown argument is rejected by name
 	 * instead of stripped.
 	 */
-	inputSchema?: Shape | ((scope: McpxToolScope) => z.ZodRawShape);
+	inputSchema?: Shape | ((env: McpxToolEnv) => z.ZodRawShape);
 }
+
+/**
+ * The Payload operation a bound tool needs on its collection.
+ */
+export type McpxToolOperation = "create" | "delete" | "read" | "update";
+
+/**
+ * Access with no collection or global to name: a standalone tool's or an
+ * upstream's. Payload 3 `Access` functions fit; on both majors `({ req }) => ...`
+ * does.
+ */
+export type McpxAccess = (args: {
+	req: PayloadRequest;
+}) => AccessResult | Promise<AccessResult>;
+
+/**
+ * Who sees a custom tool: a standalone tool declares `access`, a tool bound
+ * to a collection declares `collection` and `requires`.
+ */
+export type McpxToolAccess =
+	| {
+			/**
+			 * The tool appears in `tools/list` only where this returns `true`;
+			 * a `Where` counts as denied.
+			 */
+			access: McpxAccess;
+			collection?: never;
+			requires?: never;
+	  }
+	| {
+			access?: never;
+			/**
+			 * The tool appears in `tools/list` where `requires` is not denied on
+			 * this collection for the request.
+			 */
+			collection: CollectionSlug;
+			requires: McpxToolOperation;
+	  };
 
 /**
  * What a handler receives.
  */
 export interface McpxToolContext<Args> {
 	args: Args;
-	scope: McpxToolScope;
+	env: McpxToolEnv;
 	/**
-	 * Shorthand for `scope.req`.
+	 * Shorthand for `env.req`.
 	 */
 	req: PayloadRequest;
 	extra: McpxToolExtra;
 }
 
 /**
- * A tool, builtin or custom. Runs with `req.user` resolved from the request and
+ * The handler of a tool. Method syntax keeps it bivariant so tools with
+ * concrete argument types are assignable to `McpxAnyTool[]`.
+ */
+export interface McpxToolHandler<Args> {
+	// eslint-disable-next-line @typescript-eslint/method-signature-style
+	handler(ctx: McpxToolContext<Args>): CallToolResult | Promise<CallToolResult>;
+}
+
+/**
+ * A custom tool. Runs with `req.user` resolved from the request and
  * `req.context.mcpx` set. `Args` only needs stating when `inputSchema` is built
  * per request, leaving no static shape to infer from.
  */
 export type McpxTool<
 	Shape extends z.ZodRawShape = z.ZodRawShape,
 	Args = z.infer<z.ZodObject<Shape>>,
-> = McpxToolBase<Shape> & {
-	/*
-	 * Method syntax keeps the handler bivariant so tools with concrete
-	 * argument types are assignable to `McpxTool[]`.
-	 */
-	// eslint-disable-next-line @typescript-eslint/method-signature-style
-	handler(ctx: McpxToolContext<Args>): CallToolResult | Promise<CallToolResult>;
-};
+> = McpxToolBase<Shape> & McpxToolAccess & McpxToolHandler<Args>;
 
 /**
  * Argument type erased, so a registry can hold tools of differing shapes.
@@ -220,38 +278,13 @@ export interface McpxAuthResult {
 	 */
 	principal: string;
 	/**
-	 * The capabilities in the field-keyed shape {@link resolveCapabilities} reads.
+	 * The granted scopes, implications expanded.
 	 */
-	capabilities: unknown;
-}
-
-/**
- * The operations granted on one collection or global.
- */
-export interface McpxCapabilityGrant {
-	read?: boolean;
-	write?: boolean;
-	publish?: boolean;
-	delete?: boolean;
-}
-
-/**
- * What a Payload auth strategy or a preset grants, keyed by collection slug,
- * global slug and tool name. The plugin config caps it.
- */
-export interface McpxCapabilities {
-	collections?: Record<string, McpxCapabilityGrant>;
-	globals?: Record<string, McpxCapabilityGrant>;
-	tools?: Record<string, boolean>;
-}
-
-/**
- * A named set of capabilities a connection is granted. The config caps it, and
- * the user's Payload access caps it again.
- */
-export interface McpxPreset {
-	label: string;
-	capabilities: McpxCapabilities;
+	scopes: ReadonlySet<string>;
+	/**
+	 * Slugs a strategy limits the request to.
+	 */
+	allow?: McpxAllow;
 }
 
 /**
@@ -264,8 +297,8 @@ export interface McpxPreset {
 export type McpxPluginOptions = {
 	/**
 	 * Allow-list of collections. `true` is shorthand for `{}`. Unset exposes
-	 * every collection that is not an auth, hidden or internal one, with read,
-	 * write and publish, plus every global that is not hidden.
+	 * every collection that is not an auth, hidden or internal one, plus every
+	 * global that is not hidden.
 	 */
 	collections?: Partial<Record<CollectionSlug, McpxCollectionOptions | true>>;
 	/**
@@ -274,12 +307,11 @@ export type McpxPluginOptions = {
 	 */
 	globals?: Partial<Record<GlobalSlug, McpxGlobalOptions | true>>;
 	/**
-	 * App presets next to the built-in `read`, `write` and `everything`, keyed
-	 * by a name matching `^[a-z][a-z0-9-]*$`. Connections store the name, so
-	 * adding or removing one needs no migration; a connection whose preset is
-	 * gone is refused.
+	 * App scopes next to the built-in `read`, `write`, `publish` and `delete`,
+	 * keyed by a name matching `^[a-z][a-z0-9-]*$`. Tools check them with
+	 * `hasScope`.
 	 */
-	presets?: Record<string, McpxPreset>;
+	scopes?: Record<string, { label: string }>;
 	endpoint?: {
 		/**
 		 * Endpoint path below the API route. Default `/mcpx`.
@@ -345,16 +377,6 @@ export interface McpxEntityCapabilities {
 }
 
 /**
- * In force for one request: the plugin config and the granted capabilities
- * together.
- */
-export interface McpxResolvedCapabilities {
-	collections: Record<string, McpxEntityCapabilities>;
-	globals: Record<string, McpxEntityCapabilities>;
-	tools: Record<string, boolean>;
-}
-
-/**
  * Stamped on `req.context.mcpx`; see {@link isMcpxRequest}.
  */
 export interface McpxRequestContext {
@@ -364,5 +386,22 @@ export interface McpxRequestContext {
 	 * from `createMcpxClient`.
 	 */
 	principal?: string;
-	capabilities: McpxResolvedCapabilities;
+	/**
+	 * The granted scopes, implications expanded; see `hasScope`.
+	 */
+	scopes: ReadonlySet<string>;
+	/**
+	 * Slugs the request is limited to; see {@link McpxAllow}.
+	 */
+	allow?: McpxAllow;
+}
+
+/**
+ * Slugs a request is limited to, per namespace. Every exposed slug it does
+ * not list is denied, in both namespaces: an unset list counts as empty.
+ * Server-side only: strategies and `createMcpxClient` set it, OAuth never does.
+ */
+export interface McpxAllow {
+	collections?: readonly string[];
+	globals?: readonly string[];
 }

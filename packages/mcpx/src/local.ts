@@ -1,45 +1,34 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
-import { relationId } from "./auth/resolve.js";
-import { resolveCapabilities, storedCapabilities } from "./capabilities.js";
+import { parseAllow, relationId } from "./auth/resolve.js";
 import { actAs } from "./endpoint/handler.js";
 import { createMcpServer, prepareTools } from "./endpoint/server.js";
 import { optionsOf } from "./plugin.js";
 import { createLocalRequest } from "./request.js";
+import { knownScopes, parseScopes } from "./scopes.js";
 import { MCPX_VERSION } from "./version.js";
 
-import type {
-	McpxCapabilities,
-	McpxCapabilityGrant,
-	McpxUser,
-} from "./types.js";
+import type { McpxScope } from "./scopes.js";
+import type { McpxAllow, McpxUser } from "./types.js";
 import type { Payload } from "payload";
 
 /**
- * What one entity grants, keyed by operation.
- */
-export type McpxLocalEntityCapabilities = McpxCapabilityGrant;
-
-/**
- * What an in-process client may do. The plugin config caps it the same way it
- * caps a connection.
- */
-export type McpxLocalCapabilities = McpxCapabilities;
-
-/**
  * An MCP client connected in process to the tools of the plugin installed on
- * `payload`, acting as `user` with `capabilities`. The caller vouches for
+ * `payload`, acting as `user` with `scopes`, capped by the plugin config.
+ * Implied scopes are added and names the server does not know are dropped. The caller vouches for
  * `user`: no connection is checked, and Payload's access control runs as that
  * user. Without a connection there is nothing to upload against, so uploads
- * are unavailable. `close` also closes the server.
+ * are unavailable. `allow` limits the client to the exposed slugs it lists;
+ * every other slug is denied, in both namespaces. `close` also closes the
+ * server.
  */
 export const createMcpxClient = async (
 	payload: Payload,
-	args: { user: McpxUser; capabilities: McpxLocalCapabilities },
+	args: { user: McpxUser; scopes: readonly McpxScope[]; allow?: McpxAllow },
 ): Promise<Client> => {
 	const options = optionsOf(payload);
-	const { user, capabilities } = args;
+	const { user } = args;
 
 	if (
 		relationId(user) === undefined ||
@@ -50,18 +39,24 @@ export const createMcpxClient = async (
 		);
 	}
 
+	const allow = args.allow && parseAllow(args.allow, options);
+
+	if (allow === null) {
+		throw new Error(
+			"[payloadcms-mcpx] createMcpxClient got an allow that lists a slug this server does not expose.",
+		);
+	}
+
 	const req = await createLocalRequest(payload, user);
-	const scope = actAs(req, options, user, {
-		capabilities: resolveCapabilities(
-			options,
-			storedCapabilities(options, capabilities),
-		),
+	const scope = await actAs(req, options, user, {
+		scopes: parseScopes(args.scopes, knownScopes(options)).scopes,
+		...(allow && { allow }),
 	});
 	const localScope = { ...scope, uploads: false };
 
 	await prepareTools(localScope, options);
 
-	const server = createMcpServer(localScope, options);
+	const server = await createMcpServer(localScope, options);
 	const client = new Client({ name: "mcpx-local", version: MCPX_VERSION });
 	const [clientTransport, serverTransport] =
 		InMemoryTransport.createLinkedPair();

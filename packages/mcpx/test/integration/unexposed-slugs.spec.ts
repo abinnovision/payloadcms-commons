@@ -6,30 +6,12 @@ import { MCPX_CONNECTIONS_SLUG } from "../../src/index.js";
 
 import type { CallResult } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
-import type { McpxCapabilities } from "../../src/index.js";
 
 const CACHE_KEY = "mcpx-integration-unexposed";
 
 const NOTE_TITLE = "unexposed note title";
 const USER_EMAIL = "unexposed-owner@example.com";
 const CONNECTION_NAME = "unexposed connection name";
-
-/*
- * A preset naming slugs the config never exposed, under both the slug and its
- * field name. The config caps it, so it must reach no more than `everything`.
- */
-const FORGED_ENTRY = { read: true, write: true, publish: true };
-const FORGED: McpxCapabilities = {
-	collections: {
-		pages: FORGED_ENTRY,
-		posts: FORGED_ENTRY,
-		tags: FORGED_ENTRY,
-		notes: FORGED_ENTRY,
-		users: FORGED_ENTRY,
-		[MCPX_CONNECTIONS_SLUG]: FORGED_ENTRY,
-		mcpxConnections: FORGED_ENTRY,
-	},
-};
 
 const refused = (result: CallResult): boolean =>
 	result.isError || result.rpcError !== undefined;
@@ -46,10 +28,9 @@ describe("collections the config does not expose", () => {
 			plugin: {
 				collections: {
 					pages: true,
-					posts: { publish: false },
-					tags: { write: false },
+					posts: { access: { publish: false } },
+					tags: { access: { update: false } },
 				},
-				presets: { forged: { label: "Forged", capabilities: FORGED } },
 			},
 		});
 
@@ -59,7 +40,8 @@ describe("collections the config does not expose", () => {
 		});
 
 		plainKey = plain.key;
-		forgedKey = (await seedConnection(payload, { preset: "forged" })).key;
+		forgedKey = (await seedConnection(payload, { scopes: "publish delete" }))
+			.key;
 
 		await payload.update({
 			collection: MCPX_CONNECTIONS_SLUG as never,
@@ -159,7 +141,7 @@ describe("collections the config does not expose", () => {
 		];
 	};
 
-	it("authenticates the forged preset and lists only exposed collections", async () => {
+	it("authenticates the forged scopes and lists only exposed collections", async () => {
 		const { isError, data } = await createMcpClient(booted, forgedKey).call(
 			"listCapabilities",
 		);
@@ -173,7 +155,7 @@ describe("collections the config does not expose", () => {
 
 	for (const [variant, keyOf] of [
 		["a connection on everything", () => plainKey],
-		["a connection whose preset names the slug", () => forgedKey],
+		["a connection whose scopes name the slug", () => forgedKey],
 	] as const) {
 		for (const slug of ["users", MCPX_CONNECTIONS_SLUG, "notes"]) {
 			it(`refuses every builtin tool on ${slug} for ${variant}`, async () => {

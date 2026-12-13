@@ -13,7 +13,7 @@ import {
 } from "vitest";
 
 import { mcpxUpstream } from "./index.js";
-import { scopeFor } from "../../test/builders/scope.js";
+import { scopeFor } from "../../test/builders/env.js";
 import {
 	NOTES_TOOLS,
 	serveNotesUpstream,
@@ -66,20 +66,18 @@ const notes = (overrides: Partial<McpxUpstreamConfig> = {}): McpxAnyTool[] =>
 	mcpxUpstream({
 		name: "notes",
 		url: upstream.url,
+		access: () => true,
 		headers: (req) => ({ authorization: `Bearer key-${String(req.user?.id)}` }),
 		tools: { find_notes: true, save_note: true },
 		...overrides,
 	});
 
 /**
- * An MCP client on the mcpx server for `tools`, granted `granted`, acting as
- * user 7 on a request that carries its own client credentials. Prepares the
- * tools first, as the endpoint does.
+ * An MCP client on the mcpx server for `tools`, acting as user 7 on a request
+ * that carries its own client credentials. Prepares the tools first, as the
+ * endpoint does.
  */
-const connect = async (
-	tools: McpxAnyTool[],
-	granted = tools.map((tool) => tool.name),
-): Promise<Client> => {
+const connect = async (tools: McpxAnyTool[]): Promise<Client> => {
 	const options = {
 		tools,
 		serverInfo: { name: "mcpx", version: "0" },
@@ -96,12 +94,10 @@ const connect = async (
 			},
 		},
 	} as unknown as PayloadRequest;
-	const scope = scopeFor(options, {
-		tools: Object.fromEntries(granted.map((name) => [name, true])),
-	});
-	await prepareTools({ ...scope, req }, options);
+	const env = scopeFor(options, ["read"]);
+	await prepareTools({ ...env, req }, options);
 
-	const server = createMcpServer({ ...scope, req }, options);
+	const server = await createMcpServer({ ...env, req }, options);
 	const client = new Client({ name: "test", version: "0" });
 	const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
 
@@ -111,13 +107,8 @@ const connect = async (
 	return client;
 };
 
-const listedNames = async (
-	tools: McpxAnyTool[],
-	granted?: string[],
-): Promise<string[]> =>
-	(await (await connect(tools, granted)).listTools()).tools.map(
-		(tool) => tool.name,
-	);
+const listedNames = async (tools: McpxAnyTool[]): Promise<string[]> =>
+	(await (await connect(tools)).listTools()).tools.map((tool) => tool.name);
 
 const call = async (
 	tools: McpxAnyTool[],
@@ -152,6 +143,12 @@ describe("mcpxUpstream at startup", () => {
 		]);
 	});
 
+	it("refuses an upstream without access", () => {
+		expect(() => notes({ access: undefined as never })).toThrow(
+			'[payloadcms-mcpx] Upstream "notes" needs access, e.g. access: ({ req }) => hasScope(req, "notes").',
+		);
+	});
+
 	it("refuses omit without a call to set the omitted arguments", () => {
 		expect(() => notes({ tools: { find_notes: { omit: ["owner"] } } })).toThrow(
 			/"find_notes" omits arguments, but no `call` sets them/,
@@ -160,15 +157,9 @@ describe("mcpxUpstream at startup", () => {
 });
 
 describe("mcpxUpstream listing", () => {
-	it("lists a granted tool on a cold cache with the upstream's schema and annotations, and hides an ungranted one", async () => {
-		const { tools } = await (
-			await connect(notes(), ["notesFindNotes"])
-		).listTools();
+	it("lists a tool on a cold cache with the upstream's schema and annotations", async () => {
+		const { tools } = await (await connect(notes())).listTools();
 
-		const names = tools.map((tool) => tool.name);
-
-		expect(names).toContain("notesFindNotes");
-		expect(names).not.toContain("notesSaveNote");
 		expect(tools.find((tool) => tool.name === "notesFindNotes")).toMatchObject({
 			description: "Finds notes.",
 			annotations: { readOnlyHint: true },
@@ -181,8 +172,8 @@ describe("mcpxUpstream listing", () => {
 		expect(upstream.connects).toBe(1);
 	});
 
-	it("does not contact the upstream for a connection granted none of its tools", async () => {
-		const names = await listedNames(notes(), []);
+	it("does not contact the upstream for a request its access denies", async () => {
+		const names = await listedNames(notes({ access: () => false }));
 
 		expect(names).toContain("listCapabilities");
 		expect(names).not.toContain("notesFindNotes");

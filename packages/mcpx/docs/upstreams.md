@@ -4,18 +4,19 @@
 > release.
 
 `mcpxUpstream` exposes allowlisted tools of another MCP server (an upstream) through the mcpx
-endpoint. Each upstream tool becomes a [custom tool](./custom-tools.md): presets grant it, mcpx
+endpoint. Each upstream tool becomes a [custom tool](./custom-tools.md): your `access` decides who sees it, mcpx
 authenticates the client, and the tool calls the upstream with credentials your code builds from
 the request's user.
 
 ```ts
-import { mcpxPlugin } from "@abinnovision/payloadcms-mcpx";
+import { hasScope, mcpxPlugin } from "@abinnovision/payloadcms-mcpx";
 import { mcpxUpstream } from "@abinnovision/payloadcms-mcpx/upstream";
 import { APIError } from "payload";
 
 const notes = mcpxUpstream({
   name: "notes",
   url: `${process.env.NOTES_URL}/mcp`,
+  access: ({ req }) => hasScope(req, "notes"),
   headers: async (req) => ({
     Authorization: `Bearer ${await notesKeyFor(req)}`,
   }),
@@ -32,13 +33,8 @@ const notes = mcpxUpstream({
 });
 
 mcpxPlugin({
+  scopes: { notes: { label: "Use the notes service" } },
   tools: [...notes],
-  presets: {
-    agent: {
-      label: "Agent",
-      capabilities: { tools: { notesFindNotes: true } },
-    },
-  },
 });
 ```
 
@@ -53,8 +49,8 @@ filled before the request goes on, so the first `tools/list` already holds the u
 expired cache keeps being served while it refreshes in the background, so a changed upstream
 schema shows up on the requests after that refresh.
 
-- The listing is skipped for a connection granted none of the upstream's tools, so a `read`
-  connection never contacts the upstream.
+- The listing is skipped where `access` is not `true`, so a connection without the scope never
+  contacts the upstream.
 - The listing uses `headers(req)` of the request that triggers it and is shared by everyone, so
   the upstream must return the same tool list for every user.
 - When `headers` throws (a user without credentials) or the upstream answers 401 or 403 to that
@@ -86,12 +82,15 @@ custom tool rules, so a duplicate or a builtin name fails at startup.
 
 `tools` is a required allowlist keyed by the upstream tool name. Only listed tools are exposed.
 
-Each tool is gated by its own grant. The built-in `everything` preset grants all of them,
-`read` and `write` none, and an app preset lists the ones it wants under `tools`. Since
-`everything` includes every upstream tool, write and destructive ones too, adding an upstream
-widens every existing `everything` connection. Use an app preset for narrower access. Upstream
-annotations such as `readOnlyHint` are passed to clients as hints and do not change what a preset
-grants.
+`access` is required, and an upstream without it does not start. It takes `{ req }` and must
+return `true` for the request to see the upstream's tools or to reach it; a `Where` counts as
+denied. Use an app scope, as above, so an admin grants the upstream per connection. No built-in
+scope covers it, so a `write` or `publish` connection never reaches an upstream by accident.
+Upstream annotations such as `readOnlyHint` are passed to clients as hints and do not change who
+sees a tool.
+
+`access` gates the tools of the whole upstream. To expose some of them to fewer connections, split
+the upstream into two `mcpxUpstream` calls with different `access` and `tools`.
 
 ## Identity
 
@@ -107,7 +106,7 @@ client can act on.
 ## `call` and `omit`
 
 `call(args, ctx)` returns the arguments to send. `ctx` is the handler context of a custom tool,
-with `req`, `scope` and `extra`. The top-level `call` runs first, then the tool's own.
+with `req`, `env` and `extra`. The top-level `call` runs first, then the tool's own.
 
 `omit` removes top-level arguments from the schema the client sees, so a client that sends one
 is rejected. Set them in `call`. A tool with `omit` needs a `call`, its own or the top-level one,

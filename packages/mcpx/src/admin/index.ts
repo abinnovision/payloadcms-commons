@@ -5,3 +5,4 @@
  */
 export * from "./consent-frame-guard.js";
 export * from "./consent-view.js";
+export * from "./scopes-field.js";

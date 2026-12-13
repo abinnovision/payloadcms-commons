@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { listCapabilities } from "./list-capabilities.js";
-import { entity, scopeFor } from "../../test/builders/scope.js";
+import { entity, scopeFor } from "../../test/builders/env.js";
 import { parseResult } from "../result.js";
 
 import type { McpxAction } from "../action.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 import type { SanitizedConfig } from "payload";
 
 const action = (overrides: Partial<McpxAction>): McpxAction => ({
@@ -21,13 +21,13 @@ const action = (overrides: Partial<McpxAction>): McpxAction => ({
 	...overrides,
 });
 
-const scopeWith = (capabilities: unknown): McpxToolScope => {
-	const scope = scopeFor(
+const scopeWith = (scopes: string[]): McpxToolEnv => {
+	const env = scopeFor(
 		{
 			collections: [entity("posts"), entity("pages")],
-			actions: [action({}), action({ name: "translate", requires: "write" })],
+			actions: [action({}), action({ name: "translate", requires: "update" })],
 		},
-		capabilities,
+		scopes,
 		{
 			collections: ["posts", "pages"].map((slug) => ({
 				slug,
@@ -37,20 +37,20 @@ const scopeWith = (capabilities: unknown): McpxToolScope => {
 		} as unknown as SanitizedConfig,
 	);
 
-	Object.assign(scope.req, {
+	Object.assign(env.req, {
 		i18n: { language: "en", fallbackLanguage: "en" },
 	});
-	Object.assign(scope.req.payload, { db: { defaultIDType: "number" } });
+	Object.assign(env.req.payload, { db: { defaultIDType: "number" } });
 
-	return scope;
+	return env;
 };
 
-const entries = async (capabilities: unknown) => {
-	const scope = scopeWith(capabilities);
+const entries = async (scopes: string[]) => {
+	const env = scopeWith(scopes);
 	const result = await listCapabilities.handler({
 		args: undefined as never,
-		scope,
-		req: scope.req,
+		env,
+		req: env.req,
 		extra: undefined as never,
 	});
 
@@ -59,9 +59,7 @@ const entries = async (capabilities: unknown) => {
 
 describe("listCapabilities actions", () => {
 	it("lists the reachable actions per entity and omits the key without any", async () => {
-		const [posts, pages] = await entries({
-			collections: { posts: { read: true }, pages: { read: true } },
-		});
+		const [posts, pages] = await entries(["read"]);
 
 		expect(posts?.["actions"]).toEqual([
 			{
@@ -76,9 +74,7 @@ describe("listCapabilities actions", () => {
 	});
 
 	it("adds the actions a wider grant reaches", async () => {
-		const [posts] = await entries({
-			collections: { posts: { read: true, write: true } },
-		});
+		const [posts] = await entries(["write"]);
 
 		expect(
 			(posts?.["actions"] as { name: string }[]).map(({ name }) => name),

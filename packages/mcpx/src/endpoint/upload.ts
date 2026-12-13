@@ -4,7 +4,7 @@ import { runTool } from "./server.js";
 import { authenticateRequest, resolveStrategyAuth } from "../auth/resolve.js";
 import { CONNECTION_PRINCIPAL } from "../connections/collection.js";
 import { resolveConnectionById } from "../connections/strategy.js";
-import { isToolEnabled, toolInputSchema } from "../define-tool.js";
+import { isToolVisible, toolInputSchema } from "../define-tool.js";
 import { claimGrant } from "../leases/grant.js";
 import { parseResult } from "../result.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
@@ -16,7 +16,7 @@ import {
 
 import type { Grant } from "../leases/grant.js";
 import type { NormalizedOptions } from "../options.js";
-import type { McpxAuthResult, McpxToolExtra, McpxToolScope } from "../types.js";
+import type { McpxAuthResult, McpxToolExtra, McpxToolEnv } from "../types.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { PayloadHandler, PayloadRequest } from "payload";
 
@@ -101,7 +101,7 @@ const claimAs = async <Kind extends Grant["kind"]>(
 	options: NormalizedOptions,
 	kind: Kind,
 ): Promise<
-	{ grant: Extract<Grant, { kind: Kind }>; scope: McpxToolScope } | undefined
+	{ grant: Extract<Grant, { kind: Kind }>; env: McpxToolEnv } | undefined
 > => {
 	const slug = leasesAvailable(req);
 	const grantId = req.headers.get("x-mcpx-grant");
@@ -121,7 +121,7 @@ const claimAs = async <Kind extends Grant["kind"]>(
 	}
 
 	const { grant, accepted: auth } = claimed;
-	const scope = await authenticateAs(req, options, auth);
+	const env = await authenticateAs(req, options, auth);
 
 	req.query = {};
 
@@ -132,7 +132,7 @@ const claimAs = async <Kind extends Grant["kind"]>(
 	req.locale = grant.locale;
 	req.fallbackLocale = grant.fallbackLocale;
 
-	return { grant: grant as Extract<Grant, { kind: Kind }>, scope };
+	return { grant: grant as Extract<Grant, { kind: Kind }>, env };
 };
 
 /**
@@ -157,17 +157,17 @@ export const createUploadHandler =
 			return refused();
 		}
 
-		const { grant, scope } = claimed;
+		const { grant, env } = claimed;
 		const { file } = grant;
 		const tool = BUILTIN_TOOLS.find(
 			(candidate) => candidate.name === grant.tool,
 		);
 
-		if (!tool || !isToolEnabled(tool, scope)) {
+		if (!tool || !(await isToolVisible(tool, env))) {
 			return refused();
 		}
 
-		const args = toolInputSchema(tool, scope).safeParse(grant.args);
+		const args = toolInputSchema(tool, env).safeParse(grant.args);
 
 		if (!args.success) {
 			return refused();
@@ -193,7 +193,7 @@ export const createUploadHandler =
 			size: data.length,
 		});
 
-		const result = await runTool(tool, args.data, scope, req, NO_SESSION);
+		const result = await runTool(tool, args.data, env, req, NO_SESSION);
 		const body = parseResult(result);
 
 		return respond(statusOf(result, body), body);
@@ -212,7 +212,7 @@ export const createDownloadHandler =
 
 		if (
 			!claimed ||
-			!downloadSlugs(claimed.scope).includes(claimed.grant.collection)
+			!downloadSlugs(claimed.env).includes(claimed.grant.collection)
 		) {
 			return refused();
 		}

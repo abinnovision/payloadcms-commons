@@ -45,7 +45,7 @@ const agentUsers: CollectionConfig = {
 						user: user
 							? withMcpxAuth(
 									{ ...user, collection: "users", _strategy: "agent" },
-									{ principal: `agent:${String(user.id)}`, capabilities: {} },
+									{ principal: `agent:${String(user.id)}`, scopes: ["read"] },
 								)
 							: null,
 					};
@@ -206,7 +206,7 @@ describe("oauth endpoints", () => {
 					"sec-fetch-dest": "document",
 				},
 			}),
-			{ consent, allow: true, authorization: { preset: "read" } },
+			{ consent, allow: true, authorization: { scopes: "read" } },
 		);
 		const redirect = new URL(decided.headers.get("location")!);
 

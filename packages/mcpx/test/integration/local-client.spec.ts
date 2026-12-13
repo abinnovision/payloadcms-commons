@@ -35,9 +35,9 @@ describe("createMcpxClient", () => {
 			key: CACHE_KEY,
 			plugin: {
 				collections: {
-					pages: { publish: false },
-					posts: { publish: false },
-					tags: { write: false, delete: true },
+					pages: { access: { publish: false } },
+					posts: { access: { publish: false } },
+					tags: { access: { update: false, delete: true } },
 				},
 			},
 		});
@@ -51,14 +51,7 @@ describe("createMcpxClient", () => {
 		user = { ...created, collection: "users" };
 		client = await createMcpxClient(booted.payload, {
 			user,
-			capabilities: {
-				collections: {
-					posts: { read: true, write: true, publish: true },
-					tags: { read: true, write: true },
-					notes: { read: true },
-				},
-				tools: { echo: true },
-			},
+			scopes: ["publish", "reports"],
 		});
 	});
 
@@ -67,14 +60,13 @@ describe("createMcpxClient", () => {
 		await booted.payload.destroy();
 	});
 
-	it("lists only the tools the capabilities allow", async () => {
+	it("lists only the tools the scopes allow", async () => {
 		const listed = await names();
 
 		expect(listed).toEqual(
 			expect.arrayContaining(["getDocument", "patchDocument", "echo"]),
 		);
 		expect(listed).not.toContain("deleteDocument");
-		expect(listed).not.toContain("whichCollection");
 	});
 
 	it("ignores a capability the config does not expose", async () => {
@@ -94,7 +86,7 @@ describe("createMcpxClient", () => {
 		expect(notes.isError).toBe(true);
 	});
 
-	it("deletes where the capabilities grant it", async () => {
+	it("deletes where the scopes grant it", async () => {
 		const tag = await booted.payload.create({
 			collection: "tags",
 			data: { name: "Local delete" },
@@ -102,7 +94,7 @@ describe("createMcpxClient", () => {
 		});
 		const deleter = await createMcpxClient(booted.payload, {
 			user,
-			capabilities: { collections: { tags: { read: true, delete: true } } },
+			scopes: ["read", "delete"],
 		});
 
 		try {
@@ -186,11 +178,43 @@ describe("createMcpxClient", () => {
 		expect(textOf(result)).toMatch(/mesage/);
 	});
 
+	it("limits the client to the slugs its allowlist names", async () => {
+		const limited = await createMcpxClient(booted.payload, {
+			user,
+			scopes: ["write"],
+			allow: { collections: ["posts"] },
+		});
+		const find = async (collection: string) =>
+			(
+				(await limited.callTool({
+					name: "findDocuments",
+					arguments: { collection },
+				})) as CallToolResult
+			).isError;
+
+		try {
+			expect(await find("posts")).toBeFalsy();
+			expect(await find("pages")).toBe(true);
+		} finally {
+			await limited.close();
+		}
+	});
+
+	it("refuses an allowlist that names an unexposed slug", async () => {
+		await expect(
+			createMcpxClient(booted.payload, {
+				user,
+				scopes: ["read"],
+				allow: { collections: ["notes"] },
+			}),
+		).rejects.toThrow(/does not expose/);
+	});
+
 	it("refuses a user outside the user collection", async () => {
 		await expect(
 			createMcpxClient(booted.payload, {
 				user: { id: 1, collection: "posts" },
-				capabilities: {},
+				scopes: ["read"],
 			}),
 		).rejects.toThrow(/"users" collection/);
 	});

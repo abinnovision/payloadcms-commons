@@ -41,7 +41,7 @@ interface Upload {
 	headers: Record<string, string>;
 }
 
-describe("capabilities from a Payload auth strategy", () => {
+describe("scopes from a Payload auth strategy", () => {
 	let booted: Booted;
 	let ownerId: number | string;
 	let otherId: number | string;
@@ -96,19 +96,12 @@ describe("capabilities from a Payload auth strategy", () => {
 	beforeAll(async () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
-			users: strategyUsers({
-				collections: {
-					pages: { read: true, write: true, publish: true },
-					tags: { read: true, delete: true },
-					scans: { read: true, write: true },
-				},
-				tools: { echo: true },
-			}),
+			users: strategyUsers(["publish", "delete", "reports"]),
 			collections: [scans],
 			plugin: {
 				collections: {
-					pages: { publish: false },
-					tags: { write: false, delete: true },
+					pages: { access: { publish: false } },
+					tags: { access: { update: false, delete: true } },
 					scans: true,
 				},
 			},
@@ -137,7 +130,7 @@ describe("capabilities from a Payload auth strategy", () => {
 	});
 
 	describe("the MCP endpoint", () => {
-		it("offers what both the config and the attached capabilities allow", async () => {
+		it("offers what both the config and the attached scopes allow", async () => {
 			const tools = await owner.list();
 			const names = tools.map((tool) => tool.name);
 
@@ -150,7 +143,6 @@ describe("capabilities from a Payload auth strategy", () => {
 				]),
 			);
 			expect(names).not.toContain("publishDocument");
-			expect(names).not.toContain("whichCollection");
 			expect(
 				collectionEnumOf(tools.find((tool) => tool.name === "deleteDocument")),
 			).toEqual(["tags"]);
@@ -178,6 +170,37 @@ describe("capabilities from a Payload auth strategy", () => {
 			expect(status).toBe(401);
 			expect(error).toHaveBeenCalledWith(
 				expect.stringContaining('not starting with "connection:"'),
+			);
+			error.mockRestore();
+		});
+
+		it("limits the request to the slugs its allowlist names", async () => {
+			const allowed = createMcpClient(booted, `allowed-${String(ownerId)}`);
+			const tools = await allowed.list();
+
+			expect(
+				collectionEnumOf(tools.find((tool) => tool.name === "findDocuments")),
+			).toEqual(["tags"]);
+			expect(
+				(await allowed.call("findDocuments", { collection: "pages" })).isError,
+			).toBe(true);
+			expect(
+				(await allowed.call("findDocuments", { collection: "tags" })).isError,
+			).toBeFalsy();
+		});
+
+		it("refuses an allowlist that names an unexposed slug", async () => {
+			const error = vi
+				.spyOn(booted.payload.logger, "error")
+				.mockImplementation(() => undefined);
+			const { status } = await createMcpClient(
+				booted,
+				`unexposed-${String(ownerId)}`,
+			).rpc("tools/list");
+
+			expect(status).toBe(401);
+			expect(error).toHaveBeenCalledWith(
+				expect.stringContaining(`"test:${String(ownerId)}"`),
 			);
 			error.mockRestore();
 		});
@@ -293,7 +316,7 @@ describe("capabilities from a Payload auth strategy", () => {
 	describe("the connection collection", () => {
 		const KEYS = `http://localhost/api/${MCPX_CONNECTIONS_SLUG}`;
 
-		it("refuses every operation to a request that carries capabilities", async () => {
+		it("refuses every operation to a request that carries scopes", async () => {
 			const row = await booted.payload.create({
 				collection: MCPX_CONNECTIONS_SLUG as never,
 				data: {
@@ -301,7 +324,7 @@ describe("capabilities from a Payload auth strategy", () => {
 					source: "apiKey",
 					slot: `apiKey:${String(ownerId)}`,
 					name: "owned",
-					preset: "read",
+					scopes: "read",
 				},
 				overrideAccess: true,
 			});
@@ -325,7 +348,7 @@ describe("capabilities from a Payload auth strategy", () => {
 					await send(one, {
 						method: "PATCH",
 						key,
-						body: { preset: "everything" },
+						body: { scopes: "publish delete" },
 					})
 				).status,
 			).toBe(403);

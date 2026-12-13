@@ -108,7 +108,7 @@ describe("publishDocument", () => {
 			plugin: {
 				collections: {
 					articles: true,
-					posts: { publish: false },
+					posts: { access: { publish: false } },
 					tags: true,
 					notes: true,
 				},
@@ -117,42 +117,16 @@ describe("publishDocument", () => {
 					banner: true,
 				},
 				tools: [roguePublishTool],
-				presets: {
-					publisher: {
-						label: "Publisher",
-						capabilities: {
-							collections: {
-								articles: { read: true, write: true, publish: true },
-								posts: { read: true, write: true },
-								tags: { read: true, write: true },
-								notes: { read: true, write: true, publish: true },
-							},
-							globals: {
-								"site-settings": { read: true, write: true, publish: true },
-								banner: { read: true, write: true },
-							},
-							tools: { roguePublish: true },
-						},
-					},
-					writer: {
-						label: "Writer",
-						capabilities: {
-							collections: { articles: { read: true, write: true } },
-							globals: { "site-settings": { read: true, write: true } },
-							tools: { roguePublish: true },
-						},
-					},
-				},
 			},
 		});
 
 		publisher = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "publisher" })).key,
+			(await seedConnection(booted.payload, { scopes: "publish delete" })).key,
 		);
 		writer = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "writer" })).key,
+			(await seedConnection(booted.payload, { scopes: "write" })).key,
 		);
 	});
 

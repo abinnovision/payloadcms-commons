@@ -46,11 +46,8 @@ const DATA: McpxConsentData = {
 	metadataHost: "client.example",
 	redirectHost: "127.0.0.1:4000",
 	loopback: true,
-	presets: [
-		{ name: "read", label: "Read" },
-		{ name: "write", label: "Write" },
-		{ name: "everything", label: "Everything" },
-	],
+	choices: { publish: true, delete: true, apps: [] },
+	scopes: ["read"],
 };
 
 const render = async (
@@ -89,27 +86,65 @@ describe("the McpxConsentView component", () => {
 			'<input type="hidden" name="consent" value="sealed-consent"/>',
 		);
 		expect(form).toMatch(
-			/<input type="radio" name="access" checked="" value="read"\/>/,
+			/<input type="radio" name="scope" checked="" value="read"\/><span>Read <span[^>]*>Read content and the schema\.<\/span>/,
 		);
 		expect(form).toMatch(
-			/value="write"\/><span>Write [^<]*<span[^>]*>[^<]*publish\./,
+			/value="write"\/><span>Edit drafts <span[^>]*>Read, create/,
 		);
-		expect(form).not.toContain('value="custom"');
-		expect(form).not.toContain('type="checkbox"');
+		expect(form).toMatch(
+			/type="radio" name="scope" value="publish"\/><span>Publish /,
+		);
+		expect(form).toMatch(
+			/type="checkbox" name="scope" value="delete"\/><span>Delete /,
+		);
+		expect(form).toContain(
+			"Clients act as you: these limits apply on top of what your account may do.",
+		);
 		expect(form).toMatch(
 			/<button type="submit" value="true" name="allow">Allow<\/button><button type="submit" value="false" name="allow">Deny<\/button>/,
 		);
 	});
 
-	it("offers an app preset by its label", async () => {
+	it("checks the requested level and scopes", async () => {
 		const html = await render(
 			{ consent: "sealed-consent" },
-			{ ...DATA, presets: [{ name: "tags-only", label: "Tags only" }] },
+			{ ...DATA, scopes: ["read", "write", "delete"] },
+		);
+
+		expect(html).toMatch(/type="radio" name="scope" checked="" value="write"/);
+		expect(html).not.toMatch(/checked="" value="read"/);
+		expect(html).toMatch(
+			/type="checkbox" name="scope" checked="" value="delete"/,
+		);
+	});
+
+	it("offers an app scope by its label", async () => {
+		const html = await render(
+			{ consent: "sealed-consent" },
+			{
+				...DATA,
+				choices: {
+					...DATA.choices,
+					apps: [{ name: "reports", label: "Run site reports" }],
+				},
+			},
 		);
 
 		expect(html).toMatch(
-			/value="tags-only"\/><span>Tags only <span[^>]*><\/span>/,
+			/type="checkbox" name="scope" value="reports"\/><span>Run site reports<\/span>/,
 		);
+	});
+
+	it("hides publish and delete where nothing can use them", async () => {
+		const html = await render(
+			{ consent: "sealed-consent" },
+			{ ...DATA, choices: { publish: false, delete: false, apps: [] } },
+		);
+
+		expect(html).toContain('value="write"');
+		expect(html).not.toContain('value="publish"');
+		expect(html).not.toContain('value="delete"');
+		expect(html).not.toContain('type="checkbox"');
 	});
 
 	it("renders the client name as text", async () => {
@@ -129,7 +164,8 @@ describe("the McpxConsentView component", () => {
 				clientName: DATA.clientName,
 				redirectHost: "client.example",
 				loopback: false,
-				presets: DATA.presets,
+				choices: DATA.choices,
+				scopes: DATA.scopes,
 			},
 		);
 

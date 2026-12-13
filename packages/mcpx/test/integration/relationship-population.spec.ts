@@ -34,7 +34,7 @@ describe("relationships into the user collection", () => {
 			key: CACHE_KEY,
 			users: apiKeyUsers,
 			collections: [articles],
-			plugin: { collections: { articles: { write: false } } },
+			plugin: { collections: { articles: { access: { update: false } } } },
 		});
 
 		const { payload } = booted;
@@ -88,7 +88,7 @@ describe("relationships into the user collection", () => {
 
 		mcp = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "read" })).key,
+			(await seedConnection(payload, { scopes: "read" })).key,
 		);
 	});
 

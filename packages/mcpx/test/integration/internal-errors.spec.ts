@@ -11,6 +11,7 @@ const CACHE_KEY = "mcpx-integration-internal-errors";
 const explodeTool = defineMcpxTool({
 	name: "explode",
 	description: "Throws an error carrying internal detail.",
+	access: () => true,
 	handler: () => {
 		throw new Error("secret detail");
 	},

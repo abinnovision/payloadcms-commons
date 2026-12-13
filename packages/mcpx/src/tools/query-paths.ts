@@ -3,7 +3,7 @@ import { APIError, getLocalizedPaths } from "payload";
 import { isPlainObject } from "../guards.js";
 import { addressesAdminHidden } from "../schema/index.js";
 
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 
 /**
  * The paths of a `where`, found the way Payload's `validateQueryPaths` finds
@@ -39,12 +39,12 @@ const normalise = (path: string): string =>
  * names an `admin.hidden` field.
  */
 const isRefusedPath = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	args: { collection: string; path: string; locale?: string | undefined },
 	seen: Set<string> = new Set(),
 ): boolean => {
 	const key = `${args.collection}:${args.path}`;
-	const { payload } = scope.req;
+	const { payload } = env.req;
 
 	if (seen.has(key)) {
 		return false;
@@ -79,7 +79,7 @@ const isRefusedPath = (
 		if (
 			index > 0 &&
 			collectionSlug !== undefined &&
-			!scope.collections.readable.includes(collectionSlug) &&
+			!env.collections.readable.includes(collectionSlug) &&
 			!isBareId
 		) {
 			return true;
@@ -90,7 +90,7 @@ const isRefusedPath = (
 			"virtual" in field &&
 			typeof field.virtual === "string" &&
 			isRefusedPath(
-				scope,
+				env,
 				{
 					collection: collectionSlug ?? args.collection,
 					path: normalise(field.virtual),
@@ -111,7 +111,7 @@ const isRefusedPath = (
  * paths are left to Payload.
  */
 export const assertQueryable = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	args: {
 		collection: string;
 		where?: unknown;
@@ -120,7 +120,7 @@ export const assertQueryable = (
 	},
 ): void => {
 	const reaches = (path: string): boolean =>
-		isRefusedPath(scope, {
+		isRefusedPath(env, {
 			collection: args.collection,
 			path: normalise(path),
 			locale: args.locale,

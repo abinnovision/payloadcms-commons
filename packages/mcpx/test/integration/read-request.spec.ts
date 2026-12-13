@@ -8,6 +8,7 @@ import {
 	jsonResult,
 	mcpxReadRequest,
 } from "../../src/index.js";
+import { reachAccess } from "../fixtures/config.js";
 import { casefiles, dossiers } from "../fixtures/security.js";
 
 import type { McpClient } from "./helpers/mcp.js";
@@ -15,21 +16,27 @@ import type { Booted } from "./helpers/payload.js";
 
 const CACHE_KEY = "mcpx-integration-read-request";
 
+const WITHOUT_DOSSIERS = "without-dossiers@read-request.test";
+
+// The key without dossiers reads casefiles alone.
+const reach = reachAccess({ [WITHOUT_DOSSIERS]: { casefiles: ["read"] } });
+
 /**
  * Reads a casefile at depth 1 through the bounded request.
  */
 const readCasefile = defineMcpxTool({
 	name: "readCasefile",
 	description: "Reads a casefile with its dossier populated.",
+	access: () => true,
 	inputSchema: { id: z.union([z.string(), z.number()]) },
-	handler: async ({ args, scope }) =>
+	handler: async ({ args, env }) =>
 		jsonResult(
-			await scope.req.payload.findByID({
+			await env.req.payload.findByID({
 				collection: "casefiles" as never,
 				id: args.id,
 				depth: 1,
 				overrideAccess: false,
-				req: mcpxReadRequest(scope),
+				req: mcpxReadRequest(env),
 			}),
 		),
 });
@@ -47,29 +54,12 @@ describe("mcpxReadRequest in a custom tool", () => {
 			collections: [casefiles, dossiers],
 			plugin: {
 				collections: {
-					casefiles: { write: false },
-					dossiers: { write: false },
+					casefiles: { access: { update: false } },
+					dossiers: {
+						access: { ...reach("dossiers", ["read"]), update: false },
+					},
 				},
 				tools: [readCasefile],
-				presets: {
-					"with-dossiers": {
-						label: "With dossiers",
-						capabilities: {
-							collections: {
-								casefiles: { read: true },
-								dossiers: { read: true },
-							},
-							tools: { readCasefile: true },
-						},
-					},
-					"without-dossiers": {
-						label: "Without dossiers",
-						capabilities: {
-							collections: { casefiles: { read: true } },
-							tools: { readCasefile: true },
-						},
-					},
-				},
 			},
 		});
 
@@ -90,11 +80,16 @@ describe("mcpxReadRequest in a custom tool", () => {
 
 		withDossiers = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "with-dossiers" })).key,
+			(await seedConnection(payload, { scopes: "read" })).key,
 		);
 		withoutDossiers = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "without-dossiers" })).key,
+			(
+				await seedConnection(payload, {
+					scopes: "read",
+					user: { email: WITHOUT_DOSSIERS },
+				})
+			).key,
 		);
 	});
 

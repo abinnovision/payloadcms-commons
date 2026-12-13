@@ -1,4 +1,9 @@
-import { presetCapabilities } from "../capabilities.js";
+import {
+	formatScopes,
+	offeredScopes,
+	parseScopes,
+	scopeChoices,
+} from "../scopes.js";
 
 import type { McpxAuthlet } from "./authlet.js";
 import type { GrantAuthorization } from "../connections/tokens.js";
@@ -6,17 +11,20 @@ import type { NormalizedOptions } from "../options.js";
 import type { DecideArgs } from "authlet";
 import type { Endpoint } from "payload";
 
+const LEVELS = new Set(["read", "write", "publish"]);
+
 /**
  * The consent form as `decide` arguments, or `null` for a form to refuse. An
- * allow must name a preset the config defines; other fields are ignored.
+ * allow must post exactly one level and only scopes in `offered` as `scope`;
+ * other fields are ignored.
  */
 export const parseDecision = (
-	options: NormalizedOptions,
 	form: FormData,
+	offered: readonly string[],
 ): DecideArgs<GrantAuthorization> | null => {
 	const consent = form.get("consent");
 	const allow = form.get("allow");
-	const preset = form.get("access");
+	const picked = form.getAll("scope");
 
 	if (typeof consent !== "string" || consent === "") {
 		return null;
@@ -26,14 +34,24 @@ export const parseDecision = (
 		return { consent, allow: false };
 	}
 
-	if (allow !== "true" || presetCapabilities(options, preset) === undefined) {
+	if (
+		allow !== "true" ||
+		picked.filter((entry) => typeof entry === "string" && LEVELS.has(entry))
+			.length !== 1 ||
+		!picked.every(
+			(entry) => typeof entry === "string" && offered.includes(entry),
+		)
+	) {
 		return null;
 	}
+
+	const scopes = formatScopes(parseScopes(picked as string[], offered).scopes);
 
 	return {
 		consent,
 		allow: true,
-		authorization: { preset: preset as string },
+		authorization: { scopes },
+		scope: scopes.split(" "),
 	};
 };
 
@@ -44,17 +62,21 @@ export const parseDecision = (
 export const decideEndpoint = (
 	options: NormalizedOptions,
 	authlet: McpxAuthlet,
-): Endpoint => ({
-	path: `${options.endpointPath}/oauth/decide`,
-	method: "post",
-	handler: async (req) => {
-		// Payload types its request apart from the Web `Request` it is at runtime.
-		const request = req as unknown as Request;
-		const form = await request.formData().catch(() => null);
-		const args = form && parseDecision(options, form);
+): Endpoint => {
+	const offered = offeredScopes(scopeChoices(options));
 
-		return args
-			? await authlet.decide(request, args)
-			: new Response(null, { status: 400 });
-	},
-});
+	return {
+		path: `${options.endpointPath}/oauth/decide`,
+		method: "post",
+		handler: async (req) => {
+			// Payload types its request apart from the Web `Request` it is at runtime.
+			const request = req as unknown as Request;
+			const form = await request.formData().catch(() => null);
+			const args = form && parseDecision(form, offered);
+
+			return args
+				? await authlet.decide(request, args)
+				: new Response(null, { status: 400 });
+		},
+	};
+};

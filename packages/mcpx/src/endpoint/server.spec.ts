@@ -3,8 +3,8 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { createMcpServer, prepareTools } from "./server.js";
-import { scopeFor } from "../../test/builders/scope.js";
+import { createMcpServer, prepareTools, runTool } from "./server.js";
+import { scopeFor } from "../../test/builders/env.js";
 import {
 	media,
 	pages,
@@ -14,26 +14,17 @@ import {
 } from "../../test/fixtures/collections.js";
 import { buildFixtureConfig } from "../../test/fixtures/config.js";
 import { banner, siteSettings } from "../../test/fixtures/globals.js";
-import { isToolEnabled, toolInputSchema } from "../define-tool.js";
+import { toolInputSchema } from "../define-tool.js";
 import { normalizeOptions } from "../options.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
 
 import type { NormalizedOptions } from "../options.js";
-import type { McpxAnyTool, McpxToolScope } from "../types.js";
+import type { McpxAnyTool, McpxToolEnv } from "../types.js";
 import type { Config, PayloadRequest, SanitizedConfig } from "payload";
 
-const FULL_KEY = {
-	collections: {
-		pages: { read: true, write: true },
-		posts: { read: true, write: true },
-		tags: { read: true },
-	},
-	tools: { echo: true, whichCollection: true },
-};
+const FULL_KEY = ["write"];
 
-const READ_ONLY_KEY = {
-	collections: { pages: { read: true }, tags: { read: true } },
-};
+const READ_ONLY_KEY = ["read"];
 
 let config: SanitizedConfig;
 let options: NormalizedOptions;
@@ -46,14 +37,14 @@ let withGlobals: NormalizedOptions;
  */
 let withUpload: NormalizedOptions;
 
-const schemaOf = (scope: McpxToolScope, name: string) => {
+const schemaOf = (env: McpxToolEnv, name: string) => {
 	const tool = BUILTIN_TOOLS.find((candidate) => candidate.name === name);
 
 	if (!tool) {
 		throw new Error(`Unknown tool ${name}`);
 	}
 
-	return z.toJSONSchema(toolInputSchema(tool, scope)) as {
+	return z.toJSONSchema(toolInputSchema(tool, env)) as {
 		additionalProperties?: boolean;
 		properties: Record<string, Record<string, unknown>>;
 		required?: string[];
@@ -74,20 +65,25 @@ beforeAll(async () => {
 	};
 
 	const collections = {
-		pages: { publish: false },
-		posts: { publish: false },
-		tags: { write: false },
+		pages: { access: { publish: false } },
+		posts: { access: { publish: false } },
+		tags: { access: { update: false } },
 	} as const;
 	const reserved = BUILTIN_TOOLS.map((tool) => tool.name);
 	const tools = [
-		{ name: "echo", description: "", handler: () => ({ content: [] }) },
+		{
+			name: "echo",
+			description: "",
+			access: () => true,
+			handler: () => ({ content: [] }),
+		},
 	];
 
 	options = normalizeOptions(raw, { collections, tools }, reserved);
 	withUpload = normalizeOptions(
 		raw,
 		{
-			collections: { ...collections, media: { publish: false } },
+			collections: { ...collections, media: { access: { publish: false } } },
 			tools,
 		},
 		reserved,
@@ -97,7 +93,7 @@ beforeAll(async () => {
 		{
 			collections,
 			globals: {
-				"site-settings": { publish: false },
+				"site-settings": { access: { publish: false } },
 			},
 			tools,
 		},
@@ -106,7 +102,7 @@ beforeAll(async () => {
 });
 
 describe("builtin tool shapes", () => {
-	it("limits collection enums to what the key may read or write", () => {
+	it("limits collection enums to what the scopes read or write", () => {
 		const full = scopeFor(options, FULL_KEY, config);
 
 		expect(
@@ -120,32 +116,23 @@ describe("builtin tool shapes", () => {
 
 		expect(
 			schemaOf(readOnly, "describeSchema").properties["collection"],
-		).toMatchObject({ enum: ["pages", "tags"] });
+		).toMatchObject({ enum: ["pages", "posts", "tags"] });
 	});
 
 	it("offers an upload collection with mimeTypes to createDocument, with a file", () => {
-		const scope = scopeFor(
-			withUpload,
-			{
-				collections: {
-					pages: { read: true, write: true },
-					media: { read: true, write: true },
-				},
-			},
-			config,
-		);
-		const create = schemaOf(scope, "createDocument");
+		const env = scopeFor(withUpload, FULL_KEY, config);
+		const create = schemaOf(env, "createDocument");
 
 		expect(create.properties["collection"]).toMatchObject({
-			enum: ["pages", "media"],
+			enum: ["pages", "posts", "media"],
 		});
 		expect(create.properties).toHaveProperty("file");
-		expect(schemaOf(scope, "patchDocument").properties).toHaveProperty("file");
+		expect(schemaOf(env, "patchDocument").properties).toHaveProperty("file");
 	});
 
 	it("enables write tools only for keys that may write", () => {
-		const enabled = (scope: McpxToolScope): string[] =>
-			BUILTIN_TOOLS.filter((tool) => isToolEnabled(tool, scope)).map(
+		const enabled = (env: McpxToolEnv): string[] =>
+			BUILTIN_TOOLS.filter((tool) => tool.available(env)).map(
 				(tool) => tool.name,
 			);
 
@@ -167,21 +154,24 @@ describe("builtin tool shapes", () => {
 			"getDocument",
 			"findVersions",
 		]);
-		expect(enabled(scopeFor(options, {}, config))).toEqual([
+		expect(enabled(scopeFor(options, [], config))).toEqual([
 			"listCapabilities",
 		]);
 	});
 
 	it("leaves the version tool and arguments out for a key that reaches no exposed versions", () => {
-		const scope = scopeFor(
-			options,
-			{ collections: { tags: { read: true } } },
+		const env = scopeFor(
+			{
+				...options,
+				collections: options.collections.filter(({ slug }) => slug === "tags"),
+			},
+			READ_ONLY_KEY,
 			config,
 		);
-		const names = BUILTIN_TOOLS.filter((tool) =>
-			isToolEnabled(tool, scope),
-		).map((tool) => tool.name);
-		const { properties } = schemaOf(scope, "getDocument");
+		const names = BUILTIN_TOOLS.filter((tool) => tool.available(env)).map(
+			(tool) => tool.name,
+		);
+		const { properties } = schemaOf(env, "getDocument");
 
 		expect(names).not.toContain("findVersions");
 		expect(properties).not.toHaveProperty("versionId");
@@ -189,12 +179,12 @@ describe("builtin tool shapes", () => {
 	});
 
 	it("offers the version arguments for a key that reaches an exposed entity", () => {
-		const scope = scopeFor(options, READ_ONLY_KEY, config);
-		const { properties } = schemaOf(scope, "getDocument");
+		const env = scopeFor(options, READ_ONLY_KEY, config);
+		const { properties } = schemaOf(env, "getDocument");
 
 		expect(properties).toHaveProperty("versionId");
 		expect(properties).toHaveProperty("diffFrom");
-		expect(schemaOf(scope, "findVersions").properties).toHaveProperty("status");
+		expect(schemaOf(env, "findVersions").properties).toHaveProperty("status");
 	});
 
 	it("offers locale only when localization is configured", () => {
@@ -224,22 +214,22 @@ describe("builtin tool shapes", () => {
 	});
 
 	it("rejects unknown arguments on every builtin tool", () => {
-		const scope = scopeFor(options, FULL_KEY, config);
+		const env = scopeFor(options, FULL_KEY, config);
 
 		for (const tool of BUILTIN_TOOLS) {
-			expect(schemaOf(scope, tool.name).additionalProperties).toBe(false);
+			expect(schemaOf(env, tool.name).additionalProperties).toBe(false);
 		}
 	});
 
 	it("keeps the whole builtin surface small", () => {
-		const scope = scopeFor(options, FULL_KEY, config);
+		const env = scopeFor(options, FULL_KEY, config);
 		const bytes = BUILTIN_TOOLS.reduce(
 			(sum, tool) =>
 				sum +
 				JSON.stringify({
 					name: tool.name,
 					description: tool.description,
-					inputSchema: schemaOf(scope, tool.name),
+					inputSchema: schemaOf(env, tool.name),
 				}).length,
 			0,
 		);
@@ -249,33 +239,28 @@ describe("builtin tool shapes", () => {
 });
 
 describe("builtin tool shapes with globals", () => {
-	const GLOBAL_KEY = { globals: { siteSettings: { read: true, write: true } } };
-	const MIXED_KEY = {
-		collections: { pages: { read: true, write: true } },
-		globals: { siteSettings: { read: true, write: true } },
-	};
-
-	const mixed = () => scopeFor(withGlobals, MIXED_KEY, config);
-	const globalsOnly = () => scopeFor(withGlobals, GLOBAL_KEY, config);
+	const mixed = () => scopeFor(withGlobals, FULL_KEY, config);
+	const globalsOnly = () =>
+		scopeFor({ ...withGlobals, collections: [] }, FULL_KEY, config);
 
 	it("leaves the schema untouched for a key that reaches no global", () => {
-		const scope = scopeFor(withGlobals, FULL_KEY, config);
+		const env = scopeFor({ ...withGlobals, globals: [] }, FULL_KEY, config);
 
 		for (const name of ["describeSchema", "getDocument", "patchDocument"]) {
-			expect(schemaOf(scope, name).properties).not.toHaveProperty("global");
-			expect(schemaOf(scope, name).required).toContain("collection");
+			expect(schemaOf(env, name).properties).not.toHaveProperty("global");
+			expect(schemaOf(env, name).required).toContain("collection");
 		}
 
 		for (const name of ["getDocument", "patchDocument"]) {
-			expect(schemaOf(scope, name).required).toContain("id");
+			expect(schemaOf(env, name).required).toContain("id");
 		}
 	});
 
 	it("drops collection and id for a key that reaches only globals", () => {
-		const scope = globalsOnly();
+		const env = globalsOnly();
 
 		for (const name of ["describeSchema", "getDocument", "patchDocument"]) {
-			const schema = schemaOf(scope, name);
+			const schema = schemaOf(env, name);
 
 			expect(schema.properties).not.toHaveProperty("collection");
 			expect(schema.properties).not.toHaveProperty("id");
@@ -285,7 +270,7 @@ describe("builtin tool shapes with globals", () => {
 
 	it("does not enable the collection-only tools for a globals-only key", () => {
 		const enabled = BUILTIN_TOOLS.filter((tool) =>
-			isToolEnabled(tool, globalsOnly()),
+			tool.available(globalsOnly()),
 		).map((tool) => tool.name);
 
 		expect(enabled).toEqual([
@@ -301,7 +286,9 @@ describe("builtin tool shapes with globals", () => {
 	it("makes both targets optional only in the mixed case", () => {
 		const schema = schemaOf(mixed(), "getDocument");
 
-		expect(schema.properties["collection"]).toMatchObject({ enum: ["pages"] });
+		expect(schema.properties["collection"]).toMatchObject({
+			enum: ["pages", "posts", "tags"],
+		});
 		expect(schema.properties["global"]).toMatchObject({
 			enum: ["site-settings"],
 		});
@@ -324,9 +311,14 @@ describe("builtin tool shapes with globals", () => {
 });
 
 describe("server info", () => {
-	const websiteUrlOf = (diagnostics: boolean): string | undefined => {
+	const websiteUrlOf = async (
+		diagnostics: boolean,
+	): Promise<string | undefined> => {
 		const opts = { ...options, diagnostics };
-		const server = createMcpServer(scopeFor(opts, FULL_KEY, config), opts);
+		const server = await createMcpServer(
+			scopeFor(opts, FULL_KEY, config),
+			opts,
+		);
 
 		// The SDK keeps no public accessor for its own server info.
 		return (
@@ -334,22 +326,24 @@ describe("server info", () => {
 		)._serverInfo.websiteUrl;
 	};
 
-	it("links the repository when diagnostics are on", () => {
-		expect(websiteUrlOf(true)).toMatch(/payloadcms-commons/);
+	it("links the repository when diagnostics are on", async () => {
+		expect(await websiteUrlOf(true)).toMatch(/payloadcms-commons/);
 	});
 
-	it("leaves the link out when diagnostics are off", () => {
-		expect(websiteUrlOf(false)).toBeUndefined();
+	it("leaves the link out when diagnostics are off", async () => {
+		expect(await websiteUrlOf(false)).toBeUndefined();
 	});
 });
 
 describe("custom tool hooks", () => {
-	const toolWith = (overrides: Partial<McpxAnyTool>): McpxAnyTool => ({
-		name: "echo",
-		description: "",
-		handler: () => ({ content: [] }),
-		...overrides,
-	});
+	const toolWith = (overrides: Partial<McpxAnyTool>): McpxAnyTool =>
+		({
+			name: "echo",
+			description: "",
+			access: () => true,
+			handler: () => ({ content: [] }),
+			...overrides,
+		}) as unknown as McpxAnyTool;
 
 	it("awaits each distinct prepare once and logs one that throws", async () => {
 		const prepared: string[] = [];
@@ -371,12 +365,12 @@ describe("custom tool hooks", () => {
 				}),
 			],
 		};
-		const scope = scopeFor(opts, FULL_KEY, config);
+		const env = scopeFor(opts, FULL_KEY, config);
 		const req = {
 			payload: { logger: { error: (entry: unknown) => errors.push(entry) } },
 		} as unknown as PayloadRequest;
 
-		await prepareTools({ ...scope, req }, opts);
+		await prepareTools({ ...env, req }, opts);
 
 		expect(prepared).toEqual(["shared"]);
 		expect(errors).toHaveLength(1);
@@ -387,19 +381,19 @@ describe("custom tool hooks", () => {
 			...options,
 			tools: [
 				toolWith({
-					annotations: (scope) => ({
-						readOnlyHint: scope.collections.writable.length === 0,
+					annotations: (env) => ({
+						readOnlyHint: env.collections.writable.length === 0,
 					}),
 				}),
 			],
 		};
-		const annotationsFor = async (key: unknown) => {
+		const annotationsFor = async (key: string[]) => {
 			const client = new Client({ name: "test", version: "0" });
 			const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
 
-			await createMcpServer(scopeFor(opts, key, config), opts).connect(
-				serverSide,
-			);
+			await (
+				await createMcpServer(scopeFor(opts, key, config), opts)
+			).connect(serverSide);
 			await client.connect(clientSide);
 
 			const { tools } = await client.listTools();
@@ -408,8 +402,44 @@ describe("custom tool hooks", () => {
 		};
 
 		expect(await annotationsFor(FULL_KEY)).toEqual({ readOnlyHint: false });
-		expect(
-			await annotationsFor({ ...READ_ONLY_KEY, tools: { echo: true } }),
-		).toEqual({ readOnlyHint: true });
+		expect(await annotationsFor(READ_ONLY_KEY)).toEqual({
+			readOnlyHint: true,
+		});
+	});
+});
+
+describe("handler context", () => {
+	const capture = async () => {
+		let ctx: Record<string, unknown> = {};
+		const req = { user: { id: 1 } } as unknown as PayloadRequest;
+		const tool = {
+			name: "probe",
+			description: "probe",
+			handler: (c: unknown) => {
+				ctx = c as Record<string, unknown>;
+
+				return { content: [] };
+			},
+		} as unknown as McpxAnyTool;
+		const env: unknown = {};
+		const extra: unknown = {};
+		await runTool(tool, {}, env as McpxToolEnv, req, extra as never);
+
+		return ctx;
+	};
+
+	it("throws a fix-it error when a handler reads the renamed scope", async () => {
+		const ctx = await capture();
+
+		expect(() => ctx["scope"]).toThrow(
+			"[payloadcms-mcpx] The handler argument scope was renamed to env.",
+		);
+	});
+
+	it("keeps the renamed scope out of spreads and JSON", async () => {
+		const ctx = await capture();
+
+		expect(() => ({ ...ctx })).not.toThrow();
+		expect(() => JSON.stringify(ctx)).not.toThrow();
 	});
 });

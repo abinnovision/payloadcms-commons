@@ -254,7 +254,7 @@ describe("agent tokens", () => {
 				body: {
 					user: seeded.first.id,
 					slot: "escalated",
-					preset: "everything",
+					scopes: "publish delete",
 				},
 				headers: bearer(token),
 			});

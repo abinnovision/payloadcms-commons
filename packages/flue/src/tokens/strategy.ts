@@ -69,8 +69,8 @@ const activeUser = async (
  * The `flue-token` auth strategy. A `Bearer flue_…` token whose thread's live
  * window is still the one it was minted under, of an agent still configured
  * whose `access` still admits the user of a chat thread, authenticates as the
- * thread's user, with the agent's capabilities handed to mcpx under the
- * thread's principal. Any other header is ignored without a database read.
+ * thread's user, with the agent's scopes and allowlist handed to mcpx under
+ * the thread's principal. Any other header is ignored without a database read.
  * Never throws and never logs the token.
  */
 export const createTokenStrategy = (
@@ -116,7 +116,8 @@ export const createTokenStrategy = (
 					{ ...user, _strategy: FLUE_TOKEN_STRATEGY },
 					{
 						principal: `${THREAD_PRINCIPAL}${String(grant.thread)}`,
-						capabilities: agent.capabilities,
+						scopes: agent.scopes,
+						...(agent.allow && { allow: agent.allow }),
 					},
 				),
 			};

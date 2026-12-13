@@ -5,28 +5,23 @@ import * as entry from "./index.js";
 import * as local from "./local.js";
 
 import type {
+	McpxAllow,
 	McpxAnyTool,
-	McpxCapabilities,
-	McpxCapabilityGrant,
 	McpxCollectionOptions,
 	McpxDocumentId,
 	McpxEntityCapabilities,
 	McpxExposedEntity,
 	McpxGlobalOptions,
 	McpxPluginOptions,
-	McpxPreset,
+	McpxRegisteredScopes,
 	McpxRequestContext,
-	McpxResolvedCapabilities,
-	McpxScopeSlugs,
+	McpxScope,
+	McpxToolSlugs,
 	McpxStrategyAuth,
 	McpxTool,
 	McpxToolExtra,
-	McpxToolScope,
+	McpxToolEnv,
 } from "./index.js";
-import type {
-	McpxLocalCapabilities,
-	McpxLocalEntityCapabilities,
-} from "./local.js";
 
 describe('the "." entrypoint', () => {
 	it("exports exactly the documented runtime names", () => {
@@ -34,6 +29,7 @@ describe('the "." entrypoint', () => {
 			"MCPX_CONNECTIONS_SLUG",
 			"defineMcpxTool",
 			"errorResult",
+			"hasScope",
 			"isMcpxRequest",
 			"jsonResult",
 			"mcpxExposureOf",
@@ -51,34 +47,28 @@ describe('the "." entrypoint', () => {
 	 * typecheck.
 	 */
 	it("keeps the documented type names exported", () => {
+		expectTypeOf<McpxAllow>().not.toBeAny();
 		expectTypeOf<McpxAnyTool>().not.toBeAny();
-		expectTypeOf<McpxCapabilities>().not.toBeAny();
-		expectTypeOf<McpxCapabilityGrant>().not.toBeAny();
 		expectTypeOf<McpxCollectionOptions>().not.toBeAny();
 		expectTypeOf<McpxEntityCapabilities>().not.toBeAny();
 		expectTypeOf<McpxDocumentId>().toEqualTypeOf<number | string>();
 		expectTypeOf<McpxExposedEntity>().not.toBeAny();
 		expectTypeOf<McpxGlobalOptions>().not.toBeAny();
 		expectTypeOf<McpxPluginOptions>().not.toBeAny();
-		expectTypeOf<McpxPreset>().not.toBeAny();
+		expectTypeOf<McpxRegisteredScopes>().not.toBeAny();
 		expectTypeOf<McpxRequestContext>().not.toBeAny();
-		expectTypeOf<McpxResolvedCapabilities>().not.toBeAny();
-		expectTypeOf<McpxScopeSlugs>().not.toBeAny();
+		expectTypeOf<McpxScope>().toEqualTypeOf<string>();
+		expectTypeOf<McpxToolSlugs>().not.toBeAny();
 		expectTypeOf<McpxStrategyAuth>().not.toBeAny();
 		expectTypeOf<McpxTool>().not.toBeAny();
 		expectTypeOf<McpxToolExtra>().not.toBeAny();
-		expectTypeOf<McpxToolScope>().not.toBeAny();
+		expectTypeOf<McpxToolEnv>().not.toBeAny();
 	});
 });
 
 describe('the "./local" entrypoint', () => {
 	it("exports exactly the documented runtime names", () => {
 		expect(Object.keys(local).sort()).toEqual(["createMcpxClient"]);
-	});
-
-	it("keeps the documented type names exported", () => {
-		expectTypeOf<McpxLocalCapabilities>().not.toBeAny();
-		expectTypeOf<McpxLocalEntityCapabilities>().not.toBeAny();
 	});
 });
 

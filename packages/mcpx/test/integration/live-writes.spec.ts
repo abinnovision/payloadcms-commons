@@ -2,11 +2,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
+import { reachAccess } from "../fixtures/config.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
 
 const CACHE_KEY = "mcpx-integration-live-writes";
+
+const DRAFTS_ONLY = "drafts-only@live-writes.test";
+
+// The drafts-only key reaches pages alone, which keep drafts.
+const reach = reachAccess({ [DRAFTS_ONLY]: { pages: ["read", "update"] } });
 
 describe("live writes", () => {
 	let booted: Booted;
@@ -18,38 +24,25 @@ describe("live writes", () => {
 			key: CACHE_KEY,
 			plugin: {
 				collections: {
-					pages: { publish: false },
-					tags: true,
+					pages: { access: { publish: false } },
+					tags: { access: reach("tags") },
 				},
-				globals: { banner: true },
-				presets: {
-					live: {
-						label: "Live",
-						capabilities: {
-							collections: {
-								pages: { read: true, write: true },
-								tags: { read: true, write: true },
-							},
-							globals: { banner: { read: true, write: true } },
-						},
-					},
-					"drafts-only": {
-						label: "Drafts only",
-						capabilities: {
-							collections: { pages: { read: true, write: true } },
-						},
-					},
-				},
+				globals: { banner: { access: reach("banner", ["read", "update"]) } },
 			},
 		});
 
 		live = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "live" })).key,
+			(await seedConnection(booted.payload, { scopes: "write" })).key,
 		);
 		draftsOnly = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "drafts-only" })).key,
+			(
+				await seedConnection(booted.payload, {
+					scopes: "write",
+					user: { email: DRAFTS_ONLY },
+				})
+			).key,
 		);
 	});
 

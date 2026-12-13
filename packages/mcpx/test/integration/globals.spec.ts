@@ -2,12 +2,18 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
+import { reachAccess } from "../fixtures/config.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
 
 const SETTINGS = "site-settings";
 const CACHE_KEY = "mcpx-integration-globals";
+
+const PAGES_ONLY = "pages-only@globals.test";
+
+// The pages-only key reaches no global.
+const reach = reachAccess({ [PAGES_ONLY]: { pages: ["read", "update"] } });
 
 interface GlobalDoc {
 	_status?: string;
@@ -25,36 +31,28 @@ describe("globals", () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
 			plugin: {
-				collections: { pages: { publish: false } },
+				collections: { pages: { access: { publish: false } } },
 				globals: {
-					[SETTINGS]: { publish: false },
-					banner: { write: false },
-				},
-				presets: {
-					"pages-settings": {
-						label: "Pages and settings",
-						capabilities: {
-							collections: { pages: { read: true, write: true } },
-							globals: { [SETTINGS]: { read: true, write: true } },
-						},
+					[SETTINGS]: {
+						access: { ...reach(SETTINGS, ["read", "update"]), publish: false },
 					},
-					"pages-only": {
-						label: "Pages only",
-						capabilities: {
-							collections: { pages: { read: true, write: true } },
-						},
-					},
+					banner: { access: { read: false } },
 				},
 			},
 		});
 
 		full = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "pages-settings" })).key,
+			(await seedConnection(booted.payload, { scopes: "write" })).key,
 		);
 		collectionsOnly = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "pages-only" })).key,
+			(
+				await seedConnection(booted.payload, {
+					scopes: "write",
+					user: { email: PAGES_ONLY },
+				})
+			).key,
 		);
 	});
 

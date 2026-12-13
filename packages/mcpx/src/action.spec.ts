@@ -35,8 +35,23 @@ describe("actionOf", () => {
 		["an unknown requires", { name: "a", description: "x", requires: "all" }],
 		["requires publish", { name: "a", description: "x", requires: "publish" }],
 		["non-array fields", { name: "a", description: "x", fields: {} }],
+		[
+			"access that is not a function",
+			{ name: "a", description: "x", access: true },
+		],
 	])("rejects %s", (_, meta) => {
 		expect(() => actionOf(withMeta(meta), WHERE)).toThrow(InvalidConfiguration);
+	});
+
+	it("names the operations in place of requires write", () => {
+		expect(() =>
+			actionOf(
+				withMeta({ name: "a", description: "x", requires: "write" }),
+				WHERE,
+			),
+		).toThrow(
+			`${WHERE} has requires: "write". Use "read", "create", "update" or "delete".`,
+		);
 	});
 
 	it("names the endpoint in the error", () => {

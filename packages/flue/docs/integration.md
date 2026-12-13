@@ -24,33 +24,39 @@ Only users of that user collection chat with agents.
 
 ### Agents
 
-| Field          | Default    | Description                                                                                                     |
-| -------------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
-| `slug`         | required   | The slug the agent is mounted under in the sidecar. Matches `^[a-z][a-z0-9-]{0,62}$`, unique.                   |
-| `label`        | the slug   | Shown in the panel.                                                                                             |
-| `description`  | none       | Returned by `GET /agents`, shown as the picker entry's tooltip.                                                 |
-| `capabilities` | required   | What the agent may do through mcpx. Anything left out is refused.                                               |
-| `access`       | every user | `({ req }) => boolean \| Promise<boolean>`. Who may see and chat with the agent. Depends on `req.user` only.    |
-| `ambient`      | none       | `{ cron, message }`. Runs the agent on a schedule as the agent user.                                            |
-| `files`        | off        | `true` or `{ deliver }`. The agent takes chat files; implies `read` on `files.collection`. See [files](#files). |
+| Field         | Default    | Description                                                                                                                                         |
+| ------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `slug`        | required   | The slug the agent is mounted under in the sidecar. Matches `^[a-z][a-z0-9-]{0,62}$`, unique.                                                       |
+| `label`       | the slug   | Shown in the panel.                                                                                                                                 |
+| `description` | none       | Returned by `GET /agents`, shown as the picker entry's tooltip.                                                                                     |
+| `scopes`      | required   | The mcpx scopes the agent's token carries, such as `["write"]`. Implied ones are added.                                                             |
+| `allow`       | none       | `{ collections?, globals? }`. Limits the agent to these exposed slugs; every other slug is denied.                                                  |
+| `access`      | every user | `({ req }) => boolean \| Promise<boolean>`. Who may see and chat with the agent. Depends on `req.user` only.                                        |
+| `ambient`     | none       | `{ cron, message }`. Runs the agent on a schedule as the agent user.                                                                                |
+| `files`       | off        | `true` or `{ deliver }`. The agent takes chat files; needs a scope that grants `read`; adds `files.collection` to its `allow`. See [files](#files). |
 
-`capabilities` uses the shape of mcpx's capabilities, and the agent's token hands it to mcpx:
+`scopes` and `allow` use the shape of mcpx's, and the agent's token hands them to mcpx:
 
 ```ts
-capabilities: {
-  collections: {
-    pages: { read: true, write: true, publish: true },
-    posts: { read: true, delete: true }, // deletes without approval
-  },
-  globals: { "site-settings": { read: true } },
-  tools: { myCustomTool: true }, // mcpx custom tools by name
-}
+scopes: ["publish", "delete", "reports"], // `reports` is an mcpx app scope
+allow: {
+  collections: ["pages", "posts"],
+  globals: ["site-settings"],
+},
 ```
 
-A grant can only name an operation mcpx exposes, so mcpx's options are the ceiling: `delete` needs
-`delete: true` on the collection in mcpx, `publish` needs drafts. `write` and `delete` need `read`,
-and `publish` needs `write`. An agent with `delete` deletes without asking anyone, or moves the
-document to trash where the collection enables it.
+`scopes` names built-in scopes (`read`, `write`, `publish`, `delete`) and mcpx app scopes, and
+implied ones are added. A name mcpx does not know refuses the config at startup. mcpx's options
+are the ceiling: `delete` needs `access.delete` on the collection in mcpx, `publish` needs
+drafts. An agent with `delete` deletes without asking anyone, or moves the document to trash where
+the collection enables it.
+
+`allow` is a server-side allowlist, set per agent. Every exposed slug it does not list is denied,
+in both namespaces, so an unset `globals` means no globals. A slug mcpx does not expose refuses
+the config at startup. Without `allow`, the agent reaches every exposed collection and global its
+scopes allow, so a `read` agent reads everything mcpx exposes. Set it for agents that should see
+less. An app scope gates custom tools, actions and upstreams, not collections; `allow` does not
+cover them.
 
 `access` is evaluated on the real request by `GET /agents` and `POST /chat/:agent`, and again by
 the exchange on a request built for the thread's user, without headers or session. A rule that
@@ -73,11 +79,13 @@ import { chatUploads } from "./collections/chat-uploads"; // From recipes.md.
 buildConfig({
   collections: [/* ... */ chatUploads],
   plugins: [
-    // The read access the agents' grants need.
-    mcpxPlugin({ collections: { "chat-uploads": {} } }),
+    // Read-only for agents; the grants need read.
+    mcpxPlugin({
+      collections: { "chat-uploads": { access: { update: false } } },
+    }),
     fluePlugin({
       // ...
-      agents: [{ slug: "editor", files: true, capabilities: {/* ... */} }],
+      agents: [{ slug: "editor", files: true, scopes: ["write"] }],
       files: { collection: "chat-uploads" },
     }),
   ],
@@ -101,7 +109,8 @@ Setup has three parts:
    and keep mcpx's leases on Payload's database KV, the default. Agents
    read files through mcpx's download handoff.
 3. **flue.** `files.collection` names the collection and each agent that takes files sets `files`.
-   The plugin adds `read` on the collection to those agents' capabilities.
+   The plugin adds the collection to the `allow` of those agents that set one. Their scopes need
+   one that grants `read`.
 
 The plugin adds a `flueThread` field to the files collection, a relationship to the thread,
 indexed, read-only in the admin and writable only by the plugin. It changes nothing about the
@@ -333,7 +342,7 @@ adminUrl }`. See [uploads](#uploads).
 - `fetch(path, init?)`: requests `payloadUrl + path`, such as `/api/pages?limit=1`, with the token
   as bearer, exchanging again and retrying once after a 401, so `init.body` must be one that can
   be sent twice. The token is never handed out. It is a full session of the run's user over REST,
-  which agent capabilities, the draft guard and `publish: false` do not narrow, so call it from
+  which agent scopes, `allow`, the draft guard and `access.publish: false` do not narrow, so call it from
   trusted agent code only and never wire it into a tool the model calls (see
   [agent tokens](./security.md#agent-tokens)).
 
@@ -842,8 +851,7 @@ without it.
 ## Example apps
 
 [`apps/example-v4`](../../apps/example-v4) mounts mcpx and flue with three agents (`editor`,
-`reviewer`, limited by `access`, and the read-only `summarizer`), an `editor` granted every
-collection and global mcpx exposes, chat files in a private `chat-uploads` collection scoped
+`reviewer`, limited by `access`, and the read-only `summarizer`), an `editor` with the `publish` and `delete` scopes and an `allow` list, chat files in a private `chat-uploads` collection scoped
 with `flueThreadScoped`, a `documents` upload collection the editor saves Markdown files to through
 a
 `save_document` tool, a `save_file` tool that keeps files sent in the chat in `media` or

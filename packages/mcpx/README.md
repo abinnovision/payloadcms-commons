@@ -52,8 +52,8 @@ mcpxPlugin({
   // pages and posts have versions.drafts enabled
   collections: {
     pages: true, // everything the collection supports
-    posts: { publish: false }, // everything except publishing
-    tags: { write: false }, // read only
+    posts: { access: { publish: false } }, // everything except publishing
+    tags: { access: { update: false } }, // read only
   },
   globals: {
     "site-settings": true,
@@ -64,7 +64,7 @@ mcpxPlugin({
 The plugin adds:
 
 - `POST /api/mcpx`, an MCP endpoint over streamable HTTP. It is stateless and answers with JSON.
-- An `mcpx-connections` collection in the admin group "MCP", holding what each client may do.
+- An `mcpx-connections` collection in the admin group "MCP", holding the scopes of each client.
 - On the admin user collection (`admin.user`, else the first auth collection): the `mcpx` auth
   strategy, a join field `mcpxConnections` and a cleanup of the user's connections on delete.
 - OAuth endpoints and a consent view, where OAuth is on. See [OAuth](./docs/integration.md#oauth).
@@ -82,7 +82,7 @@ Only plugins with `order` above 100 are missed.
 ### Connect a client
 
 **OAuth.** Point a client at `http://localhost:3000/api/mcpx`. It discovers the rest from the 401,
-sends the user to the admin panel, and the user picks a preset. Claude Code:
+sends the user to the admin panel, and the user picks the scopes. Claude Code:
 
 ```sh
 claude mcp add --transport http payload http://localhost:3000/api/mcpx
@@ -98,7 +98,7 @@ claude mcp add --transport http payload http://localhost:3000/api/mcpx \
 ```
 
 Replace `users` with the slug of the user collection. Saving a user with an API key creates a
-connection with the `read` preset; a key saved before the upgrade gets it on its first MCP request.
+connection with the `read` scope; a key saved before the upgrade gets it on its first MCP request.
 The key owner raises it on that connection under MCP > MCP Connections. Payload allows one key per
 user, so one headless client per user.
 
@@ -107,26 +107,23 @@ Claude Desktop and the MCP Inspector are covered in
 
 ## Options
 
-| Option                       | Default                                                       | Description                                                                                                        |
-| ---------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `collections`                | every exposable collection                                    | Unset exposes all that are not auth, `admin.hidden`, `payload-*` or mcpx's. Set means an exact allow-list.         |
-| `collections.<slug>.read`    | `true`                                                        | Expose the read tools for this collection.                                                                         |
-| `collections.<slug>.write`   | `true`                                                        | Expose the write tools. Needs `read`. Without drafts, a write goes live.                                           |
-| `collections.<slug>.publish` | `true` with drafts                                            | Expose `publishDocument`. Needs `versions.drafts` and `write`.                                                     |
-| `collections.<slug>.delete`  | `false`                                                       | Expose `deleteDocument`. Needs `read`.                                                                             |
-| `globals`                    | every global not `admin.hidden`, where `collections` is unset | Globals to expose, with `read`, `write` and `publish`. With `collections` set, unset means none.                   |
-| `presets`                    | none                                                          | App presets next to `read`, `write` and `everything`, see [Presets](#presets).                                     |
-| `oauth`                      | on with `serverURL` and the database KV                       | `false` turns it off. An object sets `secret` and `clientMetadataHosts`, see [OAuth](./docs/integration.md#oauth). |
-| `endpoint.path`              | `/mcpx`                                                       | Endpoint path below the API route.                                                                                 |
-| `limits.maxLimit`            | `25`                                                          | Highest `limit` a client may pass to a list tool.                                                                  |
-| `limits.maxDepth`            | `1`                                                           | Highest `depth` a client may pass to a read tool.                                                                  |
-| `actions`                    | `false`                                                       | Expose annotated endpoints through `runAction`, see [`docs/actions.md`](./docs/actions.md).                        |
-| `tools`                      | `[]`                                                          | Custom tools, see [`docs/custom-tools.md`](./docs/custom-tools.md).                                                |
-| `serverInfo`                 | `payloadcms-mcpx` and the package version                     | `{ name, version }` reported to clients.                                                                           |
-| `diagnostics`                | `true`                                                        | Expose the server version plus repository and issue links.                                                         |
+| Option                      | Default                                                       | Description                                                                                                        |
+| --------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `collections`               | every exposable collection                                    | Unset exposes all that are not auth, `admin.hidden`, `payload-*` or mcpx's. Set means an exact allow-list.         |
+| `collections.<slug>.access` | allowed                                                       | `read`, `create`, `update`, `publish` and `delete` as `Access` or boolean. `delete` defaults to `false`.           |
+| `globals`                   | every global not `admin.hidden`, where `collections` is unset | Globals to expose, with `access.read`, `update` and `publish`. With `collections` set, unset means none.           |
+| `scopes`                    | none                                                          | App scopes next to the built-in ones, `{ name: { label } }`, see [Scopes](#scopes).                                |
+| `oauth`                     | on with `serverURL` and the database KV                       | `false` turns it off. An object sets `secret` and `clientMetadataHosts`, see [OAuth](./docs/integration.md#oauth). |
+| `endpoint.path`             | `/mcpx`                                                       | Endpoint path below the API route.                                                                                 |
+| `limits.maxLimit`           | `25`                                                          | Highest `limit` a client may pass to a list tool.                                                                  |
+| `limits.maxDepth`           | `1`                                                           | Highest `depth` a client may pass to a read tool.                                                                  |
+| `actions`                   | `false`                                                       | Expose annotated endpoints through `runAction`, see [`docs/actions.md`](./docs/actions.md).                        |
+| `tools`                     | `[]`                                                          | Custom tools, see [`docs/custom-tools.md`](./docs/custom-tools.md).                                                |
+| `serverInfo`                | `payloadcms-mcpx` and the package version                     | `{ name, version }` reported to clients.                                                                           |
+| `diagnostics`               | `true`                                                        | Expose the server version plus repository and issue links.                                                         |
 
-The config only takes capabilities away: `true` exposes everything the entity supports, and a
-connection's preset decides what that connection may do. `publish: false` keeps MCP writes as
+The config only takes access away: `true` exposes everything the entity supports, and a
+connection's scopes decide what that connection may do. `access.publish: false` keeps MCP writes as
 drafts. On an entity without drafts, a write changes the live document. Version history has no
 switch of its own: it follows `read` wherever the entity keeps Payload `versions`. Read
 [version history](./docs/security.md#version-history) first.
@@ -153,61 +150,94 @@ Collections and globals use the same tools. A tool that addresses one document t
 `collection` and `id`, or `global` alone. [`docs/concepts.md`](./docs/concepts.md#tools) lists
 every argument.
 
-## Capabilities
+## Scopes and access
 
-A connection can do something only when the config, its preset and the user's Payload access all
+A connection can do something only when the config, its scopes and the user's Payload access all
 allow it.
 
-The plugin config sets the upper bound: which collections and globals are exposed, and whether
-each one is readable, writable and publishable. A preset cannot go past it.
+The plugin config sets the upper bound: which collections and globals are exposed, and any
+`access` narrowing per operation. Scopes cannot go past it.
 
-### Presets
+### Scopes
 
-Code defines the presets, and a connection stores only the name:
+A connection holds scopes, and a token or connection row stores only their names:
 
-| Preset       | Grants                                       |
-| ------------ | -------------------------------------------- |
-| `read`       | Read on every exposed collection and global. |
-| `write`      | Also write and publish.                      |
-| `everything` | Also delete, and every custom tool.          |
+| Scope     | Grants                                                                     |
+| --------- | -------------------------------------------------------------------------- |
+| `read`    | Read on every exposed collection and global.                               |
+| `write`   | Also create and update, saved as drafts where the entity has drafts.       |
+| `publish` | Also publish drafts. Offered only where an entity can publish.             |
+| `delete`  | Also delete, or move to trash. Opt-in per collection with `access.delete`. |
 
-Add your own under `presets`. A name matches `^[a-z][a-z0-9-]*$` and cannot be one of the three
-above:
+`publish` implies `write`, `write` and `delete` imply `read`. Add your own under `scopes`. A name
+matches `^[a-z][a-z0-9-]*$` and cannot be one of the four above. Tools, actions and upstreams
+check them with `hasScope`:
 
 ```ts
 mcpxPlugin({
-  presets: {
-    "tags-only": {
-      label: "Tags only",
-      capabilities: { collections: { tags: { read: true, write: true } } },
+  scopes: { reports: { label: "Run site reports" } },
+  tools: [
+    defineMcpxTool({
+      name: "siteReport",
+      description: "Builds the site report.",
+      access: ({ req }) => hasScope(req, "reports"),
+      handler: async ({ req }) => {
+        /* ... */
+      },
+    }),
+  ],
+});
+```
+
+Adding or removing a scope needs no database migration. A connection whose scopes the server no
+longer knows is refused until its owner edits it or reconnects the client.
+
+A native-key connection starts at `read`. An OAuth client gets the scopes the user picked on the
+consent view: an access level (Read, Edit drafts or Publish), a Delete checkbox where a
+collection allows it, and one checkbox per app scope. The owner changes them on the connection's
+edit view.
+
+### Access
+
+An exposed collection or global takes Payload `Access` functions under `access`, for `read`,
+`create`, `update`, `publish` and, on a collection, `delete`. They only narrow: `false` denies, a
+function returning a `Where` limits the documents, and `true` adds nothing. They run after the
+scope check, and off MCP the collection's own access applies unchanged.
+
+```ts
+mcpxPlugin({
+  collections: {
+    pages: {
+      access: { update: ({ req }) => ({ author: { equals: req.user?.id } }) },
     },
+    posts: true,
   },
 });
 ```
 
-Adding or removing a preset needs no database migration. A connection whose preset no longer
-exists is refused until its owner picks another.
+A `write` connection then edits only its user's pages, and a `read` connection edits none.
 
-A native-key connection starts at `read`. An OAuth client gets the preset the user picked on the
-consent view. The owner changes it on the connection's edit view. `publish` counts only where the
-config exposes `write` and `publish` on an entity with drafts, and `write` counts only with `read`,
-so a connection never writes what it cannot read. `delete` exists only where the config sets
-`delete: true` and counts only with `read`. See [deleting](./docs/concepts.md#deleting).
-
-The user's access narrows a connection's rights per request: `read` needs the collection's or
-global's `read` access, `write` and `publish` need `update`, and `delete` needs `delete`. Access
-that answers with a query counts as allowed, and the query still applies when the tool runs.
+The user's Payload access narrows a connection's rights per request: `read` needs the collection's
+or global's `read` access, `write` needs `create` or `update`, `publish` needs `update`, and
+`delete` needs `delete`. Access that answers with a query counts as allowed, and the query still
+applies when the tool runs.
 
 `tools/list` follows the connection. A tool it cannot use is not listed, and each `collection` and
 `global` argument lists only the slugs it may use with that tool.
 
-Any signed-in user can raise their own connections up to `everything`; there is no option to
-restrict that yet. See [who can manage connections](./docs/security.md#who-can-manage-connections).
+Scopes and access cap Local API calls that carry the MCP `req` with `overrideAccess: false`, on
+exposed entities. They do not cap a custom tool that calls with `overrideAccess: true`, builds a
+fresh `req`, touches an entity mcpx does not expose or reaches an outside system. Such a tool
+checks scopes itself, see [`docs/custom-tools.md`](./docs/custom-tools.md#what-the-cap-reaches).
+
+Any signed-in user can raise their own connections to any scope the server offers; there is no
+option to restrict that yet. See
+[who can manage connections](./docs/security.md#who-can-manage-connections).
 
 ## Security
 
 - Every MCP request authenticates through a Payload auth strategy: mcpx's own for OAuth tokens, a
-  Payload API key, or a strategy of yours that attaches capabilities with `withMcpxAuth`. Admin
+  Payload API key, or a strategy of yours that attaches scopes with `withMcpxAuth`. Admin
   sessions and JWTs alone get nothing. OAuth tokens work only on the mcpx endpoints, never on
   Payload's REST or GraphQL API. A Payload API key keeps its normal REST power, and reaches MCP
   only through its connection. See [Authentication](./docs/security.md#authentication).
@@ -232,10 +262,11 @@ restrict that yet. See [who can manage connections](./docs/security.md#who-can-m
   single-use grant. Only collections with `upload.mimeTypes` take files. Downloads go through the
   collection's own file access. Payload 4 may store a file under another name, and the plugin
   reports the stored `filename`. See [uploads](./docs/security.md#uploads).
-- A delete runs without human approval. Only the connection's preset and Payload's `delete` access
-  gate it. Collections with `trash` move the document to trash. See
+- A delete runs without human approval. Only the connection's `delete` scope, the config's `access.delete`
+  and Payload's `delete` access gate it. Collections with `trash` move the document to trash. See
   [deletes](./docs/security.md#deletes).
-- Custom tools are trusted code and must apply access control themselves.
+- Custom tools are trusted code and must apply access control themselves. The scope cap reaches
+  only calls that carry the MCP `req` with `overrideAccess: false` on exposed entities.
 
 Open limitations: a filter through a relation into a readable collection ignores that collection's
 row-level `read` rule, rich text is not walked for hidden fields, and `admin.hidden` on a row, tab
@@ -244,7 +275,7 @@ or collapsible does not reach the fields inside it. Details:
 
 ## Documentation
 
-Upgrading from 2.x: [Upgrading to 3.0](./docs/integration.md#upgrading-to-30). From 1.x:
+Upgrading from 2.x, including the 2.1 entity options: [Upgrading to 3.0](./docs/integration.md#upgrading-to-30). From 1.x:
 [Upgrading to 2.0](./docs/integration.md#upgrading-to-20).
 
 - [`docs/concepts.md`](./docs/concepts.md): tool arguments, schema paths and pointers, patching,

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMcpClient, responseText } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { mcpxPlugin } from "../../src/index.js";
+import { createLocalRequest } from "../../src/request.js";
 
 import type { Booted } from "./helpers/payload.js";
 import type { McpxPluginOptions } from "../../src/index.js";
@@ -156,6 +157,35 @@ describe("folder collection", () => {
 		expect(doc[FOLDER_FIELD]).toBe(folderId);
 	});
 
+	it("keeps a read connection from creating folders", async () => {
+		const { payload } = booted;
+		const reader = await seedConnection(payload, { scopes: "read" });
+		const user = await payload.findByID({
+			collection: "users",
+			id: reader.userId,
+			overrideAccess: true,
+		});
+		const req = await createLocalRequest(
+			payload,
+			{ ...user, collection: "users" },
+			{ mcpx: { scopes: new Set(["read"]) } },
+		);
+		const created = await createMcpClient(booted, reader.key).call(
+			"createDocument",
+			{ collection: FOLDERS, locale: "en", data: { name: "Nope" } },
+		);
+
+		expect(created.isError).toBe(true);
+		await expect(
+			payload.create({
+				collection: FOLDERS as never,
+				data: { name: "Nope" },
+				overrideAccess: false,
+				req,
+			}),
+		).rejects.toThrow(/not allowed/);
+	});
+
 	it("hides documentsAndFolders", async () => {
 		const mcp = createMcpClient(booted, key);
 		const results = [
@@ -196,9 +226,9 @@ describe("folder collection at startup", () => {
 	it("refuses delete on the folder collection", async () => {
 		await expect(
 			boot("mcpx-integration-folder-collection-delete", collections(), {
-				[FOLDERS]: { delete: true },
+				[FOLDERS]: { access: { delete: true } },
 			}),
-		).rejects.toThrow(/Remove delete\./);
+		).rejects.toThrow(/Remove access.delete\./);
 	});
 
 	it("refuses Payload's folder collection where no collection uses folders", async () => {

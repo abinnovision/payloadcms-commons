@@ -53,7 +53,7 @@ describe("an agent token at mcpx", () => {
 		await shutdown(booted);
 	});
 
-	it("lists only the tools the agent's capabilities allow", async () => {
+	it("lists only the tools the agent's scopes allow", async () => {
 		const editor = await liveToken(booted, seeded.first.id, 1, EDITOR.slug);
 		const restricted = await liveToken(
 			booted,
@@ -81,6 +81,75 @@ describe("an agent token at mcpx", () => {
 			"getDocument",
 			"findVersions",
 		]);
+	});
+
+	it("keeps each agent to its allowlist", async () => {
+		const editor = await liveToken(booted, seeded.first.id, 4, EDITOR.slug);
+		const restricted = await liveToken(
+			booted,
+			seeded.first.id,
+			5,
+			RESTRICTED.slug,
+		);
+		const reach = async (key: string) => {
+			const { body } = await mcpRpc(booted, key, "tools/call", {
+				name: "listCapabilities",
+				arguments: {},
+			});
+			const text = (body["result"] as ToolResult).content?.[0]?.text ?? "{}";
+			const { collections, globals = [] } = JSON.parse(text) as Partial<
+				Record<"collections" | "globals", { slug: string; write: boolean }[]>
+			>;
+
+			return [...(collections ?? []), ...globals].map(({ slug, write }) => ({
+				slug,
+				write,
+			}));
+		};
+
+		const failed = async (
+			key: string,
+			name: string,
+			args: Record<string, unknown>,
+		) => {
+			const { body } = await mcpRpc(booted, key, "tools/call", {
+				name,
+				arguments: args,
+			});
+
+			return (
+				body["error"] !== undefined ||
+				(body["result"] as { isError?: boolean }).isError === true
+			);
+		};
+
+		expect(await reach(restricted)).toEqual([{ slug: "pages", write: false }]);
+		expect(
+			await failed(restricted, "findDocuments", { collection: "posts" }),
+		).toBe(true);
+		expect(
+			await failed(restricted, "getDocument", { global: "settings" }),
+		).toBe(true);
+		expect(
+			await failed(restricted, "createDocument", {
+				collection: "pages",
+				data: { title: "Nope" },
+			}),
+		).toBe(true);
+
+		expect(await reach(editor)).toEqual([
+			{ slug: "pages", write: true },
+			{ slug: "posts", write: true },
+		]);
+		expect(
+			await failed(editor, "createDocument", {
+				collection: "notes",
+				data: { title: "Nope" },
+			}),
+		).toBe(true);
+		expect(
+			await booted.payload.count({ collection: "notes", overrideAccess: true }),
+		).toEqual({ totalDocs: 0 });
 	});
 
 	it("deletes without approval", async () => {

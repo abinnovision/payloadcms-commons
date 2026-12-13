@@ -16,11 +16,11 @@ import {
 	widen,
 } from "./shared.js";
 import { queryVersions } from "./versions.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { definedProps } from "../guards.js";
 import { jsonResult } from "../result.js";
 
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 
 const DESCRIPTION = `Lists the versions of one document or global, newest first, autosaves included. Returns per version "versionId", "createdAt", "updatedAt", "status", "latest", "autosave" and, where set, "publishedLocale", without the content. Read a version with getDocument "versionId", or compare it with "diffFrom".`;
 
@@ -33,11 +33,11 @@ type StatusShape = {
  * Only an entity with drafts has `_status` on its versions, so a request that
  * reaches none never sees the argument.
  */
-const statusShape = (scope: McpxToolScope): StatusShape => {
+const statusShape = (env: McpxToolEnv): StatusShape => {
 	const { collections, globals } = slugsWhere(
-		scope,
+		env,
 		(entity) => entity.hasDrafts,
-		slugsFor(scope, "versions"),
+		slugsFor(env, "versions"),
 	);
 
 	if (collections.length + globals.length === 0) {
@@ -55,24 +55,24 @@ const statusShape = (scope: McpxToolScope): StatusShape => {
  * Payload's `readVersions`. Only entities that keep Payload versions are
  * reachable.
  */
-export const findVersions = defineMcpxTool({
+export const findVersions = defineBuiltinTool({
 	name: "findVersions",
 	description: DESCRIPTION,
 	annotations: { readOnlyHint: true, openWorldHint: false },
-	isEnabled: (scope) => reaches(scope, "versions"),
-	inputSchema: (scope) => ({
-		...entityShape(scope, "versions"),
-		...idShape(scope, "versions"),
-		...pageShape(scope),
-		...statusShape(scope),
-		...localeShape(scope, {
+	available: (env) => reaches(env, "versions"),
+	inputSchema: (env) => ({
+		...entityShape(env, "versions"),
+		...idShape(env, "versions"),
+		...pageShape(env),
+		...statusShape(env),
+		...localeShape(env, {
 			required: false,
 			description:
 				'Locale whose "status" is reported. Defaults to the default locale.',
 		}),
 	}),
-	handler: async ({ args, scope }) => {
-		const target = resolveDocument(scope, args, "versions");
+	handler: async ({ args, env }) => {
+		const target = resolveDocument(env, args, "versions");
 
 		if (args.status !== undefined && !hasDraftsEnabled(target.config)) {
 			throw new APIError(
@@ -82,8 +82,8 @@ export const findVersions = defineMcpxTool({
 		}
 
 		const result = await queryVersions(
-			scope,
-			{ target, depth: 0, locale: localeOf(scope, args.locale) },
+			env,
+			{ target, depth: 0, locale: localeOf(env, args.locale) },
 			{
 				limit: args.limit ?? 10,
 				...definedProps({ page: args.page, status: args.status }),

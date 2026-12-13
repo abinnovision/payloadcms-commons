@@ -478,7 +478,7 @@ export interface EntitySchema {
  * Looks up the sanitized config for a collection or global as an
  * {@link EntitySchema}. Throws on an unknown slug instead of returning
  * undefined: a reference reaching here was already checked against the
- * connection's capabilities, so a miss means the config changed underneath it.
+ * connection's scopes, so a miss means the config changed underneath it.
  */
 export const schemaOf = (
 	config: SanitizedConfig,

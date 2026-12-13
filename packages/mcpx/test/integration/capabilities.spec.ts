@@ -2,10 +2,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
+import { reachAccess } from "../fixtures/config.js";
 
 import type { Booted } from "./helpers/payload.js";
 
 const CACHE_KEY = "mcpx-integration-capabilities";
+
+const TAGS_ONLY = "tags-only@capabilities.test";
+
+// The tags-only key reads tags alone.
+const reach = reachAccess({ [TAGS_ONLY]: { tags: ["read"] } });
 
 const BUILTIN = [
 	"listCapabilities",
@@ -35,18 +41,21 @@ describe("capabilities", () => {
 			key: CACHE_KEY,
 			plugin: {
 				collections: {
-					pages: { publish: false },
-					posts: { publish: false },
-					tags: { write: false },
+					pages: { access: { ...reach("pages"), publish: false } },
+					posts: { access: { ...reach("posts"), publish: false } },
+					tags: { access: { update: false } },
 				},
 			},
 		});
 		keys.full = (await seedConnection(booted.payload)).key;
 		keys.readOnly = (
-			await seedConnection(booted.payload, { preset: "read" })
+			await seedConnection(booted.payload, { scopes: "read" })
 		).key;
 		keys.tagsOnly = (
-			await seedConnection(booted.payload, { preset: "tags-only" })
+			await seedConnection(booted.payload, {
+				scopes: "read",
+				user: { email: TAGS_ONLY },
+			})
 		).key;
 	});
 
@@ -57,7 +66,7 @@ describe("capabilities", () => {
 	it("lists every builtin tool plus the enabled custom tool for a full key", async () => {
 		const names = await createMcpClient(booted, keys.full).names();
 
-		expect(names).toEqual([...BUILTIN, "echo", "whichCollection"]);
+		expect(names).toEqual([...BUILTIN, "echo"]);
 	});
 
 	it("hides the write tools and the custom tool from a read-only key", async () => {
@@ -115,7 +124,7 @@ describe("capabilities", () => {
 			default: "en",
 		});
 		expect(full.data["limits"]).toEqual({ maxLimit: 25, maxDepth: 1 });
-		expect(full.data["tools"]).toEqual(["echo", "whichCollection"]);
+		expect(full.data["tools"]).toEqual(["echo"]);
 
 		expect(readOnly.data["tools"]).toEqual([]);
 		expect(readOnly.data["collections"]).toEqual([

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { collectActions } from "./collect.js";
 import { actionRequest, actionResult, validateActionArgs } from "./invoke.js";
-import { entity } from "../../test/builders/scope.js";
+import { entity } from "../../test/builders/env.js";
 import { parseResult } from "../result.js";
 
 import type { McpxAction } from "../action.js";
@@ -62,7 +62,7 @@ const payload = { config: { localization: { localeCodes: ["en", "de"] } } };
 const custom = () => ({
 	payload,
 	user: { id: 1, collection: "users" },
-	context: { mcpx: { capabilities: {} } },
+	context: { mcpx: { scopes: new Set<string>() } },
 	data: { original: true },
 	query: { original: true },
 	routeParams: { original: true },

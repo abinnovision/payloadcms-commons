@@ -3,11 +3,26 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { section } from "../builders/blocks.js";
+import { reachAccess } from "../fixtures/config.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
 
 const CACHE_KEY = "mcpx-integration-versions";
+
+const WRITES = ["read", "create", "update"];
+
+// What each key reaches, keyed by the email of its user.
+const reach = reachAccess({
+	"editor@versions.test": {
+		pages: WRITES,
+		snippets: WRITES,
+		"site-settings": WRITES,
+	},
+	"posts-only@versions.test": { posts: ["read"] },
+	"tags-only@versions.test": { tags: ["read"] },
+	"snippets-only@versions.test": { snippets: ["read"] },
+});
 
 interface Version {
 	versionId: number | string;
@@ -31,53 +46,37 @@ describe("version history", () => {
 			key: CACHE_KEY,
 			plugin: {
 				collections: {
-					pages: true,
-					posts: { write: false },
-					tags: { write: false },
-					snippets: true,
+					pages: { access: reach("pages") },
+					posts: { access: { ...reach("posts", ["read"]), update: false } },
+					tags: { access: { ...reach("tags", ["read"]), update: false } },
+					snippets: { access: reach("snippets") },
 				},
 				globals: {
-					"site-settings": true,
-				},
-				presets: {
-					editor: {
-						label: "Editor",
-						capabilities: {
-							collections: {
-								pages: { read: true, write: true, publish: true },
-								snippets: { read: true, write: true },
-							},
-							globals: {
-								"site-settings": { read: true, write: true, publish: true },
-							},
-						},
-					},
-					"posts-only": {
-						label: "Posts only",
-						capabilities: { collections: { posts: { read: true } } },
-					},
-					"tags-only": {
-						label: "Tags only",
-						capabilities: { collections: { tags: { read: true } } },
-					},
-					"snippets-only": {
-						label: "Snippets only",
-						capabilities: { collections: { snippets: { read: true } } },
+					"site-settings": {
+						access: reach("site-settings", ["read", "update"]),
 					},
 				},
 			},
 		});
 
-		const clientOn = async (preset: string): Promise<McpClient> =>
+		const clientOn = async (
+			scopes: string,
+			label: string,
+		): Promise<McpClient> =>
 			createMcpClient(
 				booted,
-				(await seedConnection(booted.payload, { preset })).key,
+				(
+					await seedConnection(booted.payload, {
+						scopes,
+						user: { email: `${label}@versions.test` },
+					})
+				).key,
 			);
 
-		editor = await clientOn("editor");
-		postsOnly = await clientOn("posts-only");
-		tagsOnly = await clientOn("tags-only");
-		snippetsOnly = await clientOn("snippets-only");
+		editor = await clientOn("publish delete", "editor");
+		postsOnly = await clientOn("read", "posts-only");
+		tagsOnly = await clientOn("read", "tags-only");
+		snippetsOnly = await clientOn("read", "snippets-only");
 
 		const created = await editor.call("createDocument", {
 			collection: "pages",

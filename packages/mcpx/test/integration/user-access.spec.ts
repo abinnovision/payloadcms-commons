@@ -30,13 +30,13 @@ describe("keys of users with different read access", () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
 			collections: [diaries],
-			plugin: { collections: { diaries: { write: false } } },
+			plugin: { collections: { diaries: { access: { update: false } } } },
 		});
 
 		const seed = async (name: string): Promise<Seeded> => {
 			const { payload } = booted;
 			const { userId, key } = await seedConnection(payload, {
-				preset: "read",
+				scopes: "read",
 				user: { email: `${name}@example.com`, password: "diary-secret" },
 			});
 			const title = `${name}'s private diary`;

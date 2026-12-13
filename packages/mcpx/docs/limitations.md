@@ -7,7 +7,7 @@
 | Unpublishing                             | Taking content offline stays a human action in the admin panel.                                                                                                                                                               |
 | Approving deletes                        | There is no approval step: a connection granted `delete` deletes directly, see [security.md](./security.md#deletes). The draft guard does not cover deletes.                                                                  |
 | Emptying the trash                       | `deleteDocument` moves a document of a collection with `trash` to trash and refuses one already there. Emptying the trash stays a human action.                                                                               |
-| Deleting globals                         | A global is a singleton. `delete` is refused on a global at startup.                                                                                                                                                          |
+| Deleting globals                         | A global is a singleton. `access.delete` is refused on a global at startup.                                                                                                                                                   |
 | Version history follows read             | Offered wherever the entity keeps Payload `versions` and the connection may read it. Old versions follow `access.readVersions`, which the plugin does not reimplement; see [security.md](./security.md#version-history).      |
 | Old versions on Payload 4                | Payload 4 defaults `readVersions` to the collection's `read` access. Under a filtered `read`, old versions are not listed, read or diffed unless `readVersions` allows them.                                                  |
 | Upload names on Payload 4                | Payload 4 can store an upload under another name than the one sent. The plugin reports the stored `filename`, so read it from the result.                                                                                     |
@@ -16,7 +16,7 @@
 | Uploads from a URL or to storage         | The file is sent to the plugin's upload endpoint and buffered, up to 25 MB.                                                                                                                                                   |
 | Addressing rich text `upload` nodes      | Their fields depend on the collection the node points at.                                                                                                                                                                     |
 | Exposing auth collections                | Their documents carry credentials. Refused at startup, read included.                                                                                                                                                         |
-| Live `write` with `localizeStatus`       | Publishing would cover one locale while reporting success, and `_status` would become a per-locale object. Refused at startup unless `publish: false` or `write: false`.                                                      |
+| Live `write` with `localizeStatus`       | Publishing would cover one locale while reporting success, and `_status` would become a per-locale object. Refused at startup unless `access.publish` or `access.update` is `false`.                                          |
 | Sessions and streaming                   | The endpoint is stateless and answers every request with JSON. `GET` and `DELETE` answer 405.                                                                                                                                 |
 
 ## Known gaps
@@ -78,4 +78,4 @@ Actions are covered in [actions.md](./actions.md). They run under the draft guar
   shows up only after the cache expires and the refresh completes.
 - The tool list is shared by all users, so an upstream that lists different tools per user is
   not supported.
-- Upstream annotations are hints for the client and do not affect presets.
+- Upstream annotations are hints for the client and do not affect `access`.

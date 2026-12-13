@@ -1,3 +1,5 @@
+import { Forbidden } from "payload";
+
 import {
 	blockerFields,
 	collectLocaleBlockers,
@@ -17,14 +19,16 @@ import {
 	reaches,
 	entityShape,
 } from "./shared.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { allowsDocument } from "../access.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { isPlainObject, propOf } from "../guards.js";
 import { errorResult, jsonResult } from "../result.js";
+import { hasScope } from "../scopes.js";
 import { withPublishIntent } from "../write/publish-intent.js";
 import { withTransaction } from "../write/transaction.js";
 
 import type { DocumentRef } from "../entity.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 
 const DESCRIPTION = `Makes the current draft of one document or global public. Without "locale", and on a first publish, it covers every locale and is refused while any locale has publish blockers. With "locale" on a published document, only that locale is published and checked; other locales of localized fields stay as last published, and "otherLocaleBlockers" lists what they still lack. Call validateDocument first. "publishedLocales" lists what went live. There is no unpublish. The response links the document with "adminUrl" and "previewUrl".`;
 
@@ -37,20 +41,20 @@ const ALL_LOCALES_REFUSED = `Nothing was published, because some locales have pu
  * Payload 4 keeps one per locale where the entity has localized fields.
  */
 const wasPublished = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	target: DocumentRef,
 ): Promise<boolean> => {
-	const { payload } = scope.req;
+	const { payload } = env.req;
 	const shared = {
 		depth: 0,
 		draft: false,
 		locale: "all",
 		overrideAccess: true,
-		req: scope.req,
+		req: env.req,
 		select: { _status: true as const },
 	};
 
-	const doc = await withRequestLocale(scope.req, async () =>
+	const doc = await withRequestLocale(env.req, async () =>
 		target.kind === "collection"
 			? await payload.findByID({
 					...shared,
@@ -70,31 +74,41 @@ const wasPublished = async (
 
 /**
  * Publishes a draft. Available where the config exposes `publish` on an entity
- * with drafts and the connection has both the `write` and `publish` capabilities.
+ * with drafts and the connection has the `publish` scope.
  */
-export const publishDocument = defineMcpxTool({
+export const publishDocument = defineBuiltinTool({
 	name: "publishDocument",
 	description: DESCRIPTION,
 	annotations: { destructiveHint: true, openWorldHint: false },
-	isEnabled: (scope) => reaches(scope, "publish"),
-	inputSchema: (scope) => ({
-		...entityShape(scope, "publish"),
-		...idShape(scope, "publish"),
-		...localeShape(scope, { required: false }),
+	available: (env) => reaches(env, "publish"),
+	inputSchema: (env) => ({
+		...entityShape(env, "publish"),
+		...idShape(env, "publish"),
+		...localeShape(env, { required: false }),
 		...expectedUpdatedAtShape,
 	}),
-	handler: async ({ args, scope }) => {
-		const target = resolveDocument(scope, args, "publish");
+	handler: async ({ args, env }) => {
+		const target = resolveDocument(env, args, "publish");
 		/*
 		 * Explicit, because Payload's local API assigns `req.locale` in place: a
 		 * preceding patchDocument leaves its locale on the shared request, and an
 		 * argument-free publish would otherwise inherit it.
 		 */
-		const locale = localeOf(scope, args.locale);
-		const { localization } = scope;
+		const locale = localeOf(env, args.locale);
+		const { localization } = env;
 
-		return await withTransaction(scope.req, async () => {
-			const doc = await readDraft(scope, { target, locale });
+		if (!hasScope(env.req, "publish")) {
+			return errorResult(
+				`This connection may not publish in "${target.slug}". Reconnect with the Publish level.`,
+			);
+		}
+
+		if (!(await allowsDocument(env.req, target, "publish"))) {
+			throw new Forbidden(env.req.t);
+		}
+
+		return await withTransaction(env.req, async () => {
+			const doc = await readDraft(env, { target, locale });
 			const stale = staleReadResult(
 				doc,
 				args.expectedUpdatedAt,
@@ -111,14 +125,14 @@ export const publishDocument = defineMcpxTool({
 			 * refuse the same drafts.
 			 */
 			const firstPublish =
-				localization !== null && !(await wasPublished(scope, target));
+				localization !== null && !(await wasPublished(env, target));
 			const everyLocale =
 				localization && (args.locale === undefined || firstPublish)
 					? localization.locales
 					: undefined;
 
 			if (everyLocale) {
-				const check = await collectLocaleBlockers(scope, target, everyLocale);
+				const check = await collectLocaleBlockers(env, target, everyLocale);
 
 				if (check.blockers.length > 0 || check.unavailable) {
 					return errorResult(
@@ -133,7 +147,7 @@ export const publishDocument = defineMcpxTool({
 			 * `_status`. Neither goes through `buildWriteData`, which strips
 			 * reserved fields and would leave nothing.
 			 */
-			await updateTarget(scope, target, {
+			await updateTarget(env, target, {
 				data: withPublishIntent({}),
 				draft: false,
 				locale,
@@ -142,14 +156,14 @@ export const publishDocument = defineMcpxTool({
 					: { publishSpecificLocale: args.locale }),
 			});
 
-			const saved = await readDraft(scope, {
+			const saved = await readDraft(env, {
 				target,
 				locale,
 				privileged: true,
 			});
 			const summary = {
 				...documentSummary(target, saved),
-				...(await documentLinks(scope.req, { target, doc: saved, locale })),
+				...(await documentLinks(env.req, { target, doc: saved, locale })),
 			};
 
 			if (everyLocale) {
@@ -161,7 +175,7 @@ export const publishDocument = defineMcpxTool({
 			 * and never turns it into a failure.
 			 */
 			const others = await collectLocaleBlockers(
-				scope,
+				env,
 				target,
 				localization?.locales.filter((entry) => entry !== locale) ?? [],
 			);

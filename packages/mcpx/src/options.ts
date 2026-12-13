@@ -1,17 +1,17 @@
 import { InvalidConfiguration } from "payload";
 import { hasDraftsEnabled, hasLocalizeStatusEnabled } from "payload/shared";
 
-import { BUILTIN_PRESETS } from "./capabilities.js";
 import { isPlainObject } from "./guards.js";
+import { BUILTIN_SCOPES, SCOPE_NAME_PATTERN } from "./scopes.js";
 import { mcpxUserCollection } from "./user-collection.js";
 import { MCPX_VERSION } from "./version.js";
 
 import type { McpxAction } from "./action.js";
 import type {
 	McpxAnyTool,
+	McpxCollectionAccess,
 	McpxExposedEntity,
 	McpxPluginOptions,
-	McpxPreset,
 } from "./types.js";
 import type {
 	CollectionConfig,
@@ -30,7 +30,6 @@ const DEFAULT_FOLDERS_SLUG = "payload-folders";
 const DEFAULT_MAX_LIMIT = 25;
 const DEFAULT_MAX_DEPTH = 1;
 const TOOL_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9]*$/;
-const PRESET_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 
 /**
  * The plugin options after validation and defaulting, the only shape the rest
@@ -46,9 +45,9 @@ export interface NormalizedOptions {
 	 */
 	userCollection: string;
 	/**
-	 * The app presets, without the built-in ones.
+	 * The app scopes, without the built-in ones.
 	 */
-	presets: Record<string, McpxPreset>;
+	scopes: Record<string, { label: string }>;
 	endpointPath: string;
 	limits: { maxLimit: number; maxDepth: number };
 	tools: McpxAnyTool[];
@@ -89,16 +88,6 @@ const fail = (message: string): never => {
 	throw new InvalidConfiguration(`[payloadcms-mcpx] ${message}`);
 };
 
-/**
- * The same transform the stock MCP plugin uses to derive field names.
- */
-export const toCamelCase = (value: string): string =>
-	value
-		.replace(/[-_\s]+(.)?/g, (_, char: string | undefined) =>
-			char ? char.toUpperCase() : "",
-		)
-		.replace(/^(.)/, (_, char: string) => char.toLowerCase());
-
 /*
  * Auth collections carry credentials: `useAPIKey` stores a key that decrypts on
  * read, and email or lockout state is PII either way. Refused for read too.
@@ -125,36 +114,19 @@ const assertExposable = (
 	}
 };
 
-const OPTION_NAMES = ["read", "write", "publish", "delete"] as const;
+const ACCESS_NAMES = [
+	"read",
+	"create",
+	"update",
+	"publish",
+	"delete",
+] as const satisfies (keyof McpxCollectionAccess)[];
 
-// Globals cannot be deleted.
-const GLOBAL_OPTION_NAMES = ["read", "write", "publish"] as const;
+// A global is a singleton: nothing creates or deletes one.
+const GLOBAL_ACCESS_NAMES = ["read", "update", "publish"] as const;
 
-const REMOVED_WRITE_MODES: Record<string, string> = {
-	draft: "Use { publish: false } instead.",
-	live: "Writes are on by default, so remove it.",
-};
-
-// Checked at runtime too: a truthy string would otherwise count as opted in.
-const readFlag = (
-	kind: EntityKind,
-	slug: string,
-	name: string,
-	value: unknown,
-): boolean | undefined => {
-	if (value === undefined || typeof value === "boolean") {
-		return value;
-	}
-
-	const moved =
-		name === "write" && typeof value === "string"
-			? REMOVED_WRITE_MODES[value]
-			: undefined;
-
-	return fail(
-		`${kind} "${slug}" has ${name}: ${JSON.stringify(value)}. ${moved ?? "Use true or false."}`,
-	);
-};
+// The 2.1.0 entity flags, refused with the access that replaces them.
+const REMOVED_FLAGS = ["read", "write", "publish", "delete"];
 
 // Payload 4 has no `experimental` option.
 const localizesStatus = (
@@ -185,51 +157,23 @@ const assertWritable = (
 ): void => {
 	if (publish && localizesStatus(root, config)) {
 		fail(
-			`${kind} "${config.slug}" has versions.drafts.localizeStatus enabled, which live writes do not support yet. Set publish: false or write: false.`,
+			`${kind} "${config.slug}" has versions.drafts.localizeStatus enabled, which live writes do not support yet. Set access: { publish: false } or access: { update: false }.`,
 		);
 	}
 };
 
-const normalizeDelete = (
-	kind: EntityKind,
-	config: CollectionConfig | GlobalConfig,
-	value: unknown,
-): Pick<McpxExposedEntity, "delete"> => {
-	if (value === "unattended") {
-		fail(
-			`${kind} "${config.slug}" has delete: "unattended", which was removed in 3.0. Use delete: true.`,
-		);
-	}
+// Declared and not `false`: the value can grant something.
+const declared = (value: unknown): boolean =>
+	value !== undefined && value !== false;
 
-	return { delete: readFlag(kind, config.slug, "delete", value) ?? false };
-};
-
-/*
- * The config only takes capabilities away: read, write and publish default to
- * everything the entity supports, and a publish that is defaulted but
- * unsupported is derived off rather than refused. Delete is the exception and
- * defaults to off. Version history follows read where the entity keeps
- * Payload versions. The entity value is checked at runtime: only `true` or an
- * object of the known options exposes it, so a typo or a falsy value never
- * widens access.
- */
-const normalizeCapabilities = (
+// The `access` of an entity value, checked at runtime: only `true` or an object with `access` exposes it, so a typo never widens access.
+const readAccess = (
 	kind: EntityKind,
-	config: CollectionConfig | GlobalConfig,
+	slug: string,
 	raw: unknown,
-): Pick<
-	McpxExposedEntity,
-	| "delete"
-	| "hasDrafts"
-	| "hasVersions"
-	| "liveWrite"
-	| "publish"
-	| "read"
-	| "write"
-> => {
-	const { slug } = config;
+): McpxCollectionAccess => {
 	const names: readonly string[] =
-		kind === "Global" ? GLOBAL_OPTION_NAMES : OPTION_NAMES;
+		kind === "Global" ? GLOBAL_ACCESS_NAMES : ACCESS_NAMES;
 
 	if (raw === false) {
 		fail(
@@ -239,68 +183,112 @@ const normalizeCapabilities = (
 
 	if (raw !== true && !isPlainObject(raw)) {
 		fail(
-			`${kind} "${slug}" has ${JSON.stringify(raw)}. Use true or an object of ${names.join(", ")}.`,
+			`${kind} "${slug}" has ${JSON.stringify(raw)}. Use true or { access: { ... } }.`,
 		);
 	}
 
 	const settings: Record<string, unknown> = isPlainObject(raw) ? raw : {};
-	const unknownKey = Object.keys(settings).find((key) => !names.includes(key));
 
-	if (unknownKey !== undefined) {
-		fail(
-			`${kind} "${slug}" has the unknown option "${unknownKey}". The options are ${names.join(", ")}.`,
-		);
+	for (const key of Object.keys(settings)) {
+		if (REMOVED_FLAGS.includes(key)) {
+			fail(
+				`${kind} "${slug}" has the option "${key}", which was removed. Use access: { update: false } instead of write: false, access: { publish: false } instead of publish: false, access: { delete: true } instead of delete: true.`,
+			);
+		}
+
+		if (key !== "access") {
+			fail(
+				`${kind} "${slug}" has the unknown option "${key}". The only option is access.`,
+			);
+		}
 	}
 
-	const flag = (name: (typeof OPTION_NAMES)[number]): boolean | undefined =>
-		readFlag(kind, slug, name, settings[name]);
-	const read = flag("read") ?? true;
-	// Writing needs reading, so a write that is defaulted follows read.
-	const write = flag("write") ?? read;
-	const publish = flag("publish");
+	const given = settings["access"] ?? {};
+
+	if (!isPlainObject(given)) {
+		return fail(`${kind} "${slug}" has access that is not an object.`);
+	}
+
+	for (const [name, value] of Object.entries(given)) {
+		if (!names.includes(name)) {
+			fail(
+				`${kind} "${slug}" has the unknown access "${name}". The operations are ${names.join(", ")}.`,
+			);
+		}
+
+		if (typeof value !== "boolean" && typeof value !== "function") {
+			fail(
+				`${kind} "${slug}" has access.${name}: ${JSON.stringify(value)}. Use a boolean or an access function.`,
+			);
+		}
+	}
+
+	return given;
+};
+
+/*
+ * The config names the exposed entities and narrows what MCP requests may do
+ * there; the scopes cap it per connection. Every operation defaults to what
+ * the scopes allow, except delete, which defaults to off, and create, which
+ * follows an `update: false`.
+ */
+const normalizeAccess = (
+	kind: EntityKind,
+	config: CollectionConfig | GlobalConfig,
+	raw: unknown,
+): Pick<
+	McpxExposedEntity,
+	| "access"
+	| "delete"
+	| "hasDrafts"
+	| "hasVersions"
+	| "liveWrite"
+	| "publish"
+	| "read"
+	| "write"
+> => {
+	const { slug } = config;
+	const access = readAccess(kind, slug, raw);
 	const hasDrafts = hasDraftsEnabled(config);
 
-	if (publish === false && write && !hasDrafts) {
+	if (access.publish !== undefined && !hasDrafts) {
 		fail(
-			`${kind} "${slug}" has no drafts, so every write goes live. Set write: false or remove publish: false.`,
+			`${kind} "${slug}" has access.publish but no drafts, so there is nothing to publish.`,
 		);
 	}
 
-	if (publish === true && !hasDrafts) {
+	if (
+		access.read === false &&
+		(["create", "update", "delete"] as const).some((name) =>
+			declared(access[name]),
+		)
+	) {
 		fail(
-			`${kind} "${slug}" has no drafts, so there is nothing to publish. Enable versions.drafts or remove publish: true.`,
+			`${kind} "${slug}" has access.read: false but create, update or delete on. They need read.`,
 		);
 	}
 
-	if (!read && (flag("write") === true || publish === true)) {
-		fail(
-			`${kind} "${slug}" has read: false but write or publish on. Writing and publishing need read.`,
-		);
-	}
-
-	if (publish === true && !write) {
-		fail(
-			`${kind} "${slug}" has publish: true but write: false. Publishing follows write.`,
-		);
-	}
-
-	const deleting = normalizeDelete(kind, config, settings["delete"]);
-
-	if (!read && deleting.delete) {
-		fail(
-			`${kind} "${slug}" has read: false but delete on. Deleting needs read.`,
-		);
-	}
+	const read = access.read ?? true;
+	const update = access.update ?? read !== false;
+	const filled: Required<McpxCollectionAccess> = {
+		read,
+		create: kind === "Global" ? false : (access.create ?? update !== false),
+		update,
+		publish: access.publish ?? true,
+		delete: kind === "Global" ? false : (access.delete ?? false),
+	};
+	const write = filled.update !== false;
 
 	return {
-		read,
+		access: filled,
+		read: read !== false,
 		write,
 		// Without drafts there is nothing to publish and every write goes live.
-		publish: write && publish !== false && hasDrafts,
+		publish: write && filled.publish !== false && hasDrafts,
 		liveWrite: write && !hasDrafts,
 		hasDrafts,
-		hasVersions: read && Boolean(config.versions),
-		...deleting,
+		hasVersions: read !== false && Boolean(config.versions),
+		delete: filled.delete !== false,
 	};
 };
 
@@ -318,10 +306,6 @@ const foldersSlugOf = (config: Config): string | undefined => {
 		: (folders?.slug ?? DEFAULT_FOLDERS_SLUG);
 };
 
-/*
- * `notes` is passed in default exposure, where a capability field name taken
- * twice skips the entity with a note instead of failing.
- */
 const normalizeEntities = (
 	kind: EntityKind,
 	root: Config,
@@ -329,11 +313,7 @@ const normalizeEntities = (
 	entries: Record<string, unknown>,
 	pluginSlugs: string[],
 	foldersSlug?: string,
-	notes?: string[],
 ): McpxExposedEntity[] => {
-	// A global and a collection may share a camelCase name: separate capability groups.
-	const fieldNames = new Set<string>();
-
 	return Object.entries(entries).flatMap(([slug, raw]): McpxExposedEntity[] => {
 		if (raw === undefined) {
 			return [];
@@ -359,14 +339,13 @@ const normalizeEntities = (
 
 		const normalized: McpxExposedEntity = {
 			slug,
-			...normalizeCapabilities(kind, config, raw),
+			...normalizeAccess(kind, config, raw),
 			isUpload: "upload" in config && Boolean(config.upload),
-			fieldName: toCamelCase(slug),
 		};
 
 		if (slug === foldersSlug && normalized.delete) {
 			fail(
-				`Collection "${slug}" holds folders, whose deletes also delete their subfolders with full access. Remove delete.`,
+				`Collection "${slug}" holds folders, whose deletes also delete their subfolders with full access. Remove access.delete.`,
 			);
 		}
 
@@ -379,22 +358,6 @@ const normalizeEntities = (
 
 			assertWritable(kind, root, config, normalized.publish);
 		}
-
-		if (fieldNames.has(normalized.fieldName) && notes) {
-			notes.push(
-				`${kind} "${slug}" is not exposed: its capability field "${normalized.fieldName}" is taken by another ${kind.toLowerCase()}.`,
-			);
-
-			return [];
-		}
-
-		if (fieldNames.has(normalized.fieldName)) {
-			fail(
-				`${kind} "${slug}" maps to capability field "${normalized.fieldName}", which another exposed ${kind.toLowerCase()} already uses.`,
-			);
-		}
-
-		fieldNames.add(normalized.fieldName);
 
 		return [normalized];
 	});
@@ -433,7 +396,7 @@ const defaultEntries = (
 						`${kind} "${config.slug}" has timestamps disabled, which write tools need, so it is exposed read-only.`,
 					);
 
-					return [config.slug, { write: false }];
+					return [config.slug, { access: { update: false } }];
 				}
 
 				if (localizesStatus(root, config)) {
@@ -441,7 +404,7 @@ const defaultEntries = (
 						`${kind} "${config.slug}" has versions.drafts.localizeStatus enabled, so it is exposed without publishing.`,
 					);
 
-					return [config.slug, { publish: false }];
+					return [config.slug, { access: { publish: false } }];
 				}
 
 				return [config.slug, {}];
@@ -508,7 +471,7 @@ export const reconcileOptions = (
 			collection.hierarchy
 		) {
 			fail(
-				`Collection "${slug}" is a folder or tag collection, whose deletes also delete their children with full access. Remove delete.`,
+				`Collection "${slug}" is a folder or tag collection, whose deletes also delete their children with full access. Remove access.delete.`,
 			);
 		}
 
@@ -595,35 +558,34 @@ const normalizeOAuth = (
 			};
 };
 
-const normalizePresets = (raw: unknown): Record<string, McpxPreset> => {
+const normalizeScopes = (raw: unknown): Record<string, { label: string }> => {
 	if (raw === undefined) {
 		return {};
 	}
 
 	if (!isPlainObject(raw)) {
-		return fail("presets must be an object keyed by preset name.");
+		return fail("scopes must be an object keyed by scope name.");
 	}
 
-	for (const [name, preset] of Object.entries(raw)) {
-		if (!PRESET_NAME_PATTERN.test(name)) {
-			fail(`Preset name "${name}" must match ${String(PRESET_NAME_PATTERN)}.`);
+	for (const [name, scope] of Object.entries(raw)) {
+		if (BUILTIN_SCOPES.some((builtin) => builtin === name)) {
+			fail(`Scope "${name}" is built in and cannot be declared.`);
 		}
 
-		if (BUILTIN_PRESETS.some((builtin) => builtin === name)) {
-			fail(`Preset name "${name}" is reserved for a built-in preset.`);
+		if (!SCOPE_NAME_PATTERN.test(name)) {
+			fail(`Scope name "${name}" must match ${SCOPE_NAME_PATTERN.source}.`);
 		}
 
 		if (
-			!isPlainObject(preset) ||
-			typeof preset["label"] !== "string" ||
-			preset["label"] === "" ||
-			!isPlainObject(preset["capabilities"])
+			!isPlainObject(scope) ||
+			typeof scope["label"] !== "string" ||
+			scope["label"] === ""
 		) {
-			fail(`Preset "${name}" needs a label and a capabilities object.`);
+			fail(`Scope "${name}" needs a label.`);
 		}
 	}
 
-	return raw as Record<string, McpxPreset>;
+	return raw as Record<string, { label: string }>;
 };
 
 const REMOVED_OPTIONS: Record<string, string> = {
@@ -634,6 +596,67 @@ const REMOVED_OPTIONS: Record<string, string> = {
 	apiKeys:
 		"The apiKeys option was removed in 3.0; new clients use Payload API keys (auth.useAPIKey on the admin user collection) or OAuth.",
 	auth: "The auth option was removed in 3.0; authenticate in a Payload auth strategy that returns withMcpxAuth(user, ...).",
+};
+
+const TOOL_OPERATIONS: readonly unknown[] = [
+	"read",
+	"create",
+	"update",
+	"delete",
+];
+
+// Exactly one of `access`, or `collection` and `requires`, on an exposed collection.
+const assertToolAccess = (
+	tool: McpxAnyTool,
+	collections: readonly { slug: string }[],
+): void => {
+	// Read loosely: plain JavaScript configs reach here unchecked.
+	const { access, collection, requires } = tool as unknown as Record<
+		string,
+		unknown
+	>;
+	const label = `Tool "${tool.name}"`;
+
+	if ("isEnabled" in tool) {
+		fail(
+			`${label} has isEnabled, which was removed. Use access: ({ req }) => ..., or collection and requires.`,
+		);
+	}
+
+	if (
+		access !== undefined &&
+		(collection !== undefined || requires !== undefined)
+	) {
+		fail(`${label} declares access and collection. Use one of them.`);
+	}
+
+	if (
+		access === undefined &&
+		(collection === undefined || requires === undefined)
+	) {
+		fail(
+			`${label} needs access, or collection and requires. Standalone tools must declare access, e.g. access: ({ req }) => hasScope(req, "reports").`,
+		);
+	}
+
+	if (access !== undefined && typeof access !== "function") {
+		fail(`${label} has access that is not a function.`);
+	}
+
+	if (requires !== undefined && !TOOL_OPERATIONS.includes(requires)) {
+		fail(
+			`${label} has requires: ${JSON.stringify(requires)}. Use "read", "create", "update" or "delete".`,
+		);
+	}
+
+	if (
+		collection !== undefined &&
+		!collections.some((entity) => entity.slug === collection)
+	) {
+		fail(
+			`${label} is bound to ${JSON.stringify(collection)}, which mcpx does not expose.`,
+		);
+	}
 };
 
 const assertTools = (
@@ -710,7 +733,6 @@ export const normalizeOptions = (
 
 	const exposeAll = options.collections === undefined;
 	const exposureNotes: string[] = [];
-	const notes = exposeAll ? exposureNotes : undefined;
 	const collections = normalizeEntities(
 		"Collection",
 		config,
@@ -725,8 +747,11 @@ export const normalizeOptions = (
 			),
 		pluginSlugs,
 		foldersSlugOf(config),
-		notes,
 	);
+	for (const tool of tools) {
+		assertToolAccess(tool, collections);
+	}
+
 	const globalEntries =
 		options.globals ??
 		(exposeAll
@@ -747,11 +772,9 @@ export const normalizeOptions = (
 			bySlug(config.globals ?? []),
 			globalEntries,
 			pluginSlugs,
-			undefined,
-			notes,
 		),
 		userCollection,
-		presets: normalizePresets(options.presets),
+		scopes: normalizeScopes(options.scopes),
 		endpointPath: options.endpoint?.path ?? DEFAULT_ENDPOINT_PATH,
 		limits: normalizeLimits(options.limits),
 		tools,

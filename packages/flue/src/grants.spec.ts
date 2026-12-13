@@ -8,30 +8,15 @@ import type { FlueAgentConfig } from "./types.js";
 import type { mcpxExposureOf } from "@abinnovision/payloadcms-mcpx";
 
 type Exposure = ReturnType<typeof mcpxExposureOf>;
-type Entity = Exposure["collections"][number];
-
-const entity = (slug: string, operations: Partial<Entity>): Entity => ({
-	slug,
-	read: true,
-	write: false,
-	publish: false,
-	delete: false,
-	hasDrafts: false,
-	hasVersions: false,
-	liveWrite: false,
-	isUpload: false,
-	fieldName: slug,
-	...operations,
-});
-
-// What mcpx exposes in the fixture config: pages with drafts, posts with delete.
+// What mcpx exposes in the fixture config: pages with drafts, posts without.
 const EXPOSURE: Exposure = {
 	collections: [
-		entity("pages", { write: true, publish: true, hasDrafts: true }),
-		entity("posts", { write: true, delete: true }),
+		{ slug: "pages", drafts: true },
+		{ slug: "posts", drafts: false },
 	],
 	globals: [],
 	tools: [],
+	scopes: ["read", "write", "publish", "delete"],
 };
 
 describe("validateGrants", () => {
@@ -61,24 +46,26 @@ describe("validateGrants", () => {
 	});
 
 	it("accepts an agent taking files of a collection mcpx exposes", () => {
-		expect(
-			validate(
-				{
-					...RESTRICTED,
-					files: true,
-					capabilities: { collections: { pages: { read: true } } },
-				},
-				files("pages"),
-			),
-		).toEqual([]);
+		expect(validate({ ...RESTRICTED, files: true }, files("pages"))).toEqual(
+			[],
+		);
 	});
 
 	it("refuses an agent taking files when mcpx does not expose the collection", () => {
 		expect(() =>
 			validate({ ...RESTRICTED, files: true }, files("uploads")),
 		).toThrow(
-			/Agent "restricted" takes files, but mcpx does not expose "uploads"\. Add "uploads": \{\} to mcpxPlugin\(\{ collections \}\) so agents with files can read it\./,
+			/Agent "restricted" takes files, but mcpx does not expose "uploads"\. Add "uploads": \{ access: \{ update: false \} \} to mcpxPlugin\(\{ collections \}\) so agents with files can read it\./,
 		);
+	});
+
+	it("refuses an agent taking files without a scope that grants read", () => {
+		expect(() =>
+			validate(
+				{ slug: "filer", files: true, scopes: ["reports"] },
+				files("pages"),
+			),
+		).toThrow(/Agent "filer" takes files, so its scopes need "read"/);
 	});
 
 	it("accepts the fixture agents without warnings", () => {
@@ -86,24 +73,19 @@ describe("validateGrants", () => {
 		expect(validate(RESTRICTED)).toEqual([]);
 	});
 
-	it("refuses an operation mcpx does not expose", () => {
-		expect(() =>
-			validate({
-				slug: "editor",
-				capabilities: {
-					collections: { posts: { read: true, write: true, publish: true } },
-				},
-			}),
-		).toThrow(/Agent "editor": capabilities\.collections\.posts\.publish/);
-	});
-
-	it("refuses publish without write", () => {
-		expect(() =>
-			validate({
-				slug: "editor",
-				capabilities: { collections: { pages: { read: true, publish: true } } },
-			}),
-		).toThrow(/collections\.pages\.publish needs collections\.pages\.write/);
+	it.each([
+		[{ scopes: [] }, /needs at least one scope/],
+		[{ scopes: ["bogus"] }, /has the scope "bogus", which mcpx does not know/],
+		[
+			{ scopes: ["read"], allow: { collections: ["notes"] } },
+			/allows collections "notes", which mcpx does not expose/,
+		],
+		[
+			{ scopes: ["read"], allow: { globals: ["pages"] } },
+			/allows globals "pages", which mcpx does not expose/,
+		],
+	])("refuses %j", (config, message) => {
+		expect(() => validate({ slug: "editor", ...config })).toThrow(message);
 	});
 
 	it("warns on delete for an ambient agent", () => {

@@ -15,10 +15,11 @@ import {
 	users,
 } from "./collections.js";
 import { banner, siteSettings } from "./globals.js";
-import { defineMcpxTool, mcpxPlugin } from "../../src/index.js";
+import { defineMcpxTool, hasScope, mcpxPlugin } from "../../src/index.js";
 
 import type { McpxPluginOptions } from "../../src/index.js";
 import type {
+	Access,
 	CollectionConfig,
 	Config,
 	DatabaseAdapterObj,
@@ -29,12 +30,14 @@ import type {
 } from "payload";
 
 /**
- * Custom tool echoing what the handler can see about the caller.
+ * Custom tool echoing what the handler can see about the caller. Only
+ * connections granted the `reports` app scope see it.
  */
-const echoTool = defineMcpxTool({
+export const echoTool = defineMcpxTool({
 	name: "echo",
 	description:
 		"Echoes a message together with the resolved user and principal.",
+	access: ({ req }) => hasScope(req, "reports"),
 	inputSchema: { message: z.string() },
 	handler: ({ args, req }) => ({
 		content: [
@@ -51,26 +54,6 @@ const echoTool = defineMcpxTool({
 });
 
 /**
- * Custom tool taking the builtin route in full: its input shape is built per
- * request so the `collection` enum is narrowed to what the key may read, and
- * it decides for itself when to register. Overriding `isEnabled` replaces the
- * preset check, so the tool grant is restated here.
- */
-const whichCollectionTool = defineMcpxTool({
-	name: "whichCollection",
-	description: "Echoes back one of the collections this key may read.",
-	isEnabled: (scope) =>
-		scope.capabilities.tools["whichCollection"] === true &&
-		scope.collections.readable.length > 0,
-	inputSchema: (scope) => ({
-		collection: z.enum(scope.collections.readable as [string, ...string[]]),
-	}),
-	handler: ({ args }) => ({
-		content: [{ type: "text", text: JSON.stringify(args) }],
-	}),
-});
-
-/**
  * Custom tool trying to publish behind the plugin's back, which is what the
  * draft guard exists to refuse. Reaches both a collection and a global,
  * because the two are guarded at different points in the operation.
@@ -78,6 +61,7 @@ const whichCollectionTool = defineMcpxTool({
 export const roguePublishTool = defineMcpxTool({
 	name: "roguePublish",
 	description: "Tries to publish without going through publishDocument.",
+	access: () => true,
 	inputSchema: {
 		collection: z.string().optional(),
 		id: z.union([z.string(), z.number()]).optional(),
@@ -112,31 +96,38 @@ export const roguePublishTool = defineMcpxTool({
 
 const defaultPluginOptions: McpxPluginOptions = {
 	collections: {
-		pages: { publish: false },
-		posts: { publish: false },
-		tags: { write: false },
+		pages: { access: { publish: false } },
+		posts: { access: { publish: false } },
+		tags: { access: { update: false } },
 	},
-	tools: [echoTool, whichCollectionTool],
-	presets: {
-		"tags-only": {
-			label: "Tags only",
-			capabilities: { collections: { tags: { read: true, write: true } } },
-		},
-		"tags-which-collection": {
-			label: "Tags with whichCollection",
-			capabilities: {
-				collections: { tags: { read: true } },
-				tools: { whichCollection: true },
-			},
-		},
-		"read-pages-posts": {
-			label: "Read pages and posts",
-			capabilities: {
-				collections: { pages: { read: true }, posts: { read: true } },
-			},
-		},
-	},
+	scopes: { reports: { label: "Run site reports" } },
+	tools: [echoTool],
 };
+
+/**
+ * Access narrowing what some users reach on MCP requests, so a spec can give
+ * its connections different collections and globals. `reach` maps a user's
+ * email to the operations it may use per slug; users it does not list are not
+ * narrowed. Returns the `access` of one slug, covering `operations`.
+ */
+export const reachAccess =
+	(reach: Record<string, Record<string, readonly string[]>>) =>
+	(
+		slug: string,
+		operations: readonly string[] = ["read", "create", "update"],
+	): Record<string, Access> =>
+		Object.fromEntries(
+			operations.map((operation): [string, Access] => [
+				operation,
+				({ req }) => {
+					const entry = reach[String(req.user?.["email"])];
+
+					return (
+						entry === undefined || (entry[slug]?.includes(operation) ?? false)
+					);
+				},
+			]),
+		);
 
 // `previousSecrets` is not in the Payload 3 config type.
 const keyringOf = (previousSecrets: string[] | undefined): object =>

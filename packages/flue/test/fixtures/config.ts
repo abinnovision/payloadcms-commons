@@ -4,7 +4,12 @@ import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import { fluePlugin } from "../../src/index.js";
 
 import type { FlueAgentConfig, FluePluginOptions } from "../../src/index.js";
-import type { CollectionConfig, Config, PayloadRequest } from "payload";
+import type {
+	CollectionConfig,
+	Config,
+	GlobalConfig,
+	PayloadRequest,
+} from "payload";
 
 export const SIDECAR_SECRET = "flue-fixture-sidecar-secret-0123456789";
 
@@ -38,26 +43,35 @@ const posts: CollectionConfig = {
 	fields: [{ name: "title", type: "text" }],
 };
 
+// Exposed by mcpx but outside every fixture agent's allowlist.
+const notes: CollectionConfig = {
+	slug: "notes",
+	fields: [{ name: "title", type: "text" }],
+};
+
+const settings: GlobalConfig = {
+	slug: "settings",
+	fields: [{ name: "title", type: "text" }],
+};
+
 export const EDITOR: FlueAgentConfig = {
 	slug: "editor",
 	label: "Editor",
-	capabilities: {
-		collections: {
-			pages: { read: true, write: true },
-			posts: { read: true, delete: true },
-		},
-	},
+	scopes: ["write", "delete"],
+	allow: { collections: ["pages", "posts"] },
 };
 
 export const RESTRICTED: FlueAgentConfig = {
 	slug: "restricted",
-	capabilities: { collections: { pages: { read: true } } },
+	scopes: ["read"],
+	allow: { collections: ["pages"] },
 	access: ({ req }) => trusted(req),
 };
 
 /**
- * The raw config the specs build: mcpx exposing `pages` and `posts` (with
- * deletes) and flue with two agents, pointed at `sidecarUrl`.
+ * The raw config the specs build: mcpx exposing `pages`, `posts` (with
+ * deletes), `notes` and the `settings` global, and flue with two agents
+ * allowed `pages` and `posts`, pointed at `sidecarUrl`.
  * `flue` replaces flue's options key by key.
  */
 export const fixtureConfig = (args: {
@@ -67,10 +81,16 @@ export const fixtureConfig = (args: {
 	secret: "flue-test-secret",
 	db: sqliteAdapter({ client: { url: ":memory:" } }),
 	admin: { user: "users" },
-	collections: [users, admins, pages, posts],
+	collections: [users, admins, pages, posts, notes],
+	globals: [settings],
 	plugins: [
 		mcpxPlugin({
-			collections: { pages: {}, posts: { delete: true } },
+			collections: {
+				pages: {},
+				posts: { access: { delete: true } },
+				notes: {},
+			},
+			globals: { settings: {} },
 		}),
 		fluePlugin({
 			sidecar: { url: args.sidecarUrl, secret: SIDECAR_SECRET },

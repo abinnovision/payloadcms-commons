@@ -20,7 +20,7 @@ const mcpxRequest = {
 	context: {
 		mcpx: {
 			principal: "connection:1",
-			capabilities: { collections: {}, globals: {}, tools: {} },
+			scopes: new Set<string>(),
 		},
 	},
 };

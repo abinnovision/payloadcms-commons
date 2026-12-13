@@ -143,12 +143,12 @@ export default buildConfig({
 
 		mcpxPlugin({
 			collections: {
-				pages: { delete: true },
-				articles: { delete: true },
-				posts: { delete: true },
-				sections: { delete: true },
-				tags: { delete: true },
-				media: { delete: true },
+				pages: { access: { delete: true } },
+				articles: { access: { delete: true } },
+				posts: { access: { delete: true } },
+				sections: { access: { delete: true } },
+				tags: { access: { delete: true } },
+				media: { access: { delete: true } },
 			},
 			globals: {
 				"site-settings": true,

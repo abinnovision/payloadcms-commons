@@ -62,7 +62,7 @@ const createRow = async (
 				source: "apiKey",
 				slot,
 				name: "Payload API key",
-				preset: "read",
+				scopes: "read",
 			},
 			overrideAccess: true,
 			depth: 0,
@@ -73,7 +73,7 @@ const createRow = async (
 			connectionId: row.id,
 			source: "apiKey",
 			userId,
-			preset: "read",
+			scopes: "read",
 			msg: "[payloadcms-mcpx] Created an MCP connection for a Payload API key.",
 		});
 

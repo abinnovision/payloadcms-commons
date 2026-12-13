@@ -34,9 +34,9 @@ describe("admin.hidden fields below the top level", () => {
 			collections: [casefiles, dossiers],
 			plugin: {
 				collections: {
-					casefiles: { write: false },
-					dossiers: { write: false },
-					media: { write: false },
+					casefiles: { access: { update: false } },
+					dossiers: { access: { update: false } },
+					media: { access: { update: false } },
 				},
 			},
 		});
@@ -89,7 +89,7 @@ describe("admin.hidden fields below the top level", () => {
 
 		firstVersionId = versions.docs[0]?.id as number | string;
 
-		const { key } = await seedConnection(payload, { preset: "read" });
+		const { key } = await seedConnection(payload, { scopes: "read" });
 
 		mcp = createMcpClient(booted, key);
 	});

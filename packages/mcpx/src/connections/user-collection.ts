@@ -35,7 +35,7 @@ const deleteConnections: CollectionBeforeDeleteHook = async ({ id, req }) => {
 
 /*
  * Creates the connection of a Payload API key once the key is saved, so its
- * preset can be raised before the first MCP call. Read through the adapter:
+ * scopes can be raised before the first MCP call. Read through the adapter:
  * the key index is hidden from `doc`.
  */
 const createApiKeyConnection: CollectionAfterChangeHook<TypeWithID> = async ({
@@ -115,7 +115,7 @@ export const withConnections = (
 					maxDepth: 1,
 					admin: {
 						allowCreate: false,
-						defaultColumns: ["name", "source", "preset", "lastUsedAt"],
+						defaultColumns: ["name", "source", "scopes", "lastUsedAt"],
 					},
 				},
 			],

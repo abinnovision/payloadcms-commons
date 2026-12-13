@@ -13,7 +13,7 @@ import type {
 	ResolvedCollection,
 	ResolvedEntity,
 } from "../entity.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 import type { PublishBlocker } from "../write/publish-blockers.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type {
@@ -38,14 +38,14 @@ export const globalConfig = (
  * check for one.
  */
 export const resolveCollection = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	slug: string,
 	operation: Operation,
 ): ResolvedCollection => {
-	const found = scope.req.payload.collections[slug]?.config;
+	const found = env.req.payload.collections[slug]?.config;
 
-	if (!slugsFor(scope, operation).collections.includes(slug) || !found) {
-		throw new Forbidden(scope.req.t);
+	if (!slugsFor(env, operation).collections.includes(slug) || !found) {
+		throw new Forbidden(env.req.t);
 	}
 
 	return { kind: "collection", slug, config: found };
@@ -57,7 +57,7 @@ export const resolveCollection = (
  * the offending arguments.
  */
 export const resolveEntity = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	args: { collection?: string | undefined; global?: string | undefined },
 	operation: Operation,
 ): ResolvedEntity => {
@@ -68,14 +68,14 @@ export const resolveEntity = (
 	}
 
 	if (collection !== undefined) {
-		return resolveCollection(scope, collection, operation);
+		return resolveCollection(env, collection, operation);
 	}
 
 	if (global !== undefined) {
-		const found = globalConfig(scope.req.payload, global);
+		const found = globalConfig(env.req.payload, global);
 
-		if (!slugsFor(scope, operation).globals.includes(global) || !found) {
-			throw new Forbidden(scope.req.t);
+		if (!slugsFor(env, operation).globals.includes(global) || !found) {
+			throw new Forbidden(env.req.t);
 		}
 
 		return { kind: "global", slug: global, config: found };
@@ -93,7 +93,7 @@ export const resolveEntity = (
  * express that, so it is checked here and stated on the `id` parameter.
  */
 export const resolveDocument = (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	args: {
 		collection?: string | undefined;
 		global?: string | undefined;
@@ -101,7 +101,7 @@ export const resolveDocument = (
 	},
 	operation: Operation,
 ): DocumentRef => {
-	const target = resolveEntity(scope, args, operation);
+	const target = resolveEntity(env, args, operation);
 
 	if (target.kind === "global") {
 		if (args.id !== undefined) {
@@ -162,7 +162,7 @@ export const blockerFields = (
  * in `locale`, with its links and publish blockers. `extra` follows them.
  */
 export const writtenResult = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	args: {
 		target: DocumentRef;
 		locale: string | undefined;
@@ -170,15 +170,15 @@ export const writtenResult = async (
 	},
 ): Promise<CallToolResult> => {
 	const { target, locale } = args;
-	const saved = await readDraft(scope, { target, locale, privileged: true });
-	const validation = await collectPublishBlockers(scope.req, {
+	const saved = await readDraft(env, { target, locale, privileged: true });
+	const validation = await collectPublishBlockers(env.req, {
 		doc: saved,
 		entity: target,
 	});
 
 	return jsonResult({
 		...documentSummary(target, saved),
-		...(await documentLinks(scope.req, { target, doc: saved, locale })),
+		...(await documentLinks(env.req, { target, doc: saved, locale })),
 		...blockerFields(validation, "publishBlockers"),
 		...args.extra,
 	});
@@ -207,7 +207,7 @@ export const staleReadResult = (
  * shape that may be written back or validated without mixing locales.
  */
 export const readDraft = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	args: {
 		target: DocumentRef;
 		locale: string | undefined;
@@ -215,7 +215,7 @@ export const readDraft = async (
 		trash?: boolean;
 	},
 ): Promise<Record<string, unknown>> => {
-	const { payload } = scope.req;
+	const { payload } = env.req;
 	const privileged = args.privileged === true;
 	const shared = {
 		depth: 0,
@@ -225,7 +225,7 @@ export const readDraft = async (
 			: { locale: args.locale, fallbackLocale: false as const }),
 		overrideAccess: privileged,
 		showHiddenFields: privileged,
-		req: scope.req,
+		req: env.req,
 	};
 
 	if (args.target.kind === "collection") {
@@ -238,7 +238,7 @@ export const readDraft = async (
 		})) as null | Record<string, unknown>;
 
 		if (!doc) {
-			throw new NotFound(scope.req.t);
+			throw new NotFound(env.req.t);
 		}
 
 		return doc;
@@ -261,7 +261,7 @@ export const readDraft = async (
  * missing in the written locale is not backfilled from another and persisted.
  */
 export const updateTarget = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	target: DocumentRef,
 	write: {
 		data: Record<string, unknown>;
@@ -272,7 +272,7 @@ export const updateTarget = async (
 		file?: File | undefined;
 	},
 ): Promise<void> => {
-	const { payload } = scope.req;
+	const { payload } = env.req;
 	const { data, draft, file, ...optional } = write;
 	const shared = {
 		data,
@@ -280,7 +280,7 @@ export const updateTarget = async (
 		draft,
 		fallbackLocale: false as const,
 		overrideAccess: false,
-		req: scope.req,
+		req: env.req,
 		...definedProps(optional),
 	};
 
@@ -326,11 +326,11 @@ export const withRequestLocale = async <T>(
  * the request's locale and fallback locale are restored afterwards.
  */
 export const collectLocaleBlockers = async (
-	scope: McpxToolScope,
+	env: McpxToolEnv,
 	target: DocumentRef,
 	locales: readonly string[],
 ): Promise<{ blockers: PublishBlocker[]; unavailable?: true }> => {
-	const { req } = scope;
+	const { req } = env;
 	const blockers: PublishBlocker[] = [];
 
 	const unavailable = await withRequestLocale(req, async () => {
@@ -339,7 +339,7 @@ export const collectLocaleBlockers = async (
 		for (const locale of locales) {
 			try {
 				// eslint-disable-next-line no-await-in-loop
-				const doc = await readDraft(scope, {
+				const doc = await readDraft(env, {
 					target,
 					locale,
 					privileged: true,

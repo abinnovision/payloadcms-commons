@@ -37,6 +37,7 @@ type Row = Record<string, unknown> & { id: number | string };
 const probeTool = defineMcpxTool({
 	name: "connectionProbe",
 	description: "Lists or updates connections as the caller.",
+	access: () => true,
 	inputSchema: { id: z.union([z.string(), z.number()]).optional() },
 	handler: async ({ args, req }) => {
 		const result =
@@ -74,9 +75,9 @@ describe("connections", () => {
 			plugin: {
 				oauth: {},
 				collections: {
-					pages: { publish: false },
-					posts: { publish: false },
-					tags: { write: false, delete: true },
+					pages: { access: { publish: false } },
+					posts: { access: { publish: false } },
+					tags: { access: { update: false, delete: true } },
 				},
 				tools: [probeTool],
 			},
@@ -184,7 +185,7 @@ describe("connections", () => {
 				source,
 				slot: source === "oauth" ? `oauth:${tag}` : `apiKey:${tag}`,
 				name: tag,
-				preset: "read",
+				scopes: "read",
 				...(source === "oauth" && {
 					clientId: `client-${tag}`,
 					accessHash: `access-${tag}`,
@@ -228,7 +229,7 @@ describe("connections", () => {
 			expect(row).toMatchObject({
 				source: "apiKey",
 				slot: `apiKey:${String(user.id)}`,
-				preset: "read",
+				scopes: "read",
 			});
 
 			await payload.update({
@@ -277,7 +278,7 @@ describe("connections", () => {
 				expect.objectContaining({
 					source: "apiKey",
 					slot: `apiKey:${String(user.id)}`,
-					preset: "read",
+					scopes: "read",
 				}),
 			]);
 		});
@@ -297,7 +298,7 @@ describe("connections", () => {
 
 		it("cannot change its own row or read connections", async () => {
 			const { key, connectionId } = await seedConnection(payload, {
-				preset: "read",
+				scopes: "read",
 			});
 			const headers = { authorization: key };
 			const before = await stored(connectionId);
@@ -308,7 +309,7 @@ describe("connections", () => {
 						"PATCH",
 						`/${MCPX_CONNECTIONS_SLUG}/${String(connectionId)}`,
 						headers,
-						{ preset: "everything" },
+						{ scopes: "publish delete" },
 					)
 				).status,
 			).toBe(403);
@@ -345,7 +346,7 @@ describe("connections", () => {
 			await payload.update({
 				collection: CONNECTIONS,
 				id: row!.id,
-				data: { preset: "everything" },
+				data: { scopes: "publish delete" },
 				overrideAccess: true,
 			});
 
@@ -377,7 +378,7 @@ describe("connections", () => {
 			).toBe(200);
 			expect(await stored(row!.id)).toMatchObject({
 				deletedAt: null,
-				preset: "read",
+				scopes: "read",
 			});
 			expect(await status(key)).toBe(200);
 		});
@@ -428,14 +429,17 @@ describe("connections", () => {
 			}
 		});
 
-		it("refuses a row whose preset the config does not define, warning once", async () => {
+		it.each([
+			["unknown", "bogus"],
+			["no", null],
+		])("refuses a row with %s scopes, warning once", async (_, scopes) => {
 			const { key, connectionId } = await seedConnection(payload);
 			const warn = vi.spyOn(payload.logger, "warn");
 
 			await payload.db.updateOne({
 				collection: MCPX_CONNECTIONS_SLUG,
 				id: connectionId,
-				data: { preset: "removed" },
+				data: { scopes },
 			});
 
 			try {
@@ -444,10 +448,10 @@ describe("connections", () => {
 				expect(
 					warn.mock.calls.filter(([entry]) =>
 						String((entry as { msg?: unknown }).msg).includes(
-							"preset the config does not define",
+							`Refused MCP connection ${String(connectionId)}: it grants no scope this server knows. Reconnect the client or edit this connection.`,
 						),
 					),
-				).toHaveLength(1);
+				).toEqual([[expect.objectContaining({ connectionId, scopes })]]);
 			} finally {
 				warn.mockRestore();
 			}
@@ -474,7 +478,7 @@ describe("connections", () => {
 				payload.update({
 					collection: CONNECTIONS,
 					id: row.id,
-					data: { preset: "everything" },
+					data: { scopes: "publish delete" },
 					...asBob,
 				}),
 			).rejects.toThrow(Forbidden);
@@ -491,7 +495,7 @@ describe("connections", () => {
 					await payload.update({
 						collection: CONNECTIONS,
 						where: { id: { equals: row.id } },
-						data: { preset: "everything" },
+						data: { scopes: "publish delete" },
 						...asBob,
 					})
 				).docs,
@@ -503,11 +507,11 @@ describe("connections", () => {
 			await payload.update({
 				collection: CONNECTIONS,
 				id: row.id,
-				data: { preset: "write" },
+				data: { scopes: "write" },
 				...asAlice,
 			});
 
-			expect((await stored(row.id))?.["preset"]).toBe("write");
+			expect((await stored(row.id))?.["scopes"]).toBe("write");
 		});
 
 		it("refuses to create a connection through the API", async () => {
@@ -526,7 +530,7 @@ describe("connections", () => {
 						source: "oauth",
 						slot: "oauth:forged",
 						name: "forged",
-						preset: "everything",
+						scopes: "publish delete",
 					},
 					overrideAccess: false,
 					user: alice,
@@ -576,13 +580,13 @@ describe("connections", () => {
 			await payload.update({
 				collection: CONNECTIONS,
 				id: row.id,
-				data: { preset: "write", accessHash: "x", refreshHash: "y" },
+				data: { scopes: "write", accessHash: "x", refreshHash: "y" },
 				overrideAccess: true,
 			});
 
 			const after = await stored(row.id);
 
-			expect(after?.["preset"]).toBe("write");
+			expect(after?.["scopes"]).toBe("write");
 			expect(after?.["accessHash"]).toBe(row["accessHash"]);
 			expect(after?.["refreshHash"]).toBe(row["refreshHash"]);
 		});

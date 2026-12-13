@@ -1,4 +1,4 @@
-import { APIError, NotFound } from "payload";
+import { APIError, Forbidden, NotFound } from "payload";
 import { z } from "zod";
 
 import { mcpxReadRequest } from "./read-request.js";
@@ -8,16 +8,17 @@ import {
 	reachableActions,
 	stringEnum,
 } from "./shared.js";
+import { allowsDocument } from "../access.js";
 import {
 	actionRequest,
 	actionResult,
 	validateActionArgs,
 } from "../actions/invoke.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { errorResult } from "../result.js";
 
 import type { DocumentId } from "../entity.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
 
 const DESCRIPTION = `Runs an action of a collection or global: an endpoint of the CMS that does more than a write, such as a translation or a rebuild. listCapabilities lists the actions per collection and global, and describeSchema with "action" describes its "args". A document action needs "id"; other actions take none. Writes an action makes are saved as drafts on entities with drafts enabled; on entities without drafts they go live immediately.`;
 
@@ -33,8 +34,8 @@ interface RunActionArgs {
 const unique = (values: string[]): string[] => [...new Set(values)];
 
 // Like `entityShape`, over the entities with an action this request may run.
-const actionEntityShape = (scope: McpxToolScope): z.ZodRawShape => {
-	const actions = reachableActions(scope);
+const actionEntityShape = (env: McpxToolEnv): z.ZodRawShape => {
+	const actions = reachableActions(env);
 	const slugs = (kind: "collection" | "global"): string[] =>
 		unique(
 			actions
@@ -63,7 +64,7 @@ const actionEntityShape = (scope: McpxToolScope): z.ZodRawShape => {
  * one, so it runs as the same user under the same draft guard. The arguments
  * are checked against the action's fields before the handler is called.
  */
-export const runAction = defineMcpxTool<RunActionArgs>({
+export const runAction = defineBuiltinTool<RunActionArgs>({
 	name: "runAction",
 	description: DESCRIPTION,
 	annotations: {
@@ -71,16 +72,16 @@ export const runAction = defineMcpxTool<RunActionArgs>({
 		destructiveHint: true,
 		openWorldHint: true,
 	},
-	isEnabled: (scope) => reachableActions(scope).length > 0,
-	inputSchema: (scope) => ({
-		...actionEntityShape(scope),
+	available: (env) => reachableActions(env).length > 0,
+	inputSchema: (env) => ({
+		...actionEntityShape(env),
 		action: stringEnum(
-			unique(reachableActions(scope).map((action) => action.name)),
+			unique(reachableActions(env).map((action) => action.name)),
 		),
 		id: idSchema
 			.optional()
 			.describe("Required for a document action, omitted otherwise."),
-		...localeShape(scope, {
+		...localeShape(env, {
 			required: false,
 			description: "The request locale the action runs in.",
 		}),
@@ -91,7 +92,7 @@ export const runAction = defineMcpxTool<RunActionArgs>({
 				'The action\'s arguments, as describeSchema with "action" lists them.',
 			),
 	}),
-	handler: async ({ args, scope }) => {
+	handler: async ({ args, env }) => {
 		const { collection, global, id } = args;
 
 		if (collection !== undefined && global !== undefined) {
@@ -108,7 +109,7 @@ export const runAction = defineMcpxTool<RunActionArgs>({
 			throw new APIError('One of "collection" or "global" is required.', 400);
 		}
 
-		const action = reachableActions(scope).find(
+		const action = reachableActions(env).find(
 			(candidate) =>
 				candidate.kind === kind &&
 				candidate.slug === slug &&
@@ -137,10 +138,10 @@ export const runAction = defineMcpxTool<RunActionArgs>({
 		}
 
 		if (id !== undefined) {
-			const doc = await scope.req.payload.findByID({
+			const doc = await env.req.payload.findByID({
 				collection: action.slug,
 				id,
-				req: mcpxReadRequest(scope),
+				req: mcpxReadRequest(env),
 				depth: 0,
 				overrideAccess: false,
 				disableErrors: true,
@@ -148,12 +149,16 @@ export const runAction = defineMcpxTool<RunActionArgs>({
 			});
 
 			if (!doc) {
-				throw new NotFound(scope.req.t);
+				throw new NotFound(env.req.t);
 			}
 		}
 
+		if (!(await allowsDocument(env.req, { kind, slug, id }, action.requires))) {
+			throw new Forbidden(env.req.t);
+		}
+
 		const input = args.args ?? {};
-		const req = actionRequest(scope.req, action, input, {
+		const req = actionRequest(env.req, action, input, {
 			id,
 			locale: args.locale,
 		});
@@ -167,7 +172,7 @@ export const runAction = defineMcpxTool<RunActionArgs>({
 			return await actionResult(await action.handler(req));
 		} catch (error) {
 			if (!(error instanceof APIError && error.isPublic)) {
-				scope.req.payload.logger.error({
+				env.req.payload.logger.error({
 					err: error,
 					action: action.name,
 					[action.kind]: action.slug,

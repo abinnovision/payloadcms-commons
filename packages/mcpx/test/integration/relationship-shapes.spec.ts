@@ -56,8 +56,8 @@ describe("relationships across field shapes", () => {
 			collections: [articles, dispatches, remarks],
 			plugin: {
 				collections: {
-					articles: { write: false },
-					dispatches: { write: false },
+					articles: { access: { update: false } },
+					dispatches: { access: { update: false } },
 				},
 				limits: { maxDepth: 2 },
 			},
@@ -175,7 +175,7 @@ describe("relationships across field shapes", () => {
 
 		mcp = createMcpClient(
 			booted,
-			(await seedConnection(payload, { preset: "read" })).key,
+			(await seedConnection(payload, { scopes: "read" })).key,
 		);
 	});
 

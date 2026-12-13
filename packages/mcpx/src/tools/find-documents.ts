@@ -12,7 +12,7 @@ import {
 	pageShape,
 	READ_LOCALE_DESCRIPTION,
 } from "./shared.js";
-import { defineMcpxTool } from "../define-tool.js";
+import { defineBuiltinTool } from "../define-tool.js";
 import { definedProps } from "../guards.js";
 import { jsonResult } from "../result.js";
 import { stripAdminHidden } from "../schema/index.js";
@@ -29,46 +29,46 @@ const DESCRIPTION = `Finds documents in a collection. Returns one page of "docs"
  * configured limits, so the client sees the ceiling instead of being clamped
  * silently.
  */
-export const findDocuments = defineMcpxTool({
+export const findDocuments = defineBuiltinTool({
 	name: "findDocuments",
 	description: DESCRIPTION,
 	annotations: { readOnlyHint: true, openWorldHint: false },
-	isEnabled: (scope) => scope.collections.readable.length > 0,
-	inputSchema: (scope) => ({
-		collection: stringEnum(scope.collections.readable),
+	available: (env) => env.collections.readable.length > 0,
+	inputSchema: (env) => ({
+		collection: stringEnum(env.collections.readable),
 		where: z.record(z.string(), z.unknown()).optional(),
 		sort: z.string().optional().describe('e.g. "-updatedAt" for descending.'),
-		...pageShape(scope),
-		...depthShape(scope),
+		...pageShape(env),
+		...depthShape(env),
 		select: z
 			.record(z.string(), z.unknown())
 			.optional()
 			.describe('Fields to return, e.g. {"title":true}.'),
-		...localeShape(scope, {
+		...localeShape(env, {
 			required: false,
 			description: READ_LOCALE_DESCRIPTION,
 		}),
 		draft: z.boolean().optional().describe("Default true: latest drafts."),
 	}),
-	handler: async ({ args, scope }) => {
-		const target = resolveCollection(scope, args.collection, "read");
+	handler: async ({ args, env }) => {
+		const target = resolveCollection(env, args.collection, "read");
 
-		const locale = localeOf(scope, args.locale);
+		const locale = localeOf(env, args.locale);
 
-		assertQueryable(scope, {
+		assertQueryable(env, {
 			collection: args.collection,
 			where: args.where,
 			sort: args.sort,
 			locale,
 		});
 
-		const result = await scope.req.payload.find({
+		const result = await env.req.payload.find({
 			collection: args.collection,
 			depth: args.depth ?? 0,
 			draft: args.draft ?? true,
 			limit: args.limit ?? 10,
 			overrideAccess: false,
-			req: mcpxReadRequest(scope),
+			req: mcpxReadRequest(env),
 			...definedProps({
 				page: args.page,
 				sort: args.sort,
@@ -80,7 +80,7 @@ export const findDocuments = defineMcpxTool({
 
 		return jsonResult({
 			docs: result.docs.map((doc) =>
-				stripAdminHidden(scope.req.payload.config, target, doc),
+				stripAdminHidden(env.req.payload.config, target, doc),
 			),
 			...pageFields(result),
 		});

@@ -8,7 +8,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMcpClient, responseText } from "./helpers/mcp.js";
 import { bootPayload, seedConnection } from "./helpers/payload.js";
 import { createMcpxClient } from "../../src/local.js";
-import { bulletin, echoCalls, gadgets } from "../fixtures/actions.js";
+import {
+	bulletin,
+	echoCalls,
+	gadgets,
+	NO_ACTIONS_EMAIL,
+} from "../fixtures/actions.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
@@ -33,14 +38,12 @@ const removeDbFiles = async (): Promise<void> => {
 
 const pluginOptions: Partial<McpxPluginOptions> = {
 	actions: true,
-	collections: { gadgets: { publish: false }, tags: true },
-	globals: { bulletin: true },
-	presets: {
-		"tags-only": {
-			label: "Tags only",
-			capabilities: { collections: { tags: { read: true } } },
-		},
+	// Delete is on so the bulk delete action, which Payload 4 checks, may run.
+	collections: {
+		gadgets: { access: { publish: false, delete: true } },
+		tags: true,
 	},
+	globals: { bulletin: true },
 };
 
 describe("endpoint actions", () => {
@@ -132,7 +135,7 @@ describe("endpoint actions", () => {
 			});
 			const client = await createMcpxClient(booted.payload, {
 				user: { ...user, collection: "users" },
-				capabilities: { collections: { gadgets: { read: true, write: true } } },
+				scopes: ["write"],
 			});
 
 			try {
@@ -157,12 +160,12 @@ describe("endpoint actions", () => {
 		});
 	});
 
-	describe("preset gating", () => {
+	describe("scope gating", () => {
 		it("keeps a write action out of reach of a read connection", async () => {
 			const id = await createGadget();
 			const reader = createMcpClient(
 				booted,
-				(await seedConnection(booted.payload, { preset: "read" })).key,
+				(await seedConnection(booted.payload, { scopes: "read" })).key,
 			);
 			const before = echoCalls.count;
 
@@ -180,7 +183,7 @@ describe("endpoint actions", () => {
 		it("narrows the action enum of a read connection to read actions", async () => {
 			const reader = createMcpClient(
 				booted,
-				(await seedConnection(booted.payload, { preset: "read" })).key,
+				(await seedConnection(booted.payload, { scopes: "read" })).key,
 			);
 			const tool = (await reader.list()).find(
 				(candidate) => candidate.name === "runAction",
@@ -194,11 +197,11 @@ describe("endpoint actions", () => {
 		it("lets a read connection run a read action", async () => {
 			const reader = createMcpClient(
 				booted,
-				(await seedConnection(booted.payload, { preset: "read" })).key,
+				(await seedConnection(booted.payload, { scopes: "read" })).key,
 			);
 
 			const result = await reader.call("runAction", {
-				collection: "gadgets",
+				global: "bulletin",
 				action: "search",
 				args: { term: "lamp" },
 			});
@@ -207,12 +210,17 @@ describe("endpoint actions", () => {
 		});
 
 		it("does not register runAction where no action is reachable", async () => {
-			const tagsOnly = createMcpClient(
+			const refused = createMcpClient(
 				booted,
-				(await seedConnection(booted.payload, { preset: "tags-only" })).key,
+				(
+					await seedConnection(booted.payload, {
+						scopes: "read",
+						user: { email: NO_ACTIONS_EMAIL },
+					})
+				).key,
 			);
 
-			expect(await tagsOnly.names()).not.toContain("runAction");
+			expect(await refused.names()).not.toContain("runAction");
 		});
 	});
 
@@ -269,7 +277,7 @@ describe("endpoint actions", () => {
 
 	it("passes GET arguments as the query", async () => {
 		const result = await mcp.call("runAction", {
-			collection: "gadgets",
+			global: "bulletin",
 			action: "search",
 			args: { term: "lamp", limit: 3 },
 		});
@@ -436,13 +444,17 @@ describe("endpoint actions", () => {
 				name: "echo",
 				scope: "document",
 				method: "post",
-				requires: "write",
+				requires: "update",
 				description: "Echoes what the handler sees.",
 			});
-			expect(entry?.actions).toContainEqual(
+			expect(
+				(result.data["globals"] as { slug: string; actions?: unknown }[]).find(
+					(candidate) => candidate.slug === "bulletin",
+				)?.actions,
+			).toContainEqual(
 				expect.objectContaining({
 					name: "search",
-					scope: "collection",
+					scope: "global",
 					requires: "read",
 				}),
 			);

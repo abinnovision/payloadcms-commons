@@ -40,8 +40,8 @@ describe("isOwnerSession", () => {
 		["a Payload API key", { ...owner, _strategy: "api-key" }],
 		["an mcpx token", { ...owner, _strategy: "mcpx" }],
 		[
-			"a strategy that attached MCP capabilities",
-			withMcpxAuth(owner, { principal: "agent:1", capabilities: {} }),
+			"a strategy that attached MCP scopes",
+			withMcpxAuth(owner, { principal: "agent:1", scopes: ["read"] }),
 		],
 		["another collection", { ...owner, collection: "editors" }],
 	])("refuses %s", (_, user) => {
@@ -60,13 +60,7 @@ describe("createConnectionsCollection", () => {
 	beforeAll(async () => {
 		const config = await buildFixtureConfig({
 			plugin: {
-				collections: { tags: { delete: true } },
-				presets: {
-					"tags-only": {
-						label: "Tags only",
-						capabilities: { collections: { tags: { read: true } } },
-					},
-				},
+				collections: { tags: { access: { delete: true } } },
 			},
 		});
 		const found = config.collections.find(
@@ -100,16 +94,23 @@ describe("createConnectionsCollection", () => {
 		expect(connections.versions).toBeFalsy();
 	});
 
-	it("validates the preset against the built-in and app presets", () => {
-		const preset = named(connections.fields, "preset");
+	it("validates the scopes against the known scopes", () => {
+		const field = named(connections.fields, "scopes");
 		const validate =
-			preset && "validate" in preset
-				? (preset.validate as (value: unknown) => string | true)
+			field && "validate" in field
+				? (field.validate as (
+						value: unknown,
+						options: { previousValue?: unknown },
+					) => string | true)
 				: undefined;
 
-		expect(validate?.("read")).toBe(true);
-		expect(validate?.("tags-only")).toBe(true);
-		expect(validate?.("custom")).toEqual(expect.any(String));
+		expect(validate?.("read", {})).toBe(true);
+		expect(validate?.("publish delete", {})).toBe(true);
+		expect(validate?.("", {})).toBe(true);
+		expect(validate?.("read custom", {})).toBe("Unknown scopes: custom.");
+		expect(validate?.("read custom", { previousValue: "read custom" })).toBe(
+			true,
+		);
 	});
 
 	describe("delete access", () => {
@@ -194,10 +195,10 @@ describe("createConnectionsCollection", () => {
 			);
 			expect(
 				run(
-					{ deletedAt: null, preset: "everything" },
+					{ deletedAt: null, scopes: "publish delete" },
 					{ ...trashed, source: "apiKey" },
 				),
-			).toEqual({ deletedAt: null, ...cleared, preset: "read" });
+			).toEqual({ deletedAt: null, ...cleared, scopes: "read" });
 		});
 	});
 });

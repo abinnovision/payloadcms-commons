@@ -1,15 +1,17 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 
-import { defineMcpxTool } from "./define-tool.js";
+import { defineMcpxTool, isToolVisible } from "./define-tool.js";
 
-import type { McpxAnyTool } from "./types.js";
+import type { McpxAnyTool, McpxToolEnv } from "./types.js";
+import type { AccessResult } from "payload";
 
 describe("defineMcpxTool", () => {
 	it("infers the handler's arguments from a fixed input schema", () => {
 		const tool = defineMcpxTool({
 			name: "echo",
 			description: "Echoes a message.",
+			access: () => true,
 			inputSchema: { message: z.string(), times: z.number().optional() },
 			handler: ({ args }) => {
 				expectTypeOf(args).toEqualTypeOf<{
@@ -28,6 +30,8 @@ describe("defineMcpxTool", () => {
 		const tool = defineMcpxTool({
 			name: "whichCollection",
 			description: "Echoes back a collection this key may read.",
+			collection: "posts",
+			requires: "read",
 			inputSchema: (scope) => ({
 				collection: z.enum(scope.collections.readable as [string, ...string[]]),
 				depth: z.number().optional(),
@@ -54,6 +58,7 @@ describe("defineMcpxTool", () => {
 		const fixed = defineMcpxTool({
 			name: "fixed",
 			description: "A tool with a fixed shape.",
+			access: () => true,
 			inputSchema: { message: z.string() },
 			handler: ({ args }) => ({
 				content: [{ type: "text", text: args.message }],
@@ -67,7 +72,8 @@ describe("defineMcpxTool", () => {
 		const dynamic = defineMcpxTool<{ collection: string }>({
 			name: "dynamic",
 			description: "A tool whose shape depends on the key.",
-			isEnabled: (scope) => scope.collections.readable.length > 0,
+			collection: "posts",
+			requires: "read",
 			inputSchema: (scope) => ({
 				collection: z.enum(scope.collections.readable as [string, ...string[]]),
 			}),
@@ -79,5 +85,25 @@ describe("defineMcpxTool", () => {
 		const registry: McpxAnyTool[] = [fixed, dynamic];
 
 		expect(registry.map((tool) => tool.name)).toEqual(["fixed", "dynamic"]);
+	});
+});
+
+describe("isToolVisible", () => {
+	it("shows a standalone tool only where its access returns true", async () => {
+		const env = { req: {} } as unknown as McpxToolEnv;
+		const visible = (result: AccessResult) =>
+			isToolVisible(
+				defineMcpxTool({
+					name: "standalone",
+					description: "",
+					access: () => result,
+					handler: () => ({ content: [] }),
+				}),
+				env,
+			);
+
+		expect(await visible(true)).toBe(true);
+		expect(await visible(false)).toBe(false);
+		expect(await visible({ id: { equals: 1 } })).toBe(false);
 	});
 });

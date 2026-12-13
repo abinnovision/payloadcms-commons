@@ -26,7 +26,9 @@ describe("uploads with a KV outside the database", () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
 			kv: inMemoryKVAdapter(),
-			plugin: { collections: { pages: { publish: false }, media: true } },
+			plugin: {
+				collections: { pages: { access: { publish: false } }, media: true },
+			},
 		});
 
 		mcp = createMcpClient(booted, (await seedConnection(booted.payload)).key);

@@ -5,12 +5,7 @@ import { join } from "node:path";
 import { handleEndpoints } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import {
-	collectionEnumOf,
-	createMcpClient,
-	endpointGet,
-	uploadPut,
-} from "./helpers/mcp.js";
+import { createMcpClient, endpointGet, uploadPut } from "./helpers/mcp.js";
 import {
 	bootPayload,
 	PIXEL,
@@ -66,7 +61,7 @@ interface Lease {
 
 /**
  * An OAuth access token authenticates the MCP endpoint as its connection's
- * user, on the connection's preset, and nothing else.
+ * user, on the connection's scopes, and nothing else.
  */
 describe("oauth connection auth", () => {
 	let booted: Booted;
@@ -83,9 +78,9 @@ describe("oauth connection auth", () => {
 			plugin: {
 				oauth: {},
 				collections: {
-					pages: { publish: false },
-					posts: { publish: false },
-					tags: { write: false, delete: true },
+					pages: { access: { publish: false } },
+					posts: { access: { publish: false } },
+					tags: { access: { update: false, delete: true } },
 					scans: true,
 				},
 			},
@@ -118,7 +113,7 @@ describe("oauth connection auth", () => {
 	// Issues and redeems a connection, as authlet does on a code exchange.
 	const mint = async (
 		user: McpxUser,
-		authorization: GrantAuthorization = { preset: "read" },
+		authorization: GrantAuthorization = { scopes: "read" },
 	): Promise<{ token: string; connectionId: string }> => {
 		const issued = await tokens.issue({
 			user: { id: String(user.id), payloadId: user.id },
@@ -191,15 +186,15 @@ describe("oauth connection auth", () => {
 		});
 
 	describe("the MCP endpoint", () => {
-		it("lists the tools of the connection's preset", async () => {
+		it("lists the tools of the connection's scopes", async () => {
 			const read = createMcpClient(booted, (await mint(alice)).token);
 			const write = createMcpClient(
 				booted,
-				(await mint(alice, { preset: "write" })).token,
+				(await mint(alice, { scopes: "write" })).token,
 			);
 			const everything = createMcpClient(
 				booted,
-				(await mint(alice, { preset: "everything" })).token,
+				(await mint(alice, { scopes: "publish delete reports" })).token,
 			);
 
 			const readNames = await read.names();
@@ -222,19 +217,17 @@ describe("oauth connection auth", () => {
 			);
 		});
 
-		it("lists the tools of an app preset", async () => {
-			const { token } = await mint(alice, { preset: "tags-only" });
-			const tools = await createMcpClient(booted, token).list();
+		it("lists the tools of an app scope", async () => {
+			const { token } = await mint(alice, { scopes: "read reports" });
+			const names = await createMcpClient(booted, token).names();
 
-			expect(tools.map((tool) => tool.name)).not.toContain("patchDocument");
-			expect(
-				collectionEnumOf(tools.find((tool) => tool.name === "findDocuments")),
-			).toEqual(["tags"]);
+			expect(names).toEqual(expect.arrayContaining(["findDocuments", "echo"]));
+			expect(names).not.toContain("patchDocument");
 		});
 
 		it("acts as the connection's user under the connection principal", async () => {
 			const { token, connectionId } = await mint(alice, {
-				preset: "everything",
+				scopes: "read reports",
 			});
 			const result = await createMcpClient(booted, token).call("echo", {
 				message: "hi",
@@ -349,7 +342,7 @@ describe("oauth connection auth", () => {
 	});
 
 	it("authenticates nothing outside the MCP endpoints", async () => {
-		const { token } = await mint(alice, { preset: "everything" });
+		const { token } = await mint(alice, { scopes: "publish delete" });
 		const me = await send(`${SERVER_URL}/api/users/me`, { key: token });
 		const read = await send(`${SERVER_URL}/api/${MCPX_CONNECTIONS_SLUG}`, {
 			key: token,
@@ -404,7 +397,7 @@ describe("oauth connection auth", () => {
 			).totalDocs;
 
 		it("binds the upload lease to the connection principal", async () => {
-			const { token, connectionId } = await mint(alice, { preset: "write" });
+			const { token, connectionId } = await mint(alice, { scopes: "write" });
 			const upload = await requestUpload(token, "Bound");
 			const leases = await leasesWith(
 				booted.payload,
@@ -422,7 +415,7 @@ describe("oauth connection auth", () => {
 		});
 
 		it("refuses an upload after the connection is deleted", async () => {
-			const { token, connectionId } = await mint(alice, { preset: "write" });
+			const { token, connectionId } = await mint(alice, { scopes: "write" });
 			const upload = await requestUpload(token, "Revoked");
 
 			await booted.payload.delete({
@@ -482,7 +475,7 @@ describe("oauth connection auth", () => {
 
 	describe("deletes", () => {
 		it("deletes on everything, without approval", async () => {
-			const { token } = await mint(alice, { preset: "everything" });
+			const { token } = await mint(alice, { scopes: "publish delete" });
 			const tag = await booted.payload.create({
 				collection: "tags",
 				data: { name: "Connection delete" },

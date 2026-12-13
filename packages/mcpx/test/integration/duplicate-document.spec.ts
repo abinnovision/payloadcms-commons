@@ -41,24 +41,16 @@ describe("duplicateDocument", () => {
 			key: CACHE_KEY,
 			collections: [handbooks, stamps],
 			plugin: {
-				collections: { handbooks: true, stamps: true, media: true, tags: true },
-				presets: {
-					editor: {
-						label: "Editor",
-						capabilities: {
-							collections: {
-								handbooks: { read: true, write: true },
-								stamps: { read: true, write: true },
-								media: { read: true, write: true },
-								tags: { read: true },
-							},
-						},
-					},
+				collections: {
+					handbooks: true,
+					stamps: true,
+					media: true,
+					tags: { access: { update: false } },
 				},
 			},
 		});
 
-		const { key } = await seedConnection(booted.payload, { preset: "editor" });
+		const { key } = await seedConnection(booted.payload, { scopes: "write" });
 
 		mcp = createMcpClient(booted, key);
 	});

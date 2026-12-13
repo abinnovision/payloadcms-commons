@@ -1,7 +1,7 @@
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import { describe, expect, it } from "vitest";
 
-import { normalizeOptions, reconcileOptions, toCamelCase } from "./options.js";
+import { normalizeOptions, reconcileOptions } from "./options.js";
 import { BUILTIN_TOOLS } from "./tools/builtin.js";
 import {
 	pages,
@@ -12,7 +12,7 @@ import {
 } from "../test/fixtures/collections.js";
 import { banner, siteSettings } from "../test/fixtures/globals.js";
 
-import type { McpxPluginOptions } from "./types.js";
+import type { McpxAnyTool, McpxPluginOptions } from "./types.js";
 import type {
 	CollectionConfig,
 	Config,
@@ -37,14 +37,6 @@ const normalize = (options: McpxPluginOptions, config = rawConfig()) =>
 		BUILTIN_TOOLS.map((tool) => tool.name),
 	);
 
-describe("toCamelCase", () => {
-	it("camel cases slugs", () => {
-		expect(toCamelCase("my-pages")).toBe("myPages");
-		expect(toCamelCase("Pages")).toBe("pages");
-		expect(toCamelCase("short_links")).toBe("shortLinks");
-	});
-});
-
 describe("normalizeOptions", () => {
 	it("applies defaults", () => {
 		const normalized = normalize({ collections: { pages: true } });
@@ -53,7 +45,7 @@ describe("normalizeOptions", () => {
 			endpointPath: "/mcpx",
 			limits: { maxLimit: 25, maxDepth: 1 },
 			userCollection: "users",
-			presets: {},
+			scopes: {},
 			tools: [],
 			exposeAll: false,
 		});
@@ -87,7 +79,13 @@ describe("normalizeOptions", () => {
 					hasVersions: true,
 					delete: false,
 					isUpload: false,
-					fieldName: "pages",
+					access: {
+						read: true,
+						create: true,
+						update: true,
+						publish: true,
+						delete: false,
+					},
 				},
 			]);
 		});
@@ -104,7 +102,13 @@ describe("normalizeOptions", () => {
 					hasVersions: false,
 					delete: false,
 					isUpload: false,
-					fieldName: "tags",
+					access: {
+						read: true,
+						create: true,
+						update: true,
+						publish: true,
+						delete: false,
+					},
 				},
 			]);
 		});
@@ -134,7 +138,7 @@ describe("normalizeOptions", () => {
 		it("leaves versions off, without an error, when read is off", () => {
 			expect(
 				normalize(
-					{ collections: { snippets: { read: false } } },
+					{ collections: { snippets: { access: { read: false } } } },
 					rawConfig([users, snippets]),
 				).collections[0],
 			).toMatchObject({ read: false, hasVersions: false });
@@ -162,7 +166,13 @@ describe("normalizeOptions", () => {
 					hasVersions: true,
 					delete: false,
 					isUpload: true,
-					fieldName: "media",
+					access: {
+						read: true,
+						create: true,
+						update: true,
+						publish: true,
+						delete: false,
+					},
 				},
 			]);
 		});
@@ -184,7 +194,13 @@ describe("normalizeOptions", () => {
 					hasVersions: true,
 					delete: false,
 					isUpload: false,
-					fieldName: "siteSettings",
+					access: {
+						read: true,
+						create: false,
+						update: true,
+						publish: true,
+						delete: false,
+					},
 				},
 				{
 					slug: "banner",
@@ -196,28 +212,50 @@ describe("normalizeOptions", () => {
 					hasVersions: false,
 					delete: false,
 					isUpload: false,
-					fieldName: "banner",
+					access: {
+						read: true,
+						create: false,
+						update: true,
+						publish: true,
+						delete: false,
+					},
 				},
 			]);
 		});
 	});
 
 	describe("the options", () => {
-		it("takes read: false away", () => {
+		it("takes read: false away, with the writes that need it", () => {
 			expect(
-				normalize({ collections: { pages: { read: false } } }).collections[0],
-			).toMatchObject({ read: false, write: false });
+				normalize({ collections: { pages: { access: { read: false } } } })
+					.collections[0],
+			).toMatchObject({
+				read: false,
+				write: false,
+				access: { read: false, create: false, update: false },
+			});
 		});
 
-		it("takes write: false away", () => {
+		it("takes update: false away, with create", () => {
 			expect(
-				normalize({ collections: { pages: { write: false } } }).collections[0],
-			).toMatchObject({ write: false });
+				normalize({ collections: { pages: { access: { update: false } } } })
+					.collections[0],
+			).toMatchObject({ write: false, access: { create: false } });
+		});
+
+		it("keeps an access function and counts it as allowed", () => {
+			const update = () => ({ title: { equals: "a" } });
+			const entry = normalize({
+				collections: { pages: { access: { update } } },
+			}).collections[0];
+
+			expect(entry).toMatchObject({ write: true, publish: true });
+			expect(entry?.access.update).toBe(update);
 		});
 
 		it("takes publish: false away", () => {
 			expect(
-				normalize({ collections: { pages: { publish: false } } })
+				normalize({ collections: { pages: { access: { publish: false } } } })
 					.collections[0],
 			).toMatchObject({
 				write: true,
@@ -229,7 +267,7 @@ describe("normalizeOptions", () => {
 
 		it("leaves delete off unless it is set", () => {
 			const normalized = normalize({
-				collections: { pages: true, tags: { delete: true } },
+				collections: { pages: true, tags: { access: { delete: true } } },
 			});
 
 			expect(normalized.collections.map((entry) => entry.delete)).toEqual([
@@ -240,38 +278,29 @@ describe("normalizeOptions", () => {
 
 		it("keeps drafts apart from the version history", () => {
 			expect(
-				normalize({ collections: { pages: { publish: false } } })
+				normalize({ collections: { pages: { access: { publish: false } } } })
 					.collections[0],
 			).toMatchObject({ hasDrafts: true, hasVersions: true });
 		});
 
-		it("lets publish: false stand with write: false on an entity without drafts", () => {
+		it("ignores publish when update is off", () => {
 			expect(
-				normalize({ collections: { tags: { write: false, publish: false } } })
-					.collections[0],
-			).toMatchObject({
-				write: false,
-				publish: false,
-				liveWrite: false,
-				hasDrafts: false,
-			});
-		});
-
-		it("ignores publish when write is off", () => {
-			expect(
-				normalize({ collections: { pages: { write: false, publish: false } } })
-					.collections[0],
-			).toMatchObject({ write: false });
+				normalize({
+					collections: { pages: { access: { update: false, publish: false } } },
+				}).collections[0],
+			).toMatchObject({ write: false, publish: false });
 		});
 
 		it.each([
-			["write: true", { write: true }],
-			["publish: true", { publish: true }],
-			["delete: true", { delete: true }],
+			["create", { create: true }],
+			["update", { update: () => true }],
+			["delete", { delete: true }],
 		])("refuses read: false with %s", (_name, extra) => {
 			expect(() =>
-				normalize({ collections: { pages: { read: false, ...extra } } }),
-			).toThrow(/read: false/);
+				normalize({
+					collections: { pages: { access: { read: false, ...extra } } },
+				}),
+			).toThrow(/access.read: false but create, update or delete on/);
 		});
 	});
 
@@ -282,10 +311,10 @@ describe("normalizeOptions", () => {
 		const live = { write: true, publish: false, liveWrite: true };
 
 		it.each([
-			["tags", { write: false }, off],
-			["pages", { write: false }, off],
+			["tags", { access: { update: false } }, off],
+			["pages", { access: { update: false } }, off],
 			["pages", {}, published],
-			["pages", { publish: false }, drafted],
+			["pages", { access: { publish: false } }, drafted],
 			["tags", {}, live],
 		] as const)("maps %s with %j to %j", (slug, settings, expected) => {
 			expect(
@@ -299,9 +328,11 @@ describe("normalizeOptions", () => {
 					.globals[0];
 
 			expect(flags("site-settings", {})).toMatchObject(published);
-			expect(flags("site-settings", { publish: false })).toMatchObject(drafted);
+			expect(
+				flags("site-settings", { access: { publish: false } }),
+			).toMatchObject(drafted);
 			expect(flags("banner", {})).toMatchObject(live);
-			expect(flags("banner", { write: false })).toMatchObject(off);
+			expect(flags("banner", { access: { update: false } })).toMatchObject(off);
 		});
 	});
 
@@ -320,7 +351,7 @@ describe("normalizeOptions", () => {
 			(value) => {
 				expect(() =>
 					normalize({ collections: { pages: value as never } }),
-				).toThrow(/"pages" has .*Use true or an object of/);
+				).toThrow(/"pages" has .*Use true or \{ access/);
 			},
 		);
 
@@ -330,36 +361,39 @@ describe("normalizeOptions", () => {
 			).toEqual([]);
 		});
 
-		it("refuses an unknown option and names the allowed ones", () => {
-			const typo: Record<string, unknown> = { wirte: false };
+		it("refuses an unknown option", () => {
+			const typo: Record<string, unknown> = { acess: {} };
 			const unknown: Record<string, unknown> = { nope: true };
 
 			expect(() => normalize({ collections: { pages: typo } })).toThrow(
-				/unknown option "wirte".*read, write, publish/,
+				/unknown option "acess". The only option is access/,
 			);
 			expect(() =>
 				normalize({ collections: {}, globals: { banner: unknown } }),
 			).toThrow(/Global "banner" has the unknown option "nope"/);
 		});
 
-		it("refuses delete on a global", () => {
-			const deletable: Record<string, unknown> = { delete: true };
+		it.each(["read", "write", "publish", "delete"])(
+			"refuses the removed %s flag with the access that replaces it",
+			(name) => {
+				const settings: Record<string, unknown> = { [name]: false };
 
+				expect(() => normalize({ collections: { pages: settings } })).toThrow(
+					`Collection "pages" has the option "${name}", which was removed. Use access: { update: false } instead of write: false, access: { publish: false } instead of publish: false, access: { delete: true } instead of delete: true.`,
+				);
+			},
+		);
+
+		it("refuses an unknown access and names the operations", () => {
+			const typo: Record<string, unknown> = { access: { updat: false } };
+			const deletable: Record<string, unknown> = { access: { delete: true } };
+
+			expect(() => normalize({ collections: { pages: typo } })).toThrow(
+				/unknown access "updat".*read, create, update, publish, delete/,
+			);
 			expect(() =>
 				normalize({ collections: {}, globals: { banner: deletable } }),
-			).toThrow(/unknown option "delete".*read, write, publish\./);
-		});
-
-		it("refuses the removed unattended delete", () => {
-			const bins: CollectionConfig = { slug: "bins", trash: true, fields: [] };
-			const unattended: Record<string, unknown> = { delete: "unattended" };
-
-			expect(() =>
-				normalize(
-					{ collections: { bins: unattended } },
-					rawConfig([users, bins]),
-				),
-			).toThrow(/delete: "unattended", which was removed in 3\.0/);
+			).toThrow(/unknown access "delete".*read, update, publish\./);
 		});
 
 		it.each([
@@ -377,61 +411,34 @@ describe("normalizeOptions", () => {
 			},
 		);
 
-		it("refuses an option that is not a boolean", () => {
-			for (const name of ["read", "write", "publish"]) {
-				const settings: Record<string, unknown> = { [name]: "yes" };
+		it("refuses access that is neither a boolean nor a function", () => {
+			const settings: Record<string, unknown> = { access: { read: "yes" } };
+			const notObject: Record<string, unknown> = { access: true };
 
+			expect(() => normalize({ collections: { pages: settings } })).toThrow(
+				/has access.read: "yes". Use a boolean or an access function/,
+			);
+			expect(() => normalize({ collections: { pages: notObject } })).toThrow(
+				/has access that is not an object/,
+			);
+		});
+
+		it.each([true, false, () => true])(
+			"refuses access.publish %s on an entity without drafts",
+			(publish) => {
+				expect(() =>
+					normalize({ collections: { tags: { access: { publish } } } }),
+				).toThrow(
+					'Collection "tags" has access.publish but no drafts, so there is nothing to publish.',
+				);
 				expect(() =>
 					normalize({
-						collections: { pages: settings },
+						collections: {},
+						globals: { banner: { access: { publish } } },
 					}),
-				).toThrow(new RegExp(`has ${name}: "yes". Use true or false`));
-			}
-
-			expect(() =>
-				normalize({
-					collections: {},
-					globals: { banner: { read: 1 as unknown as boolean } },
-				}),
-			).toThrow(/Use true or false/);
-		});
-
-		it("names the replacement for the old write modes", () => {
-			expect(() =>
-				normalize({
-					collections: { pages: { write: "draft" as unknown as boolean } },
-				}),
-			).toThrow(/write: "draft".*Use \{ publish: false \}/);
-			expect(() =>
-				normalize({
-					collections: { pages: { write: "live" as unknown as boolean } },
-				}),
-			).toThrow(/write: "live".*on by default/);
-		});
-
-		it("refuses publish: true on an entity without drafts", () => {
-			expect(() =>
-				normalize({ collections: { tags: { publish: true } } }),
-			).toThrow(/"tags" has no drafts.*publish: true/);
-			expect(() =>
-				normalize({ collections: {}, globals: { banner: { publish: true } } }),
-			).toThrow(/"banner" has no drafts/);
-		});
-
-		it("refuses publish: false on an entity without drafts and names the fix", () => {
-			expect(() =>
-				normalize({ collections: { tags: { publish: false } } }),
-			).toThrow(/"tags" has no drafts, so every write goes live.*write: false/);
-			expect(() =>
-				normalize({ collections: {}, globals: { banner: { publish: false } } }),
-			).toThrow(/"banner" has no drafts/);
-		});
-
-		it("refuses publish: true with write: false", () => {
-			expect(() =>
-				normalize({ collections: { pages: { write: false, publish: true } } }),
-			).toThrow(/publish: true but write: false/);
-		});
+				).toThrow(/Global "banner" has access.publish but no drafts/);
+			},
+		);
 
 		it("refuses versions as an unknown option", () => {
 			const settings: Record<string, unknown> = { versions: true };
@@ -459,15 +466,19 @@ describe("normalizeOptions", () => {
 				),
 			).not.toThrow();
 			expect(() => normalize({ collections: { pages: true } }, config)).toThrow(
-				/localizeStatus.*Set publish: false or write: false\./,
+				/localizeStatus.*Set access: \{ publish: false \} or access: \{ update: false \}\./,
 			);
 			expect(
-				normalize({ collections: { pages: { publish: false } } }, config)
-					.collections[0],
+				normalize(
+					{ collections: { pages: { access: { publish: false } } } },
+					config,
+				).collections[0],
 			).toMatchObject({ write: true, publish: false });
 			expect(
-				normalize({ collections: { pages: { write: false } } }, config)
-					.collections[0]?.write,
+				normalize(
+					{ collections: { pages: { access: { update: false } } } },
+					config,
+				).collections[0]?.write,
 			).toBe(false);
 		});
 	});
@@ -476,7 +487,10 @@ describe("normalizeOptions", () => {
 		const config = rawConfig([users, pages]);
 
 		expect(() =>
-			normalize({ collections: { users: { write: true } } }, config),
+			normalize(
+				{ collections: { users: { access: { update: true } } } },
+				config,
+			),
 		).toThrow(/Auth collection/);
 		// Read is refused too: auth documents carry credentials.
 		expect(() => normalize({ collections: { users: true } }, config)).toThrow(
@@ -544,7 +558,13 @@ describe("normalizeOptions", () => {
 				hasVersions: false,
 				delete: false,
 				isUpload: false,
-				fieldName: "payloadFolders",
+				access: {
+					read: true,
+					create: true,
+					update: true,
+					publish: true,
+					delete: false,
+				},
 			});
 		});
 
@@ -552,8 +572,10 @@ describe("normalizeOptions", () => {
 			const config = withFolders({ slug: "dirs" });
 
 			expect(
-				normalize({ collections: { dirs: { write: false } } }, config)
-					.collections[0],
+				normalize(
+					{ collections: { dirs: { access: { update: false } } } },
+					config,
+				).collections[0],
 			).toMatchObject({ slug: "dirs", read: true, write: false });
 			expect(() =>
 				normalize({ collections: { "payload-folders": true } }, config),
@@ -571,8 +593,10 @@ describe("normalizeOptions", () => {
 
 		it("refuses delete on the folder collection", () => {
 			expect(() =>
-				normalize({ collections: { "payload-folders": { delete: true } } }),
-			).toThrow(/"payload-folders" holds folders.*Remove delete\./);
+				normalize({
+					collections: { "payload-folders": { access: { delete: true } } },
+				}),
+			).toThrow(/"payload-folders" holds folders.*Remove access.delete\./);
 		});
 
 		it("refuses the removed folders option and names the upgrade section", () => {
@@ -614,7 +638,7 @@ describe("normalizeOptions", () => {
 		it("refuses delete on a hierarchy collection", () => {
 			const config = rawConfig([users, { slug: "dirs", fields: [] }]);
 			const normalized = normalize(
-				{ collections: { dirs: { delete: true } } },
+				{ collections: { dirs: { access: { delete: true } } } },
 				config,
 			);
 
@@ -631,7 +655,9 @@ describe("normalizeOptions", () => {
 					sanitized([{ slug: "dirs", hierarchy: {} }]),
 					normalized,
 				);
-			}).toThrow(/"dirs" is a folder or tag collection.*Remove delete\./);
+			}).toThrow(
+				/"dirs" is a folder or tag collection.*Remove access.delete\./,
+			);
 		});
 	});
 
@@ -661,41 +687,6 @@ describe("normalizeOptions", () => {
 		expect(() =>
 			normalize({ collections: {}, globals: { nope: true } }),
 		).toThrow(/Exposed global "nope" does not exist/);
-	});
-
-	it("lets a global and a collection share a capability field name", () => {
-		const settings: GlobalConfig = { slug: "settings", fields: [] };
-		const collection: CollectionConfig = { slug: "settings", fields: [] };
-		const config = rawConfig([users, collection], [settings]);
-
-		// Separate capability groups, so the two never collide.
-		const normalized = normalize(
-			{ collections: { settings: true }, globals: { settings: true } },
-			config,
-		);
-
-		expect(normalized.collections[0]?.fieldName).toBe("settings");
-		expect(normalized.globals[0]?.fieldName).toBe("settings");
-	});
-
-	it("refuses two globals mapping to the same capability field name", () => {
-		const config = rawConfig(
-			[users],
-			[
-				{ slug: "site-settings", fields: [] },
-				{ slug: "site_settings", fields: [] },
-			],
-		);
-
-		expect(() =>
-			normalize(
-				{
-					collections: {},
-					globals: { "site-settings": true, site_settings: true },
-				},
-				config,
-			),
-		).toThrow(/another exposed global already uses/);
 	});
 
 	it("requires admin.user to be an existing auth collection", () => {
@@ -735,6 +726,7 @@ describe("normalizeOptions", () => {
 		const tool = (name: string) => ({
 			name,
 			description: "",
+			access: () => true,
 			handler: () => ({ content: [] }),
 		});
 
@@ -749,12 +741,68 @@ describe("normalizeOptions", () => {
 		).toThrow(/used twice/);
 	});
 
-	it("refuses capability field name collisions", () => {
-		const config = rawConfig([users, pages, { ...pages, slug: "Pages" }]);
+	it.each([
+		[
+			"neither access nor a collection",
+			{},
+			'Tool "x" needs access, or collection and requires. Standalone tools must declare access, e.g. access: ({ req }) => hasScope(req, "reports").',
+		],
+		[
+			"a collection without requires",
+			{ collection: "pages" },
+			'Tool "x" needs access, or collection and requires.',
+		],
+		[
+			"access and a collection",
+			{ access: () => true, collection: "pages", requires: "read" },
+			'Tool "x" declares access and collection. Use one of them.',
+		],
+		[
+			"isEnabled",
+			{ isEnabled: () => true },
+			'Tool "x" has isEnabled, which was removed. Use access: ({ req }) => ..., or collection and requires.',
+		],
+		[
+			"an unknown requires",
+			{ collection: "pages", requires: "write" },
+			'Tool "x" has requires: "write". Use "read", "create", "update" or "delete".',
+		],
+		[
+			"an unexposed collection",
+			{ collection: "posts", requires: "read" },
+			'Tool "x" is bound to "posts", which mcpx does not expose.',
+		],
+	])("refuses a tool with %s", (_, declared, message) => {
+		const tool = {
+			name: "x",
+			description: "",
+			handler: () => ({ content: [] }),
+			...declared,
+		} as unknown as McpxAnyTool;
 
 		expect(() =>
-			normalize({ collections: { pages: true, Pages: true } }, config),
-		).toThrow(/capability field/);
+			normalize({ collections: { pages: true }, tools: [tool] }),
+		).toThrow(message);
+	});
+
+	it("accepts a standalone and a bound tool", () => {
+		const tool = (declared: object) =>
+			({
+				name: "collection" in declared ? "bound" : "standalone",
+				description: "",
+				handler: () => ({ content: [] }),
+				...declared,
+			}) as unknown as McpxAnyTool;
+
+		expect(
+			normalize({
+				collections: { pages: true },
+				tools: [
+					tool({ access: () => true }),
+					tool({ collection: "pages", requires: "update" }),
+				],
+			}).tools,
+		).toHaveLength(2);
 	});
 
 	describe("oauth", () => {
@@ -807,46 +855,44 @@ describe("normalizeOptions", () => {
 		});
 	});
 
-	describe("presets", () => {
-		const preset = {
-			label: "Tags only",
-			capabilities: { collections: { tags: { read: true } } },
-		};
-
-		it("keeps the app presets", () => {
+	describe("scopes", () => {
+		it("keeps the app scopes", () => {
 			expect(
-				normalize({ collections: {}, presets: { "tags-only": preset } })
-					.presets,
-			).toEqual({ "tags-only": preset });
+				normalize({
+					collections: {},
+					scopes: { reports: { label: "Run site reports" } },
+				}).scopes,
+			).toEqual({ reports: { label: "Run site reports" } });
 		});
 
-		it.each([["Tags"], ["1tags"], ["tags_only"], [""]])(
-			"refuses the preset name %j",
+		it.each([["Reports"], ["1reports"], ["site_reports"], [""]])(
+			"refuses the scope name %j",
 			(name) => {
 				expect(() =>
-					normalize({ collections: {}, presets: { [name]: preset } }),
-				).toThrow(/must match/);
+					normalize({ collections: {}, scopes: { [name]: { label: "X" } } }),
+				).toThrow(
+					`[payloadcms-mcpx] Scope name "${name}" must match ^[a-z][a-z0-9-]*$.`,
+				);
 			},
 		);
 
-		it.each([["read"], ["write"], ["everything"]])(
+		it.each([["read"], ["write"], ["publish"], ["delete"]])(
 			"refuses the built-in name %s",
 			(name) => {
 				expect(() =>
-					normalize({ collections: {}, presets: { [name]: preset } }),
-				).toThrow(/reserved for a built-in preset/);
+					normalize({ collections: {}, scopes: { [name]: { label: "X" } } }),
+				).toThrow(
+					`[payloadcms-mcpx] Scope "${name}" is built in and cannot be declared.`,
+				);
 			},
 		);
 
-		it("refuses a preset without a label or capabilities", () => {
-			const broken = { label: "" } as unknown as typeof preset;
-
-			expect(() => normalize({ collections: {}, presets: { broken } })).toThrow(
-				/needs a label and a capabilities object/,
-			);
+		it("refuses a scope without a label", () => {
+			expect(() =>
+				normalize({ collections: {}, scopes: { reports: { label: "" } } }),
+			).toThrow(/Scope "reports" needs a label/);
 		});
 	});
-
 	describe("default exposure", () => {
 		const hidden: CollectionConfig = {
 			slug: "hidden-things",

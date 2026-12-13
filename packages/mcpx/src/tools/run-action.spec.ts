@@ -2,12 +2,17 @@ import { APIError } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runAction } from "./run-action.js";
-import { entity, scopeFor } from "../../test/builders/scope.js";
-import { isToolEnabled, toolInputSchema } from "../define-tool.js";
+import { entity, scopeFor } from "../../test/builders/env.js";
+import { toolInputSchema } from "../define-tool.js";
 import { parseResult } from "../result.js";
 
 import type { McpxAction } from "../action.js";
-import type { McpxToolScope } from "../types.js";
+import type { McpxToolEnv } from "../types.js";
+
+// The entity access check runs against a real config in the integration specs.
+vi.mock("../access.js", () => ({
+	allowsDocument: () => Promise.resolve(true),
+}));
 
 const action = (overrides: Partial<McpxAction>): McpxAction => ({
 	kind: "collection",
@@ -16,7 +21,7 @@ const action = (overrides: Partial<McpxAction>): McpxAction => ({
 	description: "Runs it",
 	scope: "collection",
 	method: "post",
-	requires: "write",
+	requires: "update",
 	fields: [],
 	handler: vi.fn(() => Response.json({ ran: true })),
 	...overrides,
@@ -34,28 +39,25 @@ const ACTIONS = [
 	}),
 ];
 
-const scopeWith = (capabilities: unknown): McpxToolScope =>
+const scopeWith = (scopes: string[]): McpxToolEnv =>
 	scopeFor(
 		{
 			collections: [entity("posts"), entity("pages", { delete: true })],
 			globals: [entity("settings")],
 			actions: ACTIONS,
 		},
-		capabilities,
+		scopes,
 	);
 
-const call = (scope: McpxToolScope, args: Record<string, unknown>) =>
+const call = (env: McpxToolEnv, args: Record<string, unknown>) =>
 	runAction.handler({
 		args: args as never,
-		scope,
-		req: scope.req,
+		env,
+		req: env.req,
 		extra: undefined as never,
 	});
 
-const WRITER = {
-	collections: { posts: { read: true, write: true } },
-	globals: { settings: { read: true, write: true } },
-};
+const WRITER = ["write"];
 
 describe("runAction", () => {
 	beforeEach(() => {
@@ -63,32 +65,16 @@ describe("runAction", () => {
 	});
 
 	it("is enabled only where an action is reachable", () => {
-		expect(isToolEnabled(runAction, scopeWith(WRITER))).toBe(true);
+		expect(runAction.available(scopeWith(WRITER))).toBe(true);
+		expect(runAction.available(scopeWith(["read"]))).toBe(true);
+		expect(runAction.available(scopeWith([]))).toBe(false);
 		expect(
-			isToolEnabled(
-				runAction,
-				scopeWith({ collections: { posts: { read: true } } }),
-			),
-		).toBe(true);
-		expect(
-			isToolEnabled(
-				runAction,
-				scopeWith({ collections: { pages: { read: true } } }),
-			),
-		).toBe(false);
-		expect(
-			isToolEnabled(
-				runAction,
-				scopeFor({ collections: [entity("posts")] }, WRITER),
-			),
+			runAction.available(scopeFor({ collections: [entity("posts")] }, WRITER)),
 		).toBe(false);
 	});
 
 	it("narrows the entity and action enums to what the request reaches", () => {
-		const reader = toolInputSchema(
-			runAction,
-			scopeWith({ collections: { posts: { read: true } } }),
-		);
+		const reader = toolInputSchema(runAction, scopeWith(["read"]));
 		const writer = toolInputSchema(runAction, scopeWith(WRITER));
 
 		expect(
@@ -115,16 +101,16 @@ describe("runAction", () => {
 	});
 
 	it("refuses a document action without id, and an id elsewhere", async () => {
-		const scope = scopeWith(WRITER);
+		const env = scopeWith(WRITER);
 
 		await expect(
-			call(scope, { collection: "posts", action: "translate" }),
+			call(env, { collection: "posts", action: "translate" }),
 		).rejects.toThrow('"id" is required');
 		await expect(
-			call(scope, { collection: "posts", action: "count", id: 1 }),
+			call(env, { collection: "posts", action: "count", id: 1 }),
 		).rejects.toThrow('"id" must be omitted');
 		await expect(
-			call(scope, { global: "settings", action: "rebuild", id: 1 }),
+			call(env, { global: "settings", action: "rebuild", id: 1 }),
 		).rejects.toThrow('"id" must be omitted');
 	});
 

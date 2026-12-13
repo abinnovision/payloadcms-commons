@@ -25,7 +25,6 @@ import { MEDIA_DIR } from "../fixtures/collections.js";
 
 import type { McpClient } from "./helpers/mcp.js";
 import type { Booted } from "./helpers/payload.js";
-import type { McpxCapabilities } from "../../src/index.js";
 import type { CollectionConfig, Payload } from "payload";
 
 const CACHE_KEY = "mcpx-uploads";
@@ -81,15 +80,6 @@ const attachments: CollectionConfig = {
 	],
 };
 
-const CAPABILITIES: McpxCapabilities = {
-	collections: {
-		pages: { read: true, write: true },
-		media: { read: true, write: true, publish: true },
-		files: { read: true, write: true },
-		attachments: { read: true, write: true },
-	},
-};
-
 const PDF = Buffer.from("%PDF-1.7\n%%EOF\n");
 
 interface Upload {
@@ -131,26 +121,17 @@ describe("uploads through MCP", () => {
 			collections: [files, attachments],
 			plugin: {
 				collections: {
-					pages: { publish: false },
+					pages: { access: { publish: false } },
 					media: true,
 					files: true,
 					attachments: true,
-				},
-				presets: {
-					editor: { label: "Editor", capabilities: CAPABILITIES },
-					"pages-only": {
-						label: "Pages only",
-						capabilities: {
-							collections: { pages: { read: true, write: true } },
-						},
-					},
 				},
 			},
 		});
 
 		mcp = createMcpClient(
 			booted,
-			(await seedConnection(booted.payload, { preset: "editor" })).key,
+			(await seedConnection(booted.payload, { scopes: "publish delete" })).key,
 		);
 	});
 
@@ -768,12 +749,12 @@ describe("uploads through MCP", () => {
 
 		it.each([
 			["trashed", () => ({ deletedAt: new Date().toISOString() })],
-			["narrowed", () => ({ preset: "read" })],
+			["narrowed", () => ({ scopes: "read" })],
 		])(
 			"refuses a connection %s after the grant was issued",
 			async (_label, change) => {
 				const { key, connectionId } = await seedConnection(booted.payload, {
-					preset: "editor",
+					scopes: "publish delete",
 				});
 				const upload = await issue(
 					"createDocument",
@@ -1019,7 +1000,7 @@ describe("uploads through MCP", () => {
 
 		it("refuses a connection that lost read after the grant was issued", async () => {
 			const { key, connectionId } = await seedConnection(booted.payload, {
-				preset: "editor",
+				scopes: "publish delete",
 			});
 			const { id } = await createMedia(booted.payload, "Unticked");
 			const download = await issueDownload(
@@ -1031,7 +1012,8 @@ describe("uploads through MCP", () => {
 			await booted.payload.update({
 				collection: MCPX_CONNECTIONS_SLUG as never,
 				id: connectionId,
-				data: { preset: "pages-only" },
+				// An app scope alone grants no read.
+				data: { scopes: "reports" },
 				overrideAccess: true,
 			});
 
