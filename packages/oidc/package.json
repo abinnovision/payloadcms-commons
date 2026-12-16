@@ -69,7 +69,7 @@
 		"@payloadcms/db-sqlite": "4.0.0-beta.2",
 		"@payloadcms/ui": "4.0.0-beta.2",
 		"@swc/core": "^1.16.30",
-		"@types/node": "^26.6.7",
+		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.0",
 		"@vitest/coverage-v8": "^5.1.2",
 		"eslint": "^10.16.0",
@@ -79,7 +79,7 @@
 		"publint": "^0.3.25",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
-		"tsdown": "^0.23.9",
+		"tsdown": "^0.23.10",
 		"typescript": "^6.0.3",
 		"unplugin-swc": "^2.0.0",
 		"vitest": "^5.1.2"
