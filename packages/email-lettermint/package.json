@@ -44,13 +44,6 @@
 		"test-unit:watch": "vitest --config vitest.config.mts",
 		"typecheck": "tsc --noEmit"
 	},
-	"lint-staged": {
-		"{src,test}/**/*.ts": [
-			"eslint --fix",
-			"prettier --write"
-		],
-		"*.{json{,5},md,y{,a}ml}": "prettier --write"
-	},
 	"prettier": "@abinnovision/prettier-config",
 	"dependencies": {
 		"lettermint": "^2.8.0"

@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-
 import { defineConfig } from "tsdown";
 import swc from "unplugin-swc";
 

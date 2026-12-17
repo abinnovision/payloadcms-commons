@@ -19,13 +19,6 @@
 		"start": "next start -p 3001",
 		"typecheck": "tsc --noEmit"
 	},
-	"lint-staged": {
-		"src/**/*.{ts,tsx}": [
-			"eslint --fix",
-			"prettier --write"
-		],
-		"*.{json{,5},md,y{,a}ml}": "prettier --write"
-	},
 	"prettier": "@abinnovision/prettier-config",
 	"dependencies": {
 		"@abinnovision/payloadcms-colophon": "workspace:*",

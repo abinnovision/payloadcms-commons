@@ -15,13 +15,6 @@
 		"start": "PORT=3101 node --env-file-if-exists=.env dist/server.mjs",
 		"typecheck": "tsc --noEmit"
 	},
-	"lint-staged": {
-		"{src/**/*,*}.ts": [
-			"eslint --fix",
-			"prettier --write"
-		],
-		"*.{json{,5},md,y{,a}ml}": "prettier --write"
-	},
 	"prettier": "@abinnovision/prettier-config",
 	"dependencies": {
 		"@abinnovision/payloadcms-flue": "workspace:*",

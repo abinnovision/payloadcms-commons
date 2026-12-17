@@ -1,4 +1,3 @@
-import { defineConfig } from "eslint/config";
 import {
 	base,
 	configFiles,
@@ -6,6 +5,7 @@ import {
 	stylistic,
 	vitest,
 } from "@abinnovision/eslint-config-base";
+import { defineConfig } from "eslint/config";
 
 export default defineConfig([
 	{ extends: [base, nestjs, vitest, stylistic] },

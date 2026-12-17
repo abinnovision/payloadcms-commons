@@ -1,4 +1,3 @@
-import { defineConfig } from "eslint/config";
 import {
 	base,
 	configFiles,
@@ -6,6 +5,7 @@ import {
 	stylistic,
 	vitest,
 } from "@abinnovision/eslint-config-base";
+import { defineConfig } from "eslint/config";
 
 /** Payload 4 hands server components a framework adapter, so nothing here needs Next. */
 const noNext = {
@@ -19,8 +19,10 @@ export default defineConfig([
 	{ files: ["*.{c,m,}{t,j}s"], extends: [configFiles] },
 	{
 		rules: {
-			// Symbols are exported inline on their declaration, so exports are
-			// interleaved with the private helpers they sit next to.
+			/*
+			 * Symbols are exported inline on their declaration, so exports are
+			 * interleaved with the private helpers they sit next to.
+			 */
 			"import/exports-last": "off",
 			"@typescript-eslint/no-restricted-imports": [
 				"error",

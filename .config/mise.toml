@@ -1,0 +1,14 @@
+[tools]
+hk = "2.16.0"
+# Payload 4 requires Node 24.22.1 or later.
+node = "24.22.1"
+shellcheck = "0.12.0"
+shfmt = "3.15.0"
+
+[settings]
+# Yarn is installed in the version that packageManager in package.json names.
+idiomatic_version_file_enable_tools = ["yarn"]
+
+[tasks.setup-dev]
+description = "Install dependencies and the git hooks"
+run = ["yarn install", "hk install --mise"]

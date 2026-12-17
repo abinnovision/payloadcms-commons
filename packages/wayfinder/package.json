@@ -65,13 +65,6 @@
 		"test-unit:watch": "vitest --config vitest.config.mts",
 		"typecheck": "tsc --noEmit"
 	},
-	"lint-staged": {
-		"src/**/*.{ts,tsx}": [
-			"eslint --fix",
-			"prettier --write"
-		],
-		"*.{json{,5},md,y{,a}ml}": "prettier --write"
-	},
 	"prettier": "@abinnovision/prettier-config",
 	"dependencies": {
 		"path-to-regexp": "^8.4.2"
