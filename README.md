@@ -66,7 +66,7 @@ them yet, so its blocks are not addressable from live preview.
 ## Compatibility
 
 - **Payload CMS** 3+
-- **Node.js** 24+ (see [`.tool-versions`](.tool-versions))
+- **Node.js** 24+ (see [`.config/mise.toml`](.config/mise.toml))
 - **Module format**: ESM (Payload itself is ESM-only), with type declarations
 - **License**: Apache-2.0
 
@@ -76,14 +76,19 @@ Yarn 4 monorepo with [Turbo](https://turbo.build/).
 
 ### Prerequisites
 
-- Node.js 24+
-- [Corepack](https://nodejs.org/api/corepack.html) enabled (`corepack enable`)
+- [mise](https://mise.jdx.dev/), which installs Node.js, Yarn, hk, shellcheck and shfmt in
+  their pinned versions
 
 ### Setup
 
 ```bash
-yarn install
+mise install
+mise run setup-dev
 ```
+
+`mise run setup-dev` installs the dependencies and the git hooks. [hk](https://hk.jdx.dev/)
+runs the hooks (`.config/hk.pkl`): formatters and linters on pre-commit, the conventional
+commit format on commit-msg.
 
 ### Commands
 

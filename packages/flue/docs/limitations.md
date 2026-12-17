@@ -137,7 +137,7 @@ submission. Stop, Archive and the transcript still work.
 Long streams can be cut by hosts that limit response duration, such as serverless platforms. The
 panel long-polls, and the SDK resumes from the last offset it applied.
 
-Payload 4.0.0-beta.7 requires Node 24.22.1 or later; the repository's `.tool-versions` pins
+Payload 4.0.0-beta.7 requires Node 24.22.1 or later; the repository's `.config/mise.toml` pins
 24.22.1. Flue 2.3.0 requires Node 22.19.0 or later, so the sidecar can run on an older Node than
 Payload.
 

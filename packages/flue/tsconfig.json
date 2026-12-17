@@ -1,6 +1,6 @@
 {
 	"extends": ["../../tsconfig.base.json"],
-	"include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts"],
+	"include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "*.ts"],
 	"compilerOptions": {
 		"paths": {
 			"payload": ["../../apps/example-v4/node_modules/payload/dist/index.d.ts"],

@@ -1,4 +1,3 @@
-import { defineConfig } from "eslint/config";
 import {
 	base,
 	configFiles,
@@ -6,6 +5,7 @@ import {
 	stylistic,
 	vitest,
 } from "@abinnovision/eslint-config-base";
+import { defineConfig } from "eslint/config";
 
 /** Nothing in this package may reach for Next. The renderer is plain RSC. */
 const noNext = {
@@ -19,10 +19,15 @@ export default defineConfig([
 	{ files: ["*.{c,m,}{t,j}s"], extends: [configFiles] },
 	{
 		rules: {
-			// Symbols are exported inline on their declaration, so exports are
-			// interleaved with the private helpers they sit next to.
+			/*
+			 * Symbols are exported inline on their declaration, so exports are
+			 * interleaved with the private helpers they sit next to.
+			 */
 			"import/exports-last": "off",
-			"@typescript-eslint/no-restricted-imports": ["error", { patterns: [noNext] }],
+			"@typescript-eslint/no-restricted-imports": [
+				"error",
+				{ patterns: [noNext] },
+			],
 		},
 	},
 	{

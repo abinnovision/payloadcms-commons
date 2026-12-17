@@ -58,13 +58,6 @@
 		"test-unit:watch": "vitest --config vitest.config.mts",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.v4.json"
 	},
-	"lint-staged": {
-		"{src,test}/**/*.{ts,tsx}": [
-			"eslint --fix",
-			"prettier --write"
-		],
-		"*.{json{,5},md,y{,a}ml}": "prettier --write"
-	},
 	"prettier": "@abinnovision/prettier-config",
 	"dependencies": {
 		"@modelcontextprotocol/sdk": "^1.32.0",

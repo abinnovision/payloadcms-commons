@@ -1,10 +1,10 @@
-import { defineConfig } from "eslint/config";
 import {
 	base,
 	configFiles,
 	stylistic,
 	vitest,
 } from "@abinnovision/eslint-config-base";
+import { defineConfig } from "eslint/config";
 
 export default defineConfig([
 	{ extends: [base, vitest, stylistic] },
