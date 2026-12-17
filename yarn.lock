@@ -44,7 +44,7 @@ __metadata:
     "@types/node": "npm:^26.6.12"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.2"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     payload: "npm:3.90.2"
     prettier: "npm:^3.10.2"
     publint: "npm:^0.3.25"
@@ -77,7 +77,7 @@ __metadata:
     "@swc/core": "npm:^1.16.30"
     "@types/node": "npm:^26.6.12"
     "@vitest/coverage-v8": "npm:^5.1.2"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     payload: "npm:3.90.2"
     prettier: "npm:^3.10.2"
     publint: "npm:^0.3.25"
@@ -102,7 +102,7 @@ __metadata:
     "@types/node": "npm:^26.6.12"
     "@types/nodemailer": "npm:^8.0.2"
     "@vitest/coverage-v8": "npm:^5.1.2"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     lettermint: "npm:^2.8.0"
     payload: "npm:3.90.2"
     prettier: "npm:^3.10.2"
@@ -135,7 +135,7 @@ __metadata:
     "@types/node": "npm:^26.6.12"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.2"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     eventsource-parser: "npm:^4.1.3"
     happy-dom: "npm:21.0.4"
     payload: "npm:4.0.0-beta.7"
@@ -196,7 +196,7 @@ __metadata:
     "@swc/core": "npm:^1.16.30"
     "@types/node": "npm:^26.6.12"
     "@vitest/coverage-v8": "npm:^5.1.2"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     payload: "npm:3.90.2"
     prettier: "npm:^3.10.2"
     publint: "npm:^0.3.25"
@@ -226,7 +226,7 @@ __metadata:
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.2"
     authlet: "npm:0.1.0-beta.8"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     ipaddr.js: "npm:2.2.0"
     payload: "npm:3.90.2"
     prettier: "npm:^3.10.2"
@@ -266,7 +266,7 @@ __metadata:
     "@types/node": "npm:^26.6.12"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.2"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     payload: "npm:3.90.2"
     prettier: "npm:^3.10.2"
     publint: "npm:^0.3.25"
@@ -300,7 +300,7 @@ __metadata:
     "@types/node": "npm:^26.6.12"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.2"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     jose: "npm:^6.2.12"
     oauth2-mock-server: "npm:^9.3.0"
     openid-client: "npm:^6.8.9"
@@ -338,7 +338,7 @@ __metadata:
     "@types/node": "npm:^26.6.12"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.2"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     payload: "npm:3.90.2"
     prettier: "npm:^3.10.2"
     publint: "npm:^0.3.25"
@@ -375,7 +375,7 @@ __metadata:
     "@types/node": "npm:^26.6.12"
     "@types/react": "npm:^19.3.0"
     "@vitest/coverage-v8": "npm:^5.1.2"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     path-to-regexp: "npm:^8.4.2"
     payload: "npm:3.90.2"
     prettier: "npm:^3.10.2"
@@ -2931,7 +2931,7 @@ __metadata:
     "@types/node": "npm:^26.6.12"
     "@types/react": "npm:^19.3.0"
     "@types/react-dom": "npm:^19.3.0"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     graphql: "npm:^17.0.2"
     next: "npm:^16.4.5"
     payload: "npm:3.90.2"
@@ -2954,7 +2954,7 @@ __metadata:
     "@flue/vite": "npm:2.3.1"
     "@types/node": "npm:^26.6.12"
     "@types/papaparse": "npm:^5.5.2"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     hono: "npm:^4.13.16"
     papaparse: "npm:5.7.1"
     prettier: "npm:^3.10.2"
@@ -2989,7 +2989,7 @@ __metadata:
     "@types/node": "npm:^26.6.12"
     "@types/react": "npm:^19.3.0"
     "@types/react-dom": "npm:^19.3.0"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     graphql: "npm:^16.8.1"
     next: "npm:^16.4.5"
     oauth2-mock-server: "npm:^9.3.0"
@@ -3012,7 +3012,7 @@ __metadata:
     "@abinnovision/prettier-config": "npm:^2.2.0"
     "@commitlint/cli": "npm:^21.3.0"
     "@vitest/coverage-v8": "npm:^5.1.2"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     husky: "npm:^9.1.7"
     lint-staged: "npm:^17.7.0"
     prettier: "npm:^3.10.2"
@@ -3032,7 +3032,7 @@ __metadata:
     "@abinnovision/eslint-config-base": "npm:^3.4.2"
     "@abinnovision/prettier-config": "npm:^2.2.0"
     "@types/node": "npm:^26.6.12"
-    eslint: "npm:^10.16.0"
+    eslint: "npm:^10.17.0"
     prettier: "npm:^3.10.2"
     typescript: "npm:^6.0.3"
     vite: "npm:^8.4.2"
@@ -6819,13 +6819,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/esrecurse@npm:^4.3.1":
-  version: 4.3.1
-  resolution: "@types/esrecurse@npm:4.3.1"
-  checksum: 10/ada5798554b76ac466e90fff26a769b65f905666f32988dcd1b6cf8288896e0fb53080843fd644bf731d16719a6e09b155d623ce36545b75abdd99bb6dcec114
-  languageName: node
-  linkType: hard
-
 "@types/estree-jsx@npm:^1.0.0":
   version: 1.0.5
   resolution: "@types/estree-jsx@npm:1.0.5"
@@ -9182,15 +9175,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-scope@npm:^9.1.2":
-  version: 9.1.2
-  resolution: "eslint-scope@npm:9.1.2"
+"eslint-scope@npm:^9.1.3":
+  version: 9.1.3
+  resolution: "eslint-scope@npm:9.1.3"
   dependencies:
-    "@types/esrecurse": "npm:^4.3.1"
     "@types/estree": "npm:^1.0.8"
-    esrecurse: "npm:^4.3.0"
     estraverse: "npm:^5.2.0"
-  checksum: 10/d102a22525020be99a6897c0d5570b16a387b251e661ba70cedb4f983536d5acd45b9ea2ee05b63ab04f6c35e4f2ed00a113d1c6fb5f61ff879d92e46d0c2f15
+  checksum: 10/5162abb4756aafe9dabbaa1252fd39a899c21ff7922335773d0109a1850e6c668456e19abd2b213864fe2562272e5b01a955a46d6fa10eac91f6470cff61586f
   languageName: node
   linkType: hard
 
@@ -9215,9 +9206,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint@npm:^10.16.0":
-  version: 10.16.0
-  resolution: "eslint@npm:10.16.0"
+"eslint@npm:^10.17.0":
+  version: 10.17.0
+  resolution: "eslint@npm:10.17.0"
   dependencies:
     "@eslint-community/eslint-utils": "npm:^4.8.0"
     "@eslint-community/regexpp": "npm:^4.12.2"
@@ -9233,7 +9224,7 @@ __metadata:
     cross-spawn: "npm:^7.0.6"
     debug: "npm:^4.3.2"
     escape-string-regexp: "npm:^4.0.0"
-    eslint-scope: "npm:^9.1.2"
+    eslint-scope: "npm:^9.1.3"
     eslint-visitor-keys: "npm:^5.0.1"
     espree: "npm:^11.2.0"
     esquery: "npm:^1.7.0"
@@ -9256,7 +9247,7 @@ __metadata:
       optional: true
   bin:
     eslint: bin/eslint.js
-  checksum: 10/b7ff67a08189f30b650aca1aa8b39c8a466b502c293fe0e701706963868ab2f393126ab4b948baab7a44c92490a723b3d6227e3f2adb5ba142ce865eb6ee8348
+  checksum: 10/e7774b63342b83e00456eea974b6df450642438301ef67687d061577de04e8ec7b9a3e1f9a16aff04efd7ddfe8ec0eace4146af6258204a53b1a9b04a2755e5a
   languageName: node
   linkType: hard
 
@@ -9288,15 +9279,6 @@ __metadata:
   dependencies:
     estraverse: "npm:^5.1.0"
   checksum: 10/4afaf3089367e1f5885caa116ef386dffd8bfd64da21fd3d0e56e938d2667cfb2e5400ab4a825aa70e799bb3741e5b5d63c0b94d86e2d4cf3095c9e64b2f5a15
-  languageName: node
-  linkType: hard
-
-"esrecurse@npm:^4.3.0":
-  version: 4.3.0
-  resolution: "esrecurse@npm:4.3.0"
-  dependencies:
-    estraverse: "npm:^5.2.0"
-  checksum: 10/44ffcd89e714ea6b30143e7f119b104fc4d75e77ee913f34d59076b40ef2d21967f84e019f84e1fd0465b42cdbf725db449f232b5e47f29df29ed76194db8e16
   languageName: node
   linkType: hard
 

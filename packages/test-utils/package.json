@@ -26,7 +26,7 @@
 		"@abinnovision/eslint-config-base": "^3.4.2",
 		"@abinnovision/prettier-config": "^2.2.0",
 		"@types/node": "^26.6.12",
-		"eslint": "^10.16.0",
+		"eslint": "^10.17.0",
 		"prettier": "^3.10.2",
 		"vite": "^8.4.2",
 		"vitest": "^5.1.2"
