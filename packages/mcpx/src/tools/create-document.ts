@@ -21,6 +21,7 @@ import {
 	uploadedFile,
 	uploadHandoff,
 } from "../upload/file.js";
+import { focalPointWrite, uploadEditsRequest } from "../upload/focal-point.js";
 import { stripRowIds } from "../write/row-ids.js";
 
 import type { DocumentId } from "../entity.js";
@@ -120,6 +121,12 @@ export const createDocument = defineBuiltinTool({
 			return errorResult("Nothing was created.", { problems });
 		}
 
+		const write = focalPointWrite(target.config, {}, args.data);
+
+		if ("problems" in write) {
+			return errorResult("Nothing was created.", { problems: write.problems });
+		}
+
 		const bytes = uploadedFile(env.req);
 
 		if (file !== undefined) {
@@ -142,11 +149,11 @@ export const createDocument = defineBuiltinTool({
 
 		const created = (await payload.create({
 			collection: args.collection,
-			data: stripRowIds(args.data),
+			data: stripRowIds(write.data),
 			depth: 0,
 			draft: true,
 			overrideAccess: false,
-			req: env.req,
+			req: uploadEditsRequest(env.req, write.focalPoint),
 			...definedProps({ locale, file: bytes }),
 		})) as Record<string, unknown>;
 

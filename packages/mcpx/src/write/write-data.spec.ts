@@ -60,7 +60,7 @@ describe("buildWriteData", () => {
 		});
 	});
 
-	it("drops the base fields of an upload document", () => {
+	it("drops the base fields of an upload document except the focal point", () => {
 		const data = buildWriteData(
 			config,
 			schemaOf(config, { kind: "collection", slug: "media" }),
@@ -80,6 +80,11 @@ describe("buildWriteData", () => {
 			},
 		);
 
-		expect(data).toEqual({ alt: "A cat", credit: "Nobody" });
+		expect(data).toEqual({
+			alt: "A cat",
+			credit: "Nobody",
+			focalX: 50,
+			focalY: 50,
+		});
 	});
 });

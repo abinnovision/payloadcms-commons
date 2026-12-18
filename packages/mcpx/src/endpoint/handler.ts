@@ -9,6 +9,7 @@ import { authenticateRequest, resolveStrategyAuth } from "../auth/resolve.js";
 import { resolveApiKeyConnection } from "../connections/api-key.js";
 import { connectionAuthOf } from "../connections/strategy.js";
 import { ownValue, propOf } from "../guards.js";
+import { configSharp } from "../upload/image.js";
 
 import type { McpxAuthlet } from "../oauth/authlet.js";
 import type { NormalizedOptions } from "../options.js";
@@ -134,6 +135,7 @@ export const buildScope = (
 		limits: options.limits,
 		uploads: leasesAvailable(req) !== undefined,
 		diagnostics: options.diagnostics ? options.serverInfo : null,
+		sharp: options.sharp ?? configSharp(req),
 		exposure: {
 			collections: options.collections,
 			globals: options.globals,

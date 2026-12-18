@@ -12,6 +12,7 @@ import type {
 	McpxCollectionAccess,
 	McpxExposedEntity,
 	McpxPluginOptions,
+	McpxSharp,
 } from "./types.js";
 import type {
 	CollectionConfig,
@@ -58,6 +59,7 @@ export interface NormalizedOptions {
 	actions: McpxAction[];
 	serverInfo: { name: string; version: string };
 	diagnostics: boolean;
+	sharp?: McpxSharp;
 	/**
 	 * `undefined` while OAuth is off.
 	 */
@@ -727,6 +729,10 @@ export const normalizeOptions = (
 
 	assertUserCollection(collectionConfigs, userCollection);
 
+	if (options.sharp !== undefined && typeof options.sharp !== "function") {
+		fail("sharp is not a function. Pass the default export of sharp.");
+	}
+
 	const tools = options.tools ?? [];
 
 	assertTools(tools, reservedToolNames);
@@ -785,6 +791,7 @@ export const normalizeOptions = (
 			version: options.serverInfo?.version ?? MCPX_VERSION,
 		},
 		diagnostics: options.diagnostics ?? true,
+		...(options.sharp === undefined ? {} : { sharp: options.sharp }),
 		...normalizeOAuth(config, options.oauth),
 		exposeAll,
 		exposureNotes,

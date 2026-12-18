@@ -51,6 +51,7 @@ export const bootPayload = async (
 		admin?: Config["admin"];
 		serverURL?: string;
 		previousSecrets?: string[];
+		sharp?: unknown;
 		disableOnInit?: boolean;
 	} = {},
 ): Promise<Booted> => {
@@ -69,6 +70,7 @@ export const bootPayload = async (
 		...(args.previousSecrets === undefined
 			? {}
 			: { previousSecrets: args.previousSecrets }),
+		...(args.sharp === undefined ? {} : { sharp: args.sharp }),
 	});
 	const payload = await getPayload({
 		config,

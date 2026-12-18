@@ -236,7 +236,7 @@ describe("uploads through MCP", () => {
 	});
 
 	describe("the tool surface", () => {
-		it("describes only the fields the collection declares itself", async () => {
+		it("describes the declared fields and the focal point", async () => {
 			const result = await mcp.call("describeSchema", { collection: "media" });
 			const [root] = result.data as unknown as {
 				fields: { path: string }[];
@@ -245,6 +245,8 @@ describe("uploads through MCP", () => {
 			expect(root?.fields.map((field) => field.path)).toEqual([
 				"/alt",
 				"/credit",
+				"/focalX",
+				"/focalY",
 			]);
 		});
 
@@ -302,22 +304,56 @@ describe("uploads through MCP", () => {
 			expect(after["filesize"]).toBe(before["filesize"]);
 		});
 
-		/*
-		 * `focalX` is the one upload base field Payload leaves writable, so this
-		 * fails the moment the schema walk stops treating `admin.hidden` as hidden.
-		 */
-		it("refuses a patch aimed at an upload base field", async () => {
+		it("stores a focal point", async () => {
 			const { id } = await createMedia(booted.payload, "Focal");
 			const result = await mcp.call("patchDocument", {
 				collection: "media",
 				id,
 				locale: "en",
-				patches: [{ op: "replace", path: "/focalX", value: 10 }],
+				patches: [
+					{ op: "replace", path: "/focalX", value: 20 },
+					{ op: "replace", path: "/focalY", value: 70 },
+				],
+			});
+
+			expect(result.isError).toBe(false);
+			expect(await readDoc("media", id)).toMatchObject({
+				focalX: 20,
+				focalY: 70,
+			});
+		});
+
+		it("returns the original as image content without sharp", async () => {
+			const { id } = await createMedia(booted.payload, "Seen");
+			const { body } = await mcp.rpc("tools/call", {
+				name: "getDocument",
+				arguments: { collection: "media", id, image: true },
+			});
+			const content = (body.result?.content ?? []) as unknown as {
+				type: string;
+				data?: string;
+				mimeType?: string;
+			}[];
+
+			expect(content.find((block) => block.type === "image")).toEqual({
+				type: "image",
+				data: PIXEL.toString("base64"),
+				mimeType: "image/png",
+			});
+		});
+
+		it("refuses a patch aimed at an upload base field", async () => {
+			const { id } = await createMedia(booted.payload, "Width");
+			const result = await mcp.call("patchDocument", {
+				collection: "media",
+				id,
+				locale: "en",
+				patches: [{ op: "replace", path: "/width", value: 10 }],
 			});
 
 			expect(result.isError).toBe(true);
-			expect(JSON.stringify(result.data["problems"])).toContain("/focalX");
-			expect((await readDoc("media", id))["focalX"]).not.toBe(10);
+			expect(JSON.stringify(result.data["problems"])).toContain("/width");
+			expect((await readDoc("media", id))["width"]).not.toBe(10);
 		});
 	});
 

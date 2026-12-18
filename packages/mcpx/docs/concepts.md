@@ -8,19 +8,19 @@ the same.
 
 ## Tools
 
-| Tool                | Arguments                                                                                                      |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `listCapabilities`  | none                                                                                                           |
-| `describeSchema`    | `collection` or `global`, `paths?`, `expand?`                                                                  |
-| `findDocuments`     | `collection`, `where?`, `sort?`, `limit?`, `page?`, `depth?`, `select?`, `locale?`, `draft?`                   |
-| `getDocument`       | `collection` + `id` or `global`, `path?`, `depth?`, `locale?`, `draft?`, `outline?`, `versionId?`, `diffFrom?` |
-| `findVersions`      | `collection` + `id` or `global`, `limit?`, `page?`, `status?`, `locale?`                                       |
-| `patchDocument`     | `collection` + `id` or `global`, `locale`, `patches`, `expectedUpdatedAt?`, `file?`                            |
-| `createDocument`    | `collection`, `locale`, `data`, `file?`                                                                        |
-| `duplicateDocument` | `collection`, `id`                                                                                             |
-| `validateDocument`  | `collection` + `id` or `global`, `locale?`                                                                     |
-| `publishDocument`   | `collection` + `id` or `global`, `locale?`, `expectedUpdatedAt?`                                               |
-| `deleteDocument`    | `collection`, `id`, `expectedUpdatedAt?`                                                                       |
+| Tool                | Arguments                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `listCapabilities`  | none                                                                                                                                  |
+| `describeSchema`    | `collection` or `global`, `paths?`, `expand?`                                                                                         |
+| `findDocuments`     | `collection`, `where?`, `sort?`, `limit?`, `page?`, `depth?`, `select?`, `locale?`, `draft?`                                          |
+| `getDocument`       | `collection` + `id` or `global`, `path?`, `depth?`, `locale?`, `draft?`, `outline?`, `versionId?`, `diffFrom?`, `download?`, `image?` |
+| `findVersions`      | `collection` + `id` or `global`, `limit?`, `page?`, `status?`, `locale?`                                                              |
+| `patchDocument`     | `collection` + `id` or `global`, `locale`, `patches`, `expectedUpdatedAt?`, `file?`                                                   |
+| `createDocument`    | `collection`, `locale`, `data`, `file?`                                                                                               |
+| `duplicateDocument` | `collection`, `id`                                                                                                                    |
+| `validateDocument`  | `collection` + `id` or `global`, `locale?`                                                                                            |
+| `publishDocument`   | `collection` + `id` or `global`, `locale?`, `expectedUpdatedAt?`                                                                      |
+| `deleteDocument`    | `collection`, `id`, `expectedUpdatedAt?`                                                                                              |
 
 `locale` is only present when the config has localization. `depth` defaults to 0 and is capped
 by `limits.maxDepth`; `limit` defaults to 10 and is capped by `limits.maxLimit`. `draft` defaults
@@ -185,8 +185,8 @@ An upload collection may be exposed for write. `patchDocument` and `validateDocu
 and `publishDocument` does under the same `publish` rule as other collections, so a client
 can edit the fields the collection declares, such as `alt` or a credit.
 
-The base fields Payload adds (`filename`, `url`, `filesize`, `sizes`, the focal point) are neither
-described nor writable.
+The base fields Payload adds (`filename`, `url`, `filesize`, `sizes`) are neither described nor
+writable. The focal point is the exception, see [Focal point](#focal-point).
 
 Files go through MCP where the collection sets `upload.mimeTypes`. There, `createDocument` takes
 the collection and requires `file`, and `patchDocument` takes `file` to replace the file of an
@@ -218,6 +218,38 @@ adds `download: { url, method: "GET", headers, expiresAt }`. The GET to that URL
 returns the file, served by the collection's own `/file/:filename` endpoint as the connection's
 user, so it works where `access.read` is not public. It does not combine with `path`, `versionId` or
 `diffFrom`.
+
+### Focal point
+
+Where Payload adds a focal point, `describeSchema` lists `focalX` and `focalY`: numbers from 0 to
+100, in percent of the width from the left edge and of the height from the top edge. Payload
+rounds them to whole numbers. A `patchDocument` that changes either re-crops the image sizes around
+the new point, and `createDocument` crops a new file around it. A value outside 0 to 100 fails the
+call, and so does a change on a collection with `upload.focalPoint: false`.
+
+On Payload 3 with `sharp` configured, the re-crop writes the size files in place, under the names
+the published document already uses. The change therefore applies live at once, also on a
+collection with drafts where the write itself lands as a draft, and the `patchDocument` description
+says so. The new `focalX` and `focalY` reach the published document when the draft is published.
+Payload 4 writes the re-cropped files under new names, so the description makes no such claim
+there.
+
+`getDocument` with `image: true` adds the image as MCP image content, so a vision model can see
+where to place the point. mcpx reads the original the same way `download` reads it and scales a
+copy in memory: turned upright as its EXIF orientation says, at most 1568 pixels on its longer edge,
+never enlarged, a JPEG as JPEG and anything else as WebP. Animated images show their first frame.
+Nothing is stored. The copy is made with the plugin's `sharp` option, which defaults to the `sharp`
+of the Payload 3 config. Payload 4 has no `sharp` in its config, so pass the import you give
+`sharpTransformer({ sharp })`:
+
+```ts
+mcpx({ sharp });
+```
+
+Without `sharp`, or when scaling fails, mcpx returns the original if it is a JPEG, PNG, GIF or WebP
+of at most 3.75 MB, which is 5 MB once encoded, and refuses the call otherwise. The original keeps
+its EXIF orientation then, so a phone photo can show sideways. The option does not combine with
+`path`, `versionId` or `diffFrom`.
 
 An upload collection without `upload.mimeTypes` stays patch-only: `createDocument` leaves it out
 of its `collection` enum and says why in its description. The requirements and refusals are in

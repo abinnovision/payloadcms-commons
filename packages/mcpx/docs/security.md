@@ -413,6 +413,15 @@ with 403 and stays claimable at its own endpoint. A storage adapter with
 `disablePayloadAccessControl` serves its files itself, so this endpoint and Payload's file access do
 not apply to them.
 
+`patchDocument` and `createDocument` drop `?uploadEdits` from the MCP request's query, so only a
+validated focal point reaches Payload's upload edits, never a crop or resize from the URL.
+
+A `getDocument` call with `image: true` reads the file within the call, through the same
+`/file/:filename` endpoint as the connection's user, so it needs no grant and no KV adapter.
+It scales a copy in memory and never stores it. On Payload 4, a file request that carries a
+`prefix` goes through the transformers' request handling, so a transformer other than Payload's
+sharp one may act on it.
+
 Uploads and downloads need all of the following, and no tool offers `file` or `download`
 otherwise. `upload.mimeTypes` applies to uploads only:
 

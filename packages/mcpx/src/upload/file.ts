@@ -6,6 +6,7 @@ import {
 } from "payload/shared";
 import { z } from "zod";
 
+import { hasFocalPoint } from "./focal-point.js";
 import { issueGrant } from "../leases/grant.js";
 import { leaseContext } from "../leases/lease.js";
 import { publicOrigin } from "../request.js";
@@ -347,3 +348,13 @@ export const downloadHandoff = async (
 		expiresAt: new Date(exp).toISOString(),
 	};
 };
+
+/**
+ * The upload collections whose focal point this connection may set.
+ */
+export const focalPointSlugs = (env: McpxToolEnv): string[] =>
+	env.collections.writable.filter((slug) => {
+		const config = env.req.payload.collections[slug]?.config;
+
+		return config !== undefined && hasFocalPoint(config);
+	});
