@@ -121,6 +121,7 @@ Claude Desktop and the MCP Inspector are covered in
 | `tools`                     | `[]`                                                          | Custom tools, see [`docs/custom-tools.md`](./docs/custom-tools.md).                                                |
 | `serverInfo`                | `payloadcms-mcpx` and the package version                     | `{ name, version }` reported to clients.                                                                           |
 | `diagnostics`               | `true`                                                        | Expose the server version plus repository and issue links.                                                         |
+| `sharp`                     | the Payload 3 config's `sharp`                                | Scales the images `getDocument` shows. On Payload 4, pass the `sharp` import you give `sharpTransformer`.          |
 
 The config only takes access away: `true` exposes everything the entity supports, and a
 connection's scopes decide what that connection may do. `access.publish: false` keeps MCP writes as

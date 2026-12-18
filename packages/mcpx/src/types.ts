@@ -113,6 +113,30 @@ export interface McpxExposedEntity extends McpxEntityCapabilities {
 }
 
 /**
+ * The part of a `sharp` image pipeline mcpx uses.
+ */
+export interface McpxSharpImage {
+	rotate: () => McpxSharpImage;
+	resize: (options: {
+		width: number;
+		height: number;
+		fit: "inside";
+		withoutEnlargement: boolean;
+	}) => McpxSharpImage;
+	jpeg: (options: { quality: number }) => McpxSharpImage;
+	webp: (options: {
+		quality: number;
+		smartSubsample: boolean;
+	}) => McpxSharpImage;
+	toBuffer: () => Promise<Buffer>;
+}
+
+/**
+ * The default export of `sharp`.
+ */
+export type McpxSharp = (input: Buffer) => McpxSharpImage;
+
+/**
  * The slugs a request may read, write, publish and delete.
  */
 export interface McpxToolSlugs {
@@ -142,6 +166,10 @@ export interface McpxToolEnv {
 	 * `null` when `diagnostics` is off.
 	 */
 	diagnostics: null | { name: string; version: string };
+	/**
+	 * Scales `getDocument` images. `null` when no `sharp` is configured.
+	 */
+	sharp: McpxSharp | null;
 	exposure: {
 		collections: McpxExposedEntity[];
 		globals: McpxExposedEntity[];
@@ -339,6 +367,13 @@ export type McpxPluginOptions = {
 	 * Expose the server version plus repository and issue links to clients. Default `true`.
 	 */
 	diagnostics?: boolean;
+	/**
+	 * The `sharp` import that scales the images `getDocument` shows. Default the
+	 * `sharp` of the Payload 3 config. Payload 4 has none, so pass the one you
+	 * give `sharpTransformer`. Without it, the original is shown when it is
+	 * small enough.
+	 */
+	sharp?: McpxSharp;
 	/**
 	 * Lets MCP clients connect through OAuth. Unset turns it on where
 	 * `serverURL` is an origin and Payload's database KV is in use, else it

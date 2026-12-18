@@ -27,9 +27,15 @@ import {
 	fileShape,
 	fileSlugs,
 	fileWriteRefusal,
+	focalPointSlugs,
 	uploadedFile,
 	uploadHandoff,
 } from "../upload/file.js";
+import {
+	focalPointWrite,
+	hasSharp,
+	uploadEditsRequest,
+} from "../upload/focal-point.js";
 import { applyPatchOperations, isElementPointer } from "../write/patch.js";
 import { withTransaction } from "../write/transaction.js";
 import { buildWriteData } from "../write/write-data.js";
@@ -39,11 +45,17 @@ import type { McpxToolEnv } from "../types.js";
 import type { PatchOperation } from "../write/patch.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
+// Only Payload 3 with `sharp` re-crops the files the live document serves.
+const focalPointSentence = (env: McpxToolEnv): string =>
+	focalPointSlugs(env).length > 0 && hasSharp(env.req)
+		? " Focal point changes re-crop images live, even in drafts."
+		: "";
+
 const DESCRIPTION = (
 	env: McpxToolEnv,
 ): string => `Applies JSON Patch operations to one document or global, e.g. {"op":"replace","path":"/title","value":"Home"}. If any operation fails, nothing is written and the response lists the problems.
 
-${liveWriteSentence(env, "write")}
+${liveWriteSentence(env, "write")}${focalPointSentence(env)}
 
 Read the document with getDocument right before patching. Append to a list with "/-". A new block needs "blockType". To clear a field, "replace" it with null, or with [] for an array or blocks field. "remove" only removes list elements. Indices shift with every add or remove, so remove from the last index to the first.
 
@@ -260,6 +272,20 @@ export const patchDocument = defineBuiltinTool({
 				};
 			}
 
+			const data = buildWriteData(payload.config, target.config, applied.next);
+			const write =
+				target.kind === "collection"
+					? focalPointWrite(target.config, doc, data)
+					: { data };
+
+			if ("problems" in write) {
+				return {
+					done: errorResult("No operation was applied.", {
+						problems: write.problems,
+					}),
+				};
+			}
+
 			if (file !== undefined && target.kind === "collection") {
 				const refusal = await fileWriteRefusal(env, {
 					entity: target,
@@ -279,12 +305,13 @@ export const patchDocument = defineBuiltinTool({
 				}
 			}
 
-			await updateTarget(env, target, {
-				data: buildWriteData(payload.config, target.config, applied.next),
-				draft: true,
-				locale,
-				file: bytes,
-			});
+			const focalPoint = "focalPoint" in write ? write.focalPoint : undefined;
+
+			await updateTarget(
+				{ ...env, req: uploadEditsRequest(env.req, focalPoint) },
+				target,
+				{ data: write.data, draft: true, locale, file: bytes },
+			);
 
 			return bytes === undefined
 				? { done: await report(applied.next) }

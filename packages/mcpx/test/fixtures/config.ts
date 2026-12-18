@@ -129,6 +129,10 @@ export const reachAccess =
 			]),
 		);
 
+// `sharp` is not in the Payload 4 config type.
+const sharpOf = (sharp: unknown): object =>
+	sharp === undefined ? {} : { sharp };
+
 // `previousSecrets` is not in the Payload 3 config type.
 const keyringOf = (previousSecrets: string[] | undefined): object =>
 	previousSecrets === undefined ? {} : { previousSecrets };
@@ -156,6 +160,7 @@ export const buildFixtureConfig = (
 		routes?: Config["routes"];
 		serverURL?: string;
 		previousSecrets?: string[];
+		sharp?: unknown;
 	} = {},
 ): Promise<SanitizedConfig> =>
 	buildConfig({
@@ -166,6 +171,7 @@ export const buildFixtureConfig = (
 		...keyringOf(overrides.previousSecrets),
 		...(overrides.admin === undefined ? {} : { admin: overrides.admin }),
 		...(overrides.routes === undefined ? {} : { routes: overrides.routes }),
+		...sharpOf(overrides.sharp),
 		db: overrides.db ?? sqliteAdapter({ client: { url: ":memory:" } }),
 		...(overrides.kv === undefined ? {} : { kv: overrides.kv }),
 		editor: lexicalEditor(),

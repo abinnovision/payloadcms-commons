@@ -12,7 +12,7 @@ import {
 } from "../test/fixtures/collections.js";
 import { banner, siteSettings } from "../test/fixtures/globals.js";
 
-import type { McpxAnyTool, McpxPluginOptions } from "./types.js";
+import type { McpxAnyTool, McpxPluginOptions, McpxSharp } from "./types.js";
 import type {
 	CollectionConfig,
 	Config,
@@ -51,6 +51,15 @@ describe("normalizeOptions", () => {
 		});
 		expect(normalized.serverInfo.name).toBe("payloadcms-mcpx");
 		expect(normalized.diagnostics).toBe(true);
+	});
+
+	it("refuses a sharp that is not a function", () => {
+		expect(() =>
+			normalize({
+				collections: { pages: true },
+				sharp: "sharp" as unknown as McpxSharp,
+			}),
+		).toThrow("sharp is not a function");
 	});
 
 	it("respects diagnostics: false", () => {

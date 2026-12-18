@@ -284,6 +284,33 @@ const isInformative = (descriptor: FieldDescriptor): boolean =>
 	descriptor.required === true ||
 	descriptor.localized === true;
 
+const FOCAL_POINT_DESCRIPTIONS: Readonly<Partial<Record<string, string>>> = {
+	focalX:
+		"Focal point, in whole percent of the width from the left edge. Changing it re-crops the image sizes.",
+	focalY:
+		"Focal point, in whole percent of the height from the top edge. Changing it re-crops the image sizes.",
+};
+
+/*
+ * Payload hides the focal point fields of an upload collection like its other
+ * upload base fields, but a client sets them to re-crop the image sizes. They
+ * are told apart from declared fields by sitting at the top level beside
+ * Payload's hidden `filename`.
+ */
+const isFocalPointField = (
+	topLevel: FlattenedField[],
+	field: FlattenedField,
+): boolean =>
+	field.type === "number" &&
+	FOCAL_POINT_DESCRIPTIONS[field.name] !== undefined &&
+	topLevel.some(
+		(sibling) =>
+			"name" in sibling &&
+			sibling.name === "filename" &&
+			sibling.type === "text" &&
+			adminFlag(sibling, "hidden"),
+	);
+
 // Keyed on fields alone, so only the default translator is cached.
 const describedByFields = new WeakMap<FlattenedField[], FieldDescriptor[]>();
 
@@ -297,6 +324,26 @@ const describeWith = (
 		parentReadOnly: boolean,
 	): FieldDescriptor[] =>
 		current.flatMap((field): FieldDescriptor[] => {
+			const focalPoint =
+				prefix.length === 0 && isFocalPointField(current, field)
+					? FOCAL_POINT_DESCRIPTIONS[field.name]
+					: undefined;
+
+			if (focalPoint !== undefined) {
+				return [
+					{
+						...describeLeaf(field, {
+							path: joinPath([field.name]),
+							readOnly: false,
+							translate,
+						}),
+						description: focalPoint,
+						min: 0,
+						max: 100,
+					},
+				];
+			}
+
 			if (isSkipped(field)) {
 				return [];
 			}

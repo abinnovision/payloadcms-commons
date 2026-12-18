@@ -33,6 +33,7 @@ import {
 	splitPath,
 } from "../schema/index.js";
 import { downloadHandoff, downloadSlugs } from "../upload/file.js";
+import { imageContent, imageSlugs } from "../upload/image.js";
 
 import type { DocumentId, ResolvedEntity } from "../entity.js";
 import type { VersionRead } from "./versions.js";
@@ -163,29 +164,71 @@ const downloadShape = (env: McpxToolEnv): DownloadShape => {
 	);
 };
 
-// Refuses `download` where it cannot apply.
-const assertDownloadArgs = (
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+type ImageShape = {
+	image: z.ZodOptional<z.ZodLiteral<true>>;
+};
+
+// Left out for a request that can view no image.
+const imageShape = (env: McpxToolEnv): ImageShape => {
+	const slugs = imageSlugs(env);
+
+	return widen<ImageShape>(
+		slugs.length === 0
+			? {}
+			: {
+					image: z
+						.literal(true)
+						.optional()
+						.describe(
+							`Only for ${slugs.join(", ")}. Adds the image as image content.`,
+						),
+				},
+	);
+};
+
+// Refuses `download` or `image` where it cannot apply.
+const assertFileArgs = (
 	env: McpxToolEnv,
 	target: ResolvedEntity,
 	args: {
 		path?: string | undefined;
 		versionId?: DocumentId | undefined;
 		diffFrom?: DocumentId | undefined;
+		download?: true | undefined;
+		image?: true | undefined;
 	},
 ): void => {
-	if (target.kind === "global" || !downloadSlugs(env).includes(target.slug)) {
-		throw new APIError(`"${target.slug}" has no file to download.`, 400);
-	}
+	const options = [
+		...(args.download
+			? [
+					{
+						name: "download",
+						slugs: downloadSlugs(env),
+						none: "file to download",
+					},
+				]
+			: []),
+		...(args.image
+			? [{ name: "image", slugs: imageSlugs(env), none: "image to show" }]
+			: []),
+	];
 
-	if (
-		args.path !== undefined ||
-		args.versionId !== undefined ||
-		args.diffFrom !== undefined
-	) {
-		throw new APIError(
-			'"download" cannot be combined with "path", "versionId" or "diffFrom".',
-			400,
-		);
+	for (const option of options) {
+		if (target.kind === "global" || !option.slugs.includes(target.slug)) {
+			throw new APIError(`"${target.slug}" has no ${option.none}.`, 400);
+		}
+
+		if (
+			args.path !== undefined ||
+			args.versionId !== undefined ||
+			args.diffFrom !== undefined
+		) {
+			throw new APIError(
+				`"${option.name}" cannot be combined with "path", "versionId" or "diffFrom".`,
+				400,
+			);
+		}
 	}
 };
 
@@ -198,6 +241,24 @@ const withDownload = async (
 	typeof doc["filename"] === "string"
 		? jsonResult({ ...doc, download: await downloadHandoff(env, target) })
 		: errorResult("This document has no file to download.");
+
+// The result with the document's image appended, or a refusal when it has none.
+const withImage = async (
+	env: McpxToolEnv,
+	collection: string,
+	doc: Record<string, unknown>,
+	result: CallToolResult,
+): Promise<CallToolResult> => {
+	if (result.isError) {
+		return result;
+	}
+
+	const image = await imageContent(env, collection, doc);
+
+	return image
+		? { ...result, content: [...result.content, image] }
+		: errorResult("This document has no image to show.");
+};
 
 /**
  * With `path` the handler returns the subtree plus the `id`, `_status` and
@@ -235,15 +296,14 @@ export const getDocument = defineBuiltinTool({
 			),
 		...versionShape(env),
 		...downloadShape(env),
+		...imageShape(env),
 	}),
 	handler: async ({ args, env }) => {
 		const target = resolveDocument(env, args, "read");
 
 		assertVersionArgs(env, target, args);
 
-		if (args.download) {
-			assertDownloadArgs(env, target, args);
-		}
+		assertFileArgs(env, target, args);
 
 		const prototyped = args.path
 			? prototypeSegmentProblem(args.path)
@@ -289,14 +349,19 @@ export const getDocument = defineBuiltinTool({
 				return errorResult(OUTLINE_ERROR);
 			}
 
-			return args.download && args.id !== undefined
-				? await withDownload(env, doc, {
-						collection: target.slug,
-						id: args.id,
-						draft: args.draft ?? true,
-						locale: read.locale ?? null,
-					})
-				: jsonResult(doc);
+			const result =
+				args.download && args.id !== undefined
+					? await withDownload(env, doc, {
+							collection: target.slug,
+							id: args.id,
+							draft: args.draft ?? true,
+							locale: read.locale ?? null,
+						})
+					: jsonResult(doc);
+
+			return args.image
+				? await withImage(env, target.slug, doc, result)
+				: result;
 		}
 
 		const path = pointer.toString();

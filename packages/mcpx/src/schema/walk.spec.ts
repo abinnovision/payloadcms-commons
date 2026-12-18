@@ -110,16 +110,31 @@ describe("describeFields", () => {
 		expect(fromConfig).not.toContain("/id");
 	});
 
-	it("never describes the base fields of an upload collection", () => {
+	it("describes the focal point and no other base field of an upload collection", () => {
 		const media = config.collections.find(
 			(collection) => collection.slug === "media",
 		);
+		const described = describeAddressableFields(media?.flattenedFields ?? []);
 
-		expect(
-			describeAddressableFields(media?.flattenedFields ?? []).map(
-				(field) => field.path,
-			),
-		).toEqual(["/alt", "/credit"]);
+		expect(described.map((field) => field.path)).toEqual([
+			"/alt",
+			"/credit",
+			"/focalX",
+			"/focalY",
+		]);
+		expect(described.find((field) => field.path === "/focalX")).toMatchObject({
+			type: "number",
+			min: 0,
+			max: 100,
+		});
+	});
+
+	it("keeps a hidden focalX outside an upload collection hidden", () => {
+		const fields = flattenAllFields({
+			fields: [{ name: "focalX", type: "number", admin: { hidden: true } }],
+		});
+
+		expect(describeFields(fields)).toEqual([]);
 	});
 
 	it("stops at a blocks field and names the slugs", () => {
