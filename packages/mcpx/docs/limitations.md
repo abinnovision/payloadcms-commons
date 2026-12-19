@@ -65,6 +65,15 @@ Actions are covered in [actions.md](./actions.md). They run under the draft guar
 - `required` inside array rows of an action's input is not enforced. The handler validates nested
   values.
 
+## Change sets
+
+[Change sets](./changes.md#limits) list their limits next to the flow. Not included:
+
+- `publishDocument`, `duplicateDocument`, custom tools and files as operations.
+- Approving or rejecting part of a set, and editing a set before approval.
+- Rebasing a stale set. The agent proposes again.
+- Storage, review state and expiry of pending sets. They belong to the app.
+
 ## Upstream tools
 
 [Upstream tools](./upstreams.md) are experimental and limited:

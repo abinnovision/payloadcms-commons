@@ -118,6 +118,7 @@ Claude Desktop and the MCP Inspector are covered in
 | `limits.maxLimit`           | `25`                                                          | Highest `limit` a client may pass to a list tool.                                                                  |
 | `limits.maxDepth`           | `1`                                                           | Highest `depth` a client may pass to a read tool.                                                                  |
 | `actions`                   | `false`                                                       | Expose annotated endpoints through `runAction`, see [`docs/actions.md`](./docs/actions.md).                        |
+| `changes`                   | off                                                           | `{ onPropose }` turns on reviewed change sets, see [`docs/changes.md`](./docs/changes.md).                         |
 | `tools`                     | `[]`                                                          | Custom tools, see [`docs/custom-tools.md`](./docs/custom-tools.md).                                                |
 | `serverInfo`                | `payloadcms-mcpx` and the package version                     | `{ name, version }` reported to clients.                                                                           |
 | `diagnostics`               | `true`                                                        | Expose the server version plus repository and issue links.                                                         |
@@ -285,6 +286,7 @@ Upgrading from 2.x, including the 2.1 entity options: [Upgrading to 3.0](./docs/
   Payload API keys, OAuth, auth strategies, and the in-process client.
 - [`docs/custom-tools.md`](./docs/custom-tools.md): defining your own tools.
 - [`docs/actions.md`](./docs/actions.md): exposing annotated Payload endpoints through `runAction`.
+- [`docs/changes.md`](./docs/changes.md): change sets an agent proposes and a person approves.
 - [`docs/upstreams.md`](./docs/upstreams.md): exposing tools of another MCP server (experimental).
 - [`docs/security.md`](./docs/security.md): authentication, connections, access, limits and known
   limitations.

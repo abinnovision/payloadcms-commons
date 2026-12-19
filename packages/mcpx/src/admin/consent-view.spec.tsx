@@ -46,7 +46,7 @@ const DATA: McpxConsentData = {
 	metadataHost: "client.example",
 	redirectHost: "127.0.0.1:4000",
 	loopback: true,
-	choices: { publish: true, delete: true, apps: [] },
+	choices: { publish: true, delete: true, propose: false, apps: [] },
 	scopes: ["read"],
 };
 
@@ -138,7 +138,10 @@ describe("the McpxConsentView component", () => {
 	it("hides publish and delete where nothing can use them", async () => {
 		const html = await render(
 			{ consent: "sealed-consent" },
-			{ ...DATA, choices: { publish: false, delete: false, apps: [] } },
+			{
+				...DATA,
+				choices: { publish: false, delete: false, propose: false, apps: [] },
+			},
 		);
 
 		expect(html).toContain('value="write"');

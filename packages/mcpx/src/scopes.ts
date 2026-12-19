@@ -4,7 +4,13 @@ import type { PayloadRequest } from "payload";
 /**
  * The scopes every server knows, in canonical order.
  */
-export const BUILTIN_SCOPES = ["read", "write", "publish", "delete"] as const;
+export const BUILTIN_SCOPES = [
+	"read",
+	"write",
+	"publish",
+	"delete",
+	"propose",
+] as const;
 
 /**
  * The pattern an app scope name must match.
@@ -39,21 +45,29 @@ export type McpxScope = keyof McpxRegisteredScopes extends never
 	: AugmentedScope;
 
 /**
- * Every scope the server knows: the built-in ones, then the app scopes of
- * the config.
+ * Every scope the server knows: the built-in ones, `propose` only where
+ * `changes` is set, then the app scopes of the config.
  */
 export const knownScopes = (options: {
 	scopes: Record<string, unknown>;
-}): string[] => [...BUILTIN_SCOPES, ...Object.keys(options.scopes)];
+	changes?: unknown;
+}): string[] => [
+	...BUILTIN_SCOPES.filter(
+		(scope) => scope !== "propose" || options.changes !== undefined,
+	),
+	...Object.keys(options.scopes),
+];
 
 /**
  * What a connection may be granted, as the consent page and the connection
  * field offer it: `publish` and `delete` only where some exposed entity allows
- * them, plus the app scopes by label. `./admin` declares the same shape.
+ * them, `propose` only where `changes` is set, plus the app scopes by label.
+ * `./admin` declares the same shape.
  */
 export interface McpxScopeChoices {
 	publish: boolean;
 	delete: boolean;
+	propose: boolean;
 	apps: { name: string; label: string }[];
 }
 
@@ -61,11 +75,13 @@ export const scopeChoices = (options: {
 	collections: McpxExposedEntity[];
 	globals: McpxExposedEntity[];
 	scopes: Record<string, { label: string }>;
+	changes?: unknown;
 }): McpxScopeChoices => ({
 	publish: [...options.collections, ...options.globals].some(
 		(entity) => entity.publish,
 	),
 	delete: options.collections.some((entity) => entity.delete),
+	propose: options.changes !== undefined,
 	apps: Object.entries(options.scopes).map(([name, { label }]) => ({
 		name,
 		label,
@@ -79,7 +95,8 @@ export const offeredScopes = (choices: McpxScopeChoices): string[] => [
 	...BUILTIN_SCOPES.filter(
 		(scope) =>
 			(scope !== "publish" || choices.publish) &&
-			(scope !== "delete" || choices.delete),
+			(scope !== "delete" || choices.delete) &&
+			(scope !== "propose" || choices.propose),
 	),
 	...choices.apps.map(({ name }) => name),
 ];
@@ -89,12 +106,13 @@ const IMPLIES: Record<string, string | undefined> = {
 	publish: "write",
 	write: "read",
 	delete: "read",
+	propose: "read",
 };
 
 /**
  * The scopes in `value`, a space-separated string or a list, with their
  * implications added (`publish` grants `write`, which grants `read`; `delete`
- * grants `read`). Names not in `known` land in `unknown` instead.
+ * and `propose` grant `read`). Names not in `known` land in `unknown` instead.
  */
 export const parseScopes = (
 	value: string | readonly string[],
@@ -142,3 +160,18 @@ export const formatScopes = (scopes: ReadonlySet<string>): string => {
  */
 export const hasScope = (req: PayloadRequest, scope: McpxScope): boolean =>
 	req.context.mcpx?.scopes.has(scope) ?? false;
+
+/**
+ * The scopes a change set is validated, described and applied with: `scopes`
+ * plus `write` and `delete` where they hold `propose`, else `scopes`. Never
+ * adds `publish`. Only for a fresh request that handles a change set.
+ */
+export const proposalScopes = (
+	scopes: Iterable<McpxScope>,
+): ReadonlySet<McpxScope> => {
+	const granted = new Set<McpxScope>(scopes);
+
+	return granted.has("propose")
+		? new Set<McpxScope>([...granted, "write", "delete"])
+		: granted;
+};

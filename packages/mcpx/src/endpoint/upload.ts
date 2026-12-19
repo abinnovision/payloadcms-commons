@@ -1,6 +1,6 @@
 import { authenticateAs } from "./handler.js";
 import { leasesAvailable, readCapped, respond } from "./http.js";
-import { runTool } from "./server.js";
+import { NO_SESSION, runTool } from "./server.js";
 import { authenticateRequest, resolveStrategyAuth } from "../auth/resolve.js";
 import { CONNECTION_PRINCIPAL } from "../connections/collection.js";
 import { resolveConnectionById } from "../connections/strategy.js";
@@ -16,7 +16,7 @@ import {
 
 import type { Grant } from "../leases/grant.js";
 import type { NormalizedOptions } from "../options.js";
-import type { McpxAuthResult, McpxToolExtra, McpxToolEnv } from "../types.js";
+import type { McpxAuthResult, McpxToolEnv } from "../types.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { PayloadHandler, PayloadRequest } from "payload";
 
@@ -48,14 +48,6 @@ const statusOf = (result: CallToolResult, data: Record<string, unknown>) => {
 
 	return data["error"] === "Internal error" ? 500 : 422;
 };
-
-// The upload runs outside an MCP session, so there is nothing to notify.
-const NO_SESSION = {
-	signal: new AbortController().signal,
-	requestId: "upload",
-	sendNotification: () => Promise.resolve(),
-	sendRequest: () => Promise.reject(new Error("No MCP session.")),
-} as unknown as McpxToolExtra;
 
 /*
  * Who may claim `grant`: its connection or strategy auth, checked again,

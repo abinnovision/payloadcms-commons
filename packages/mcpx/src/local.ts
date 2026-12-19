@@ -9,6 +9,7 @@ import { createLocalRequest } from "./request.js";
 import { knownScopes, parseScopes } from "./scopes.js";
 import { MCPX_VERSION } from "./version.js";
 
+import type { McpxOnPropose } from "./changes/protocol.js";
 import type { McpxScope } from "./scopes.js";
 import type { McpxAllow, McpxUser } from "./types.js";
 import type { Payload } from "payload";
@@ -20,12 +21,20 @@ import type { Payload } from "payload";
  * `user`: no connection is checked, and Payload's access control runs as that
  * user. Without a connection there is nothing to upload against, so uploads
  * are unavailable. `allow` limits the client to the exposed slugs it lists;
- * every other slug is denied, in both namespaces. `close` also closes the
- * server.
+ * every other slug is denied, in both namespaces. With `changes` on, a client
+ * holding `propose` hands its change sets to `onPropose` instead of the
+ * plugin's sink, each stamped with `context` as `origin.context`. `close`
+ * also closes the server.
  */
 export const createMcpxClient = async (
 	payload: Payload,
-	args: { user: McpxUser; scopes: readonly McpxScope[]; allow?: McpxAllow },
+	args: {
+		user: McpxUser;
+		scopes: readonly McpxScope[];
+		allow?: McpxAllow;
+		onPropose?: McpxOnPropose;
+		context?: Readonly<Record<string, string>>;
+	},
 ): Promise<Client> => {
 	const options = optionsOf(payload);
 	const { user } = args;
@@ -51,6 +60,8 @@ export const createMcpxClient = async (
 	const scope = await actAs(req, options, user, {
 		scopes: parseScopes(args.scopes, knownScopes(options)).scopes,
 		...(allow && { allow }),
+		...(args.onPropose && { onPropose: args.onPropose }),
+		...(args.context && { context: { ...args.context } }),
 	});
 	const localScope = { ...scope, uploads: false };
 

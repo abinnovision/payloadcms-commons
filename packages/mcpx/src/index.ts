@@ -9,6 +9,11 @@ export { mcpxReadRequest } from "./tools/read-request.js";
 export { mcpxUserCollection } from "./user-collection.js";
 
 export type { McpxActionMeta } from "./action.js";
+export type {
+	McpxChangePhase,
+	McpxChangeSet,
+	McpxOnPropose,
+} from "./changes/protocol.js";
 export type { DocumentId as McpxDocumentId } from "./entity.js";
 export type { McpxRegisteredScopes, McpxScope } from "./scopes.js";
 export type { McpxStrategyAuth } from "./strategy.js";

@@ -1,4 +1,5 @@
 import type { McpxAction } from "./action.js";
+import type { McpxChangePhase, McpxOnPropose } from "./changes/protocol.js";
 import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import type {
 	CallToolResult,
@@ -375,6 +376,13 @@ export type McpxPluginOptions = {
 	 */
 	sharp?: McpxSharp;
 	/**
+	 * Turns on change sets: the `propose` scope, the `proposeChanges` tool and
+	 * the `./changes` API. `onPropose` receives each valid set and returns the
+	 * id it is stored under. Needs Payload's database KV, which holds the
+	 * apply claim.
+	 */
+	changes?: { onPropose: McpxOnPropose };
+	/**
 	 * Lets MCP clients connect through OAuth. Unset turns it on where
 	 * `serverURL` is an origin and Payload's database KV is in use, else it
 	 * stays off with one warning. An object turns it on and refuses a missing
@@ -429,6 +437,20 @@ export interface McpxRequestContext {
 	 * Slugs the request is limited to; see {@link McpxAllow}.
 	 */
 	allow?: McpxAllow;
+	/**
+	 * Set while mcpx validates, describes or applies a change set. On those
+	 * requests `propose` also grants `write` and `delete`.
+	 */
+	change?: McpxChangePhase;
+	/**
+	 * The sink of a `createMcpxClient` client, replacing the plugin's.
+	 */
+	onPropose?: McpxOnPropose;
+	/**
+	 * Stamped as `origin.context` on the change sets of a `createMcpxClient`
+	 * client.
+	 */
+	context?: Readonly<Record<string, string>>;
 }
 
 /**
