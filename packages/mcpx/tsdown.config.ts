@@ -12,6 +12,7 @@ export default defineConfig({
 	entry: [
 		"src/index.ts",
 		"src/admin/index.ts",
+		"src/changes/index.ts",
 		"src/local.ts",
 		"src/upstream/index.ts",
 	],

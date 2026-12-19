@@ -69,6 +69,10 @@ export interface NormalizedOptions {
 	 */
 	oauthOff?: string;
 	/**
+	 * `undefined` while change sets are off.
+	 */
+	changes?: NonNullable<McpxPluginOptions["changes"]>;
+	/**
 	 * Unset `collections`: every exposable collection and global is exposed.
 	 */
 	exposeAll: boolean;
@@ -560,6 +564,20 @@ const normalizeOAuth = (
 			};
 };
 
+const normalizeChanges = (
+	changes: unknown,
+): Pick<NormalizedOptions, "changes"> => {
+	if (changes === undefined) {
+		return {};
+	}
+
+	if (!isPlainObject(changes) || typeof changes["onPropose"] !== "function") {
+		fail("changes needs an onPropose function.");
+	}
+
+	return { changes: changes as NonNullable<McpxPluginOptions["changes"]> };
+};
+
 const normalizeScopes = (raw: unknown): Record<string, { label: string }> => {
 	if (raw === undefined) {
 		return {};
@@ -793,6 +811,7 @@ export const normalizeOptions = (
 		diagnostics: options.diagnostics ?? true,
 		...(options.sharp === undefined ? {} : { sharp: options.sharp }),
 		...normalizeOAuth(config, options.oauth),
+		...normalizeChanges(options.changes),
 		exposeAll,
 		exposureNotes,
 		marked: new WeakSet(),

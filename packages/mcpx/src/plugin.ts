@@ -2,6 +2,7 @@ import { definePlugin, InvalidConfiguration } from "payload";
 
 import { ensureAccessWrapped } from "./access.js";
 import { collectActions } from "./actions/collect.js";
+import { createProposeChangesTool } from "./changes/tool.js";
 import { createConnectionsCollection } from "./connections/collection.js";
 import { withConnections } from "./connections/user-collection.js";
 import { createMcpxHandler, methodNotAllowed } from "./endpoint/handler.js";
@@ -139,6 +140,13 @@ export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 			BUILTIN_TOOLS.map((tool) => tool.name),
 		);
 
+		if (normalized.changes) {
+			normalized.tools = [
+				...normalized.tools,
+				createProposeChangesTool(normalized),
+			];
+		}
+
 		// The Payload instance, for code that runs outside a Payload request.
 		const instance: PayloadHolder = {};
 		const authlet = buildAuthlet(
@@ -188,6 +196,13 @@ export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 				if (normalized.oauth && leaseKvSlug(payload.config) === undefined) {
 					throw new InvalidConfiguration(
 						"[payloadcms-mcpx] oauth needs Payload's database KV adapter, which the config replaces.",
+					);
+				}
+
+				// The apply claim is a unique-key insert into the KV.
+				if (normalized.changes && leaseKvSlug(payload.config) === undefined) {
+					throw new InvalidConfiguration(
+						"[payloadcms-mcpx] changes needs Payload's database KV adapter, which the config replaces.",
 					);
 				}
 

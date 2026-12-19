@@ -517,6 +517,28 @@ with the `write` scope reaches every `posts` action whose `requires` is `update`
 and that `posts`' `update` access allows. Annotate only endpoints you would hand to that user over
 REST.
 
+## Change sets
+
+The `propose` scope is the review boundary: a connection with `read` and `propose` has no write
+tool, so a prompt injected through its input can only produce a proposal. The flow is in
+[changes.md](./changes.md).
+
+- Proposals are checked as the proposer, including row-level Payload access. A set the proposer
+  could not write is refused.
+- While mcpx validates, describes or applies a set, `propose` also grants `write` and `delete`.
+  This holds only on the fresh request mcpx builds for that step, never on the tool call's own
+  request. Host access rules and hooks that read `hasScope(req, "write")` see `true` there; tell
+  these requests apart with `req.context.mcpx.change.phase`.
+- On apply, `req.user` is the approver and `req.context.mcpx.principal` the proposer. Hooks that
+  stamp `req.user`, such as "updated by", record the approver.
+- A proposing connection that still exists is checked again at apply. A removed connection, a
+  strategy principal and a local client fall back to the scopes stored in the set, so revoked
+  authority is not detected for them. The person approving is the safety net; reject the pending
+  sets of a revoked connection.
+- mcpx keeps no copy of a set. Apply trusts the `origin` of the set it is given, so the store your
+  `onPropose` writes to is part of the trust boundary, and its raw sets may hold values a reviewer
+  cannot read.
+
 ## Known limitations
 
 - `findDocuments` lets a `where` or `sort` go through a relation into a collection the connection

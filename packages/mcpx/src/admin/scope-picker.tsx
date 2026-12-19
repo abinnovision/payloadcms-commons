@@ -4,11 +4,13 @@ import { T } from "./tokens.js";
 
 /**
  * What may be granted: `publish` and `delete` only where some exposed entity
- * allows them, plus the app scopes by label.
+ * allows them, `propose` only where change sets are on, plus the app scopes by
+ * label.
  */
 export interface McpxScopeChoices {
 	publish: boolean;
 	delete: boolean;
+	propose: boolean;
 	apps: { name: string; label: string }[];
 }
 
@@ -81,6 +83,15 @@ export const McpxScopePicker: React.FC<McpxScopePickerProps> = ({
 						scope: "delete",
 						label: "Delete",
 						hint: "Delete documents, or move them to trash.",
+					},
+				]
+			: []),
+		...(choices.propose
+			? [
+					{
+						scope: "propose",
+						label: "Propose changes",
+						hint: "Propose edits for a person to review. Approved proposals can delete where a collection allows it.",
 					},
 				]
 			: []),

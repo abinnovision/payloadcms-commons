@@ -185,7 +185,7 @@ export const writtenResult = async (
 };
 
 // The client's value is a string, but the stored one may be a Date.
-const sameInstant = (left: unknown, right: string): boolean =>
+export const sameInstant = (left: unknown, right: string): boolean =>
 	(typeof left === "string" || left instanceof Date) &&
 	new Date(left).getTime() === new Date(right).getTime();
 

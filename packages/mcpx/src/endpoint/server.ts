@@ -59,6 +59,17 @@ export const prepareTools = async (
 };
 
 /**
+ * The `extra` of a call that runs outside an MCP session, such as an upload
+ * or an applied change set: there is nothing to notify.
+ */
+export const NO_SESSION = {
+	signal: new AbortController().signal,
+	requestId: "local",
+	sendNotification: () => Promise.resolve(),
+	sendRequest: () => Promise.reject(new Error("No MCP session.")),
+} as unknown as McpxToolExtra;
+
+/**
  * Runs one tool call. Payload's public errors become error results; anything
  * else is logged and reported as an internal error.
  */

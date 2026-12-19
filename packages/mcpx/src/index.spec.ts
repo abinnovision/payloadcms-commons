@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
+import * as changes from "./changes/index.js";
 import * as entry from "./index.js";
 import * as local from "./local.js";
 
@@ -72,8 +73,19 @@ describe('the "./local" entrypoint', () => {
 	});
 });
 
+describe('the "./changes" entrypoint', () => {
+	it("exports exactly the documented runtime names", () => {
+		expect(Object.keys(changes).sort()).toEqual([
+			"CHANGE_SET_SCHEMA",
+			"applyChangeSet",
+			"describeChangeSet",
+			"proposeChangeSet",
+		]);
+	});
+});
+
 describe("package exports", () => {
-	it("lists only the root, admin, local and upstream entrypoints", () => {
+	it("lists only the root, admin, changes, local and upstream entrypoints", () => {
 		const { exports } = JSON.parse(
 			readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 		) as { exports: Record<string, unknown> };
@@ -81,6 +93,7 @@ describe("package exports", () => {
 		expect(Object.keys(exports)).toEqual([
 			".",
 			"./admin",
+			"./changes",
 			"./local",
 			"./upstream",
 		]);

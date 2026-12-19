@@ -21,6 +21,7 @@ the same.
 | `validateDocument`  | `collection` + `id` or `global`, `locale?`                                                                                            |
 | `publishDocument`   | `collection` + `id` or `global`, `locale?`, `expectedUpdatedAt?`                                                                      |
 | `deleteDocument`    | `collection`, `id`, `expectedUpdatedAt?`                                                                                              |
+| `proposeChanges`    | `title`, `operations`, `rationale?`, `source?`, `dryRun?`                                                                             |
 
 `locale` is only present when the config has localization. `depth` defaults to 0 and is capped
 by `limits.maxDepth`; `limit` defaults to 10 and is capped by `limits.maxLimit`. `draft` defaults
@@ -33,6 +34,9 @@ version settings, the id type, the configured locales, the limits in force and t
 connection may call. Collection and global descriptions from `admin.description` are included. What
 it reports, and what `tools/list` offers, is already narrowed to the user's Payload access; see
 [security.md](./security.md#scopes-and-access).
+
+`proposeChanges` is offered only with the `propose` scope and the `changes` option. It writes
+nothing and hands the set to your app for review; see [changes.md](./changes.md).
 
 Every input schema is strict. An unknown argument is refused by name.
 

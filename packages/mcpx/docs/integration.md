@@ -140,14 +140,16 @@ service user included, does that signed in to the admin panel. See
 
 ### Scopes
 
-A connection holds scopes, capped by the config and then by the user's Payload access. Four are
-built in, and each implies the ones below it:
+A connection holds scopes, capped by the config and then by the user's Payload access. These are
+built in:
 
 - `read`: read on every exposed collection and global;
 - `write`: also create and update, which land as drafts where the entity has drafts. Implies `read`;
 - `publish`: also publish drafts. Implies `write`. Offered only where some entity can publish;
 - `delete`: delete documents, or move them to trash. Implies `read`. Opt-in per collection with
   `access.delete`, and offered only where some collection allows it.
+- `propose`: propose change sets through `proposeChanges` instead of writing. Implies `read`.
+  Offered only when `changes` is set, see [changes.md](./changes.md).
 
 Declare app scopes under `scopes`, keyed by a name that matches `^[a-z][a-z0-9-]*$`. They gate
 custom tools, actions and upstreams through `hasScope`, see
@@ -448,6 +450,11 @@ The caller vouches for `user`: nothing authenticates it, and Payload's access co
 user. `user` must be from the user collection, carry its `collection` and have an `id`. Without a
 connection there is nothing to upload against, so file uploads are unavailable. Call `getPayload`
 first, as the client needs the plugin initialized.
+
+With `changes` set, two more options apply: `onPropose` replaces the plugin's sink for this
+client, and `context` is stamped on its change sets as `origin.context`, for example
+`{ emailId }`. An agent with `["read", "propose"]` then proposes instead of writing; see
+[changes.md](./changes.md#in-process-agent).
 
 ## Upgrading to 3.0
 

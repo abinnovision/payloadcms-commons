@@ -31,6 +31,10 @@
 			"types": "./dist/admin/index.d.mts",
 			"default": "./dist/admin/index.mjs"
 		},
+		"./changes": {
+			"types": "./dist/changes/index.d.mts",
+			"default": "./dist/changes/index.mjs"
+		},
 		"./local": {
 			"types": "./dist/local.d.mts",
 			"default": "./dist/local.mjs"
