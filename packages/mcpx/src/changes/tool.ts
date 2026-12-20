@@ -8,7 +8,7 @@ import { isToolVisible, toolInputSchema } from "../define-tool.js";
 import { errorResult, jsonResult } from "../result.js";
 import { hasScope } from "../scopes.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
-import { stringEnum } from "../tools/shared.js";
+import { slugEnum } from "../tools/shared.js";
 
 import type { McpxChangeTool } from "./protocol.js";
 import type { NormalizedOptions } from "../options.js";
@@ -107,7 +107,7 @@ export const createProposeChangesTool = (
 		operations: z
 			.array(
 				z.strictObject({
-					tool: stringEnum(
+					tool: slugEnum(
 						(proposable.get(env.req) ?? []).map(({ tool }) => tool),
 					),
 					args: z.record(z.string(), z.unknown()),

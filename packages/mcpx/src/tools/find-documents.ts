@@ -4,7 +4,7 @@ import { resolveCollection } from "./document.js";
 import { assertQueryable } from "./query-paths.js";
 import { mcpxReadRequest } from "./read-request.js";
 import {
-	stringEnum,
+	slugEnum,
 	depthShape,
 	localeOf,
 	localeShape,
@@ -35,7 +35,7 @@ export const findDocuments = defineBuiltinTool({
 	annotations: { readOnlyHint: true, openWorldHint: false },
 	available: (env) => env.collections.readable.length > 0,
 	inputSchema: (env) => ({
-		collection: stringEnum(env.collections.readable),
+		collection: slugEnum(env.collections.readable),
 		where: z.record(z.string(), z.unknown()).optional(),
 		sort: z.string().optional().describe('e.g. "-updatedAt" for descending.'),
 		...pageShape(env),

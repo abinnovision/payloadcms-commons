@@ -264,10 +264,13 @@ export type McpxProposeResult =
 # Reachable declarations
 
 ## AugmentedScope (type)
-type AugmentedScope = (typeof BUILTIN_SCOPES)[number] | RegisteredScope;
+type AugmentedScope = BuiltinScope | RegisteredScope;
 
 ## BUILTIN_SCOPES (const)
 readonly ["read", "write", "publish", "delete", "propose"]
+
+## BuiltinScope (type)
+export type BuiltinScope = (typeof BUILTIN_SCOPES)[number];
 
 ## CollectionTarget (interface)
 interface CollectionTarget {
@@ -280,7 +283,7 @@ export type DocumentId = number | string;
 
 ## EntityRef (interface)
 export interface EntityRef {
-	kind: "collection" | "global";
+	kind: McpxEntityKind;
 	slug: string;
 }
 
@@ -291,16 +294,19 @@ interface GlobalTarget {
 
 ## McpxAllow (interface)
 export interface McpxAllow {
-	collections?: readonly string[];
-	globals?: readonly string[];
+	collections?: readonly CollectionSlug[];
+	globals?: readonly GlobalSlug[];
 }
+
+## McpxEntityKind (type)
+export type McpxEntityKind = "collection" | "global";
 
 ## McpxRegisteredScopes (interface)
 export interface McpxRegisteredScopes {}
 
 ## McpxScope (type)
 export type McpxScope = keyof McpxRegisteredScopes extends never
-	? string
+	? BuiltinScope | (string & {})
 	: AugmentedScope;
 
 ## McpxUser (type)
@@ -327,9 +333,11 @@ type RegisteredScope = Extract<keyof McpxRegisteredScopes, string>;
 # Referenced but not exported
 - AugmentedScope
 - BUILTIN_SCOPES
+- BuiltinScope
 - CollectionTarget
 - EntityRef
 - GlobalTarget
+- McpxEntityKind
 - McpxUser
 - PublishBlocker
 - RegisteredScope

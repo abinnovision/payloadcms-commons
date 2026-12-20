@@ -565,9 +565,15 @@ For example, `tags: { write: false }` becomes `tags: { access: { update: false }
 `pages: { delete: true }` becomes `pages: { access: { delete: true } }`. A handler that reads
 `scope` gets a getter that throws and names `env`.
 
-New exports: `mcpxSettingsOf`, `mcpxExposureOf`, `MCPX_CONNECTIONS_SLUG`, `hasScope`, the
-types `McpxScope`, `McpxRegisteredScopes`, `McpxAllow`, `McpxSettings`, `McpxSharp`,
-`McpxSharpImage` and `McpxToolEnv`, and `parseChangeSet` from `./changes`.
+New exports: `mcpxSettingsOf`, `mcpxExposureOf`, `MCPX_CONNECTIONS_SLUG`, `hasScope`,
+`slugEnum`, the types `McpxScope`, `McpxRegisteredScopes`, `McpxAllow`, `McpxOperation`,
+`McpxSettings`, `McpxSharp`, `McpxSharpImage` and `McpxToolEnv`, and `parseChangeSet` from
+`./changes`.
+
+With generated Payload types, the `collections` keys, `McpxAllow` and `McpxToolSlugs` follow the
+app's slugs. `collections` refuses auth collections, `payload-*` collections other than
+`payload-folders`, and the connections collection. Without generated types they stay `string`.
+`McpxScope` autocompletes the built-in scopes.
 
 The connections collection gains a `scopes` field. SQL apps generate a migration
 (`payload migrate:create`) that adds it, and a new row gets `read` from the field default. A row

@@ -5,7 +5,7 @@ import {
 	idSchema,
 	liveWriteSentence,
 	localeOf,
-	stringEnum,
+	slugEnum,
 	slugsFor,
 } from "./shared.js";
 import { defineBuiltinTool } from "../define-tool.js";
@@ -47,7 +47,7 @@ export const duplicateDocument = defineBuiltinTool({
 	},
 	available: (env) => duplicableSlugs(env).length > 0,
 	inputSchema: (env) => ({
-		collection: stringEnum(duplicableSlugs(env)),
+		collection: slugEnum(duplicableSlugs(env)),
 		id: idSchema,
 	}),
 	handler: async ({ args, env }) => {

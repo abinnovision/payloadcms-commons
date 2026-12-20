@@ -69,6 +69,9 @@ type Args = Record<string, unknown>;
 ## HeaderValues (type)
 type HeaderValues = Record<string, string>;
 
+## MCPX_OPERATIONS (const)
+readonly ["read", "create", "update", "delete"]
+
 ## McpxAccess (type)
 export type McpxAccess = (args: {
 	req: PayloadRequest;
@@ -76,6 +79,9 @@ export type McpxAccess = (args: {
 
 ## McpxAnyTool (type)
 export type McpxAnyTool = McpxTool<z.ZodRawShape, never>;
+
+## McpxOperation (type)
+export type McpxOperation = (typeof MCPX_OPERATIONS)[number];
 
 ## McpxTool (type)
 export type McpxTool<
@@ -101,7 +107,7 @@ export type McpxToolAccess =
 			 * this collection for the request.
 			 */
 			collection: CollectionSlug;
-			requires: McpxToolOperation;
+			requires: McpxOperation;
 	  };
 
 ## McpxToolBase (interface)
@@ -150,8 +156,11 @@ export interface McpxToolContext<Args, Env extends McpxToolEnv = McpxToolEnv> {
 ## McpxToolEnv (interface)
 export interface McpxToolEnv {
 	req: PayloadRequest;
-	collections: McpxToolSlugs;
-	globals: McpxToolSlugs;
+	// The slug types are `string` here but not in an app with generated types.
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-arguments
+	collections: McpxToolSlugs<CollectionSlug>;
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-arguments
+	globals: McpxToolSlugs<GlobalSlug>;
 	/**
 	 * `null` when localization is off.
 	 */
@@ -177,21 +186,18 @@ export interface McpxToolHandler<Args, Env extends McpxToolEnv = McpxToolEnv> {
 	): CallToolResult | Promise<CallToolResult>;
 }
 
-## McpxToolOperation (type)
-export type McpxToolOperation = "create" | "delete" | "read" | "update";
-
 ## McpxToolSlugs (interface)
-export interface McpxToolSlugs {
-	readable: string[];
-	writable: string[];
-	publishable: string[];
-	deletable: string[];
+export interface McpxToolSlugs<S extends string = string> {
+	readable: S[];
+	writable: S[];
+	publishable: S[];
+	deletable: S[];
 }
 
 # Referenced but not exported
 - Args
 - HeaderValues
+- MCPX_OPERATIONS
 - McpxToolAccess
 - McpxToolBase
 - McpxToolHandler
-- McpxToolOperation

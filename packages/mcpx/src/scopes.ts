@@ -12,6 +12,8 @@ export const BUILTIN_SCOPES = [
 	"propose",
 ] as const;
 
+export type BuiltinScope = (typeof BUILTIN_SCOPES)[number];
+
 /**
  * The pattern an app scope name must match.
  */
@@ -34,15 +36,24 @@ type RegisteredScope = Extract<keyof McpxRegisteredScopes, string>;
 
 // `RegisteredScope` is `never` until augmented, when `McpxScope` does not use this.
 // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents
-type AugmentedScope = (typeof BUILTIN_SCOPES)[number] | RegisteredScope;
+type AugmentedScope = BuiltinScope | RegisteredScope;
 
 /**
  * A scope name: a built-in one or a registered app scope. Any string while
- * {@link McpxRegisteredScopes} is not augmented.
+ * {@link McpxRegisteredScopes} is not augmented, with the built-in ones
+ * suggested.
  */
 export type McpxScope = keyof McpxRegisteredScopes extends never
-	? string
+	? BuiltinScope | (string & {})
 	: AugmentedScope;
+
+/**
+ * The `scopes` option: any names while `R` is empty, else exactly the keys of
+ * `R`.
+ */
+export type ScopesOption<R> = keyof R extends never
+	? Record<string, { label: string }>
+	: Record<Extract<keyof R, string>, { label: string }>;
 
 /**
  * Every scope the server knows: the built-in ones, `propose` only where

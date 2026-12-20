@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { liveWriteSentence, patchOnlySlugs, slugsFor } from "./shared.js";
+import {
+	liveWriteSentence,
+	patchOnlySlugs,
+	slugEnum,
+	slugsFor,
+} from "./shared.js";
 import { entity, scopeFor } from "../../test/builders/env.js";
 
 /**
@@ -61,5 +66,16 @@ describe("slugsFor and patchOnlySlugs", () => {
 
 	it("names the writable slugs that cannot be created in", () => {
 		expect(patchOnlySlugs(env)).toEqual(["media"]);
+	});
+});
+
+describe("slugEnum", () => {
+	it("accepts only the listed slugs", () => {
+		expect(slugEnum(["a"]).parse("a")).toBe("a");
+		expect(slugEnum(["a"]).safeParse("b").success).toBe(false);
+	});
+
+	it("rejects every value for an empty list", () => {
+		expect(slugEnum([]).safeParse("a").success).toBe(false);
 	});
 });
