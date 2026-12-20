@@ -7,7 +7,7 @@ import {
 	localeOf,
 	localeShape,
 	patchOnlySlugs,
-	stringEnum,
+	slugEnum,
 	slugsFor,
 } from "./shared.js";
 import { defineBuiltinTool } from "../define-tool.js";
@@ -63,7 +63,7 @@ export const createDocument = defineBuiltinTool({
 	},
 	available: (env) => slugsFor(env, "create").collections.length > 0,
 	inputSchema: (env) => ({
-		collection: stringEnum(slugsFor(env, "create").collections),
+		collection: slugEnum(slugsFor(env, "create").collections),
 		...localeShape(env, {
 			required: true,
 			description: 'Locale of the localized fields in "data".',

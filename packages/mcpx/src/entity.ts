@@ -1,3 +1,4 @@
+import type { McpxEntityKind } from "./operations.js";
 import type { SanitizedCollectionConfig, SanitizedGlobalConfig } from "payload";
 
 /**
@@ -5,7 +6,7 @@ import type { SanitizedCollectionConfig, SanitizedGlobalConfig } from "payload";
  * cannot say which of the two namespaces it belongs to.
  */
 export interface EntityRef {
-	kind: "collection" | "global";
+	kind: McpxEntityKind;
 	slug: string;
 }
 

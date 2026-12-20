@@ -9,6 +9,7 @@ import { hasScope } from "./scopes.js";
 import { hasTrashIntent } from "./write/publish-intent.js";
 
 import type { DocumentId, EntityRef } from "./entity.js";
+import type { BuiltinScope } from "./scopes.js";
 import type { McpxCollectionAccess, McpxExposedEntity } from "./types.js";
 import type {
 	Access,
@@ -18,7 +19,7 @@ import type {
 	SanitizedConfig,
 } from "payload";
 
-type McpxOperation = keyof McpxCollectionAccess;
+type AccessOperation = keyof McpxCollectionAccess;
 
 /**
  * The scope each operation needs on an MCP request.
@@ -29,7 +30,7 @@ const SCOPE_OF = {
 	update: "write",
 	publish: "publish",
 	delete: "delete",
-} as const satisfies Record<McpxOperation, string>;
+} as const satisfies Record<AccessOperation, BuiltinScope>;
 
 // The Payload access functions mcpx wraps, and the operation each one follows.
 const COLLECTION_OPERATIONS = {
@@ -39,14 +40,14 @@ const COLLECTION_OPERATIONS = {
 	update: "update",
 	validate: "update",
 	delete: "delete",
-} as const satisfies Record<string, McpxOperation>;
+} as const satisfies Record<string, AccessOperation>;
 
 const GLOBAL_OPERATIONS = {
 	read: "read",
 	readVersions: "read",
 	update: "update",
 	validate: "update",
-} as const satisfies Record<string, McpxOperation>;
+} as const satisfies Record<string, AccessOperation>;
 
 /**
  * Both results at once: `false` wins, `true` adds nothing, and two `Where`s
@@ -92,7 +93,7 @@ const isAllowed = (req: PayloadRequest, { kind, slug }: EntityRef): boolean => {
  */
 export const wrapAccess = (
 	original: Access | undefined,
-	operation: McpxOperation,
+	operation: AccessOperation,
 	added: Access | boolean,
 	ref: EntityRef,
 ): Access => {
@@ -148,7 +149,7 @@ const onVersions = (rule: Access | boolean): Access | boolean =>
 const wrapEntity = (
 	access: Record<string, Access | undefined>,
 	entity: McpxExposedEntity,
-	operations: Record<string, McpxOperation>,
+	operations: Record<string, AccessOperation>,
 	ref: EntityRef,
 ): void => {
 	for (const [name, operation] of Object.entries(operations)) {
@@ -228,7 +229,7 @@ export const ensureAccessWrapped = (
 export const allowsDocument = async (
 	req: PayloadRequest,
 	target: EntityRef & { id?: DocumentId | undefined },
-	operation: McpxOperation,
+	operation: AccessOperation,
 	data: object = {},
 ): Promise<boolean> => {
 	const { kind, slug, id } = target;

@@ -14,12 +14,14 @@ export type Operation =
 	"create" | "delete" | "publish" | "read" | "versions" | "write";
 
 /**
- * A value outside the list fails schema validation before a handler runs, so a
- * client only ever sees what its connection may touch.
+ * An enum of the given slugs, e.g. `env.collections.readable`. A value outside
+ * the list fails schema validation before a handler runs, so a client only
+ * ever sees what its connection may touch. An empty list accepts no value.
  */
-export const stringEnum = (
-	values: string[],
-): z.ZodEnum<Record<string, string>> => z.enum(values as [string, ...string[]]);
+export const slugEnum = <T extends string>(
+	values: readonly T[],
+): z.ZodType<T> =>
+	values.length === 0 ? z.never() : z.enum(values as readonly [T, ...T[]]);
 
 /**
  * Payload's id type follows the adapter, so both forms are handed on as read.
@@ -29,7 +31,7 @@ export const idSchema: z.ZodType<DocumentId> = z.union([
 	z.number(),
 ]);
 
-type StringEnum = z.ZodEnum<Record<string, string>>;
+type StringEnum = z.ZodType<string>;
 
 const slugsOf = (
 	env: McpxBuiltinEnv,
@@ -209,17 +211,17 @@ export const entityShape = (
 	const { collections, globals } = slugsFor(env, operation);
 
 	if (globals.length === 0) {
-		return widen<EntityShape>({ collection: stringEnum(collections) });
+		return widen<EntityShape>({ collection: slugEnum(collections) });
 	}
 
 	if (collections.length === 0) {
-		return widen<EntityShape>({ global: stringEnum(globals) });
+		return widen<EntityShape>({ global: slugEnum(globals) });
 	}
 
-	const global = stringEnum(globals).optional();
+	const global = slugEnum(globals).optional();
 
 	return widen<EntityShape>({
-		collection: stringEnum(collections).optional(),
+		collection: slugEnum(collections).optional(),
 		global: globalRule === undefined ? global : global.describe(globalRule),
 	});
 };
@@ -260,7 +262,7 @@ export const localeShape = (
 		return widen<LocaleShape>({});
 	}
 
-	const enumerated = stringEnum(env.localization.locales);
+	const enumerated = slugEnum(env.localization.locales);
 	const locale = options.required ? enumerated : enumerated.optional();
 
 	return widen<LocaleShape>({

@@ -1,11 +1,8 @@
 import { fail, isPlainObject } from "./guards.js";
+import { MCPX_OPERATIONS } from "./operations.js";
 
+import type { McpxEntityKind, McpxOperation } from "./operations.js";
 import type { Access, Field, FlattenedField, PayloadHandler } from "payload";
-
-/**
- * The Payload operation on the entity an action needs.
- */
-export type McpxActionOperation = "create" | "delete" | "read" | "update";
 
 /**
  * What an endpoint declares under `custom.mcpx` to become an action. Typed
@@ -22,7 +19,7 @@ export interface McpxActionMeta {
 	 * entity's access on MCP requests. A document action checks it on the
 	 * document. Default `update`.
 	 */
-	requires?: McpxActionOperation;
+	requires?: McpxOperation;
 	/**
 	 * Must also return `true` for the request; a `Where` counts as denied.
 	 */
@@ -41,13 +38,13 @@ export type ActionMethod = "delete" | "get" | "patch" | "post" | "put";
  * An action collected at `onInit`. `document` actions take an `id`.
  */
 export interface McpxAction {
-	kind: "collection" | "global";
+	kind: McpxEntityKind;
 	slug: string;
 	name: string;
 	description: string;
 	scope: "collection" | "document" | "global";
 	method: ActionMethod;
-	requires: McpxActionOperation;
+	requires: McpxOperation;
 	access?: Access | undefined;
 	/**
 	 * Sanitized and flattened. Empty where none are declared.
@@ -57,8 +54,6 @@ export interface McpxAction {
 }
 
 const ACTION_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9]*$/;
-
-const REQUIRES: readonly unknown[] = ["read", "create", "update", "delete"];
 
 /**
  * The checked `custom.mcpx` of an endpoint, `undefined` where it has none.
@@ -96,7 +91,10 @@ export const actionOf = (
 		);
 	}
 
-	if (requires !== undefined && !REQUIRES.includes(requires)) {
+	if (
+		requires !== undefined &&
+		!MCPX_OPERATIONS.some((operation) => operation === requires)
+	) {
 		fail(
 			`${where} has requires: ${JSON.stringify(requires)}. Use "read", "create", "update" or "delete".`,
 		);

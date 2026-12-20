@@ -7,7 +7,7 @@ import {
 	entityShape,
 	reachableActions,
 	reaches,
-	stringEnum,
+	slugEnum,
 	widen,
 } from "./shared.js";
 import { defineBuiltinTool } from "../define-tool.js";
@@ -51,7 +51,7 @@ With "action" it describes the "args" of an action listCapabilities lists instea
 const PATHS_LIMIT = 400;
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
-type ActionShape = { action: z.ZodOptional<ReturnType<typeof stringEnum>> };
+type ActionShape = { action: z.ZodOptional<ReturnType<typeof slugEnum>> };
 
 // Only where the request may run an action.
 const actionShape = (env: McpxBuiltinEnv): ActionShape => {
@@ -62,7 +62,7 @@ const actionShape = (env: McpxBuiltinEnv): ActionShape => {
 	return names.length === 0
 		? widen<ActionShape>({})
 		: {
-				action: stringEnum(names)
+				action: slugEnum(names)
 					.optional()
 					.describe('An action name. Not combined with "paths" or "expand".'),
 			};

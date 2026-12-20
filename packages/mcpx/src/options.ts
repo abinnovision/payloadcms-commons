@@ -1,6 +1,7 @@
 import { hasDraftsEnabled, hasLocalizeStatusEnabled } from "payload/shared";
 
 import { fail, isPlainObject } from "./guards.js";
+import { MCPX_OPERATIONS } from "./operations.js";
 import { BUILTIN_SCOPES, SCOPE_NAME_PATTERN } from "./scopes.js";
 import { mcpxUserCollection } from "./user-collection.js";
 import { MCPX_VERSION } from "./version.js";
@@ -613,13 +614,6 @@ const REMOVED_OPTIONS: Record<string, string> = {
 	auth: "The auth option was removed in 3.0; authenticate in a Payload auth strategy that returns withMcpxAuth(user, ...).",
 };
 
-const TOOL_OPERATIONS: readonly unknown[] = [
-	"read",
-	"create",
-	"update",
-	"delete",
-];
-
 // Exactly one of `access`, or `collection` and `requires`, on an exposed collection.
 const assertToolAccess = (
 	tool: McpxAnyTool,
@@ -658,7 +652,10 @@ const assertToolAccess = (
 		fail(`${label} has access that is not a function.`);
 	}
 
-	if (requires !== undefined && !TOOL_OPERATIONS.includes(requires)) {
+	if (
+		requires !== undefined &&
+		!MCPX_OPERATIONS.some((operation) => operation === requires)
+	) {
 		fail(
 			`${label} has requires: ${JSON.stringify(requires)}. Use "read", "create", "update" or "delete".`,
 		);

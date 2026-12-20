@@ -5,7 +5,7 @@ import {
 	expectedUpdatedAtShape,
 	idSchema,
 	slugsFor,
-	stringEnum,
+	slugEnum,
 } from "./shared.js";
 import { allowsDocument } from "../access.js";
 import { defineBuiltinTool } from "../define-tool.js";
@@ -66,7 +66,7 @@ export const deleteDocument = defineBuiltinTool({
 	annotations: { destructiveHint: true, openWorldHint: false },
 	available: (env) => env.collections.deletable.length > 0,
 	inputSchema: (env) => ({
-		collection: stringEnum(env.collections.deletable),
+		collection: slugEnum(env.collections.deletable),
 		id: idSchema,
 		...expectedUpdatedAtShape,
 	}),

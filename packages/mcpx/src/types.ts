@@ -1,5 +1,7 @@
 import type { McpxAction } from "./action.js";
 import type { McpxChangePhase, McpxOnPropose } from "./changes/protocol.js";
+import type { McpxOperation } from "./operations.js";
+import type { McpxRegisteredScopes, ScopesOption } from "./scopes.js";
 import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import type {
 	CallToolResult,
@@ -10,6 +12,7 @@ import type {
 import type {
 	Access,
 	AccessResult,
+	AuthCollectionSlug,
 	CollectionSlug,
 	GlobalSlug,
 	PayloadRequest,
@@ -140,11 +143,11 @@ export type McpxSharp = (input: Buffer) => McpxSharpImage;
 /**
  * The slugs a request may read, write, publish and delete.
  */
-export interface McpxToolSlugs {
-	readable: string[];
-	writable: string[];
-	publishable: string[];
-	deletable: string[];
+export interface McpxToolSlugs<S extends string = string> {
+	readable: S[];
+	writable: S[];
+	publishable: S[];
+	deletable: S[];
 }
 
 /**
@@ -152,8 +155,11 @@ export interface McpxToolSlugs {
  */
 export interface McpxToolEnv {
 	req: PayloadRequest;
-	collections: McpxToolSlugs;
-	globals: McpxToolSlugs;
+	// The slug types are `string` here but not in an app with generated types.
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-arguments
+	collections: McpxToolSlugs<CollectionSlug>;
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-arguments
+	globals: McpxToolSlugs<GlobalSlug>;
 	/**
 	 * `null` when localization is off.
 	 */
@@ -228,11 +234,6 @@ export interface McpxToolBase<
 }
 
 /**
- * The Payload operation a bound tool needs on its collection.
- */
-export type McpxToolOperation = "create" | "delete" | "read" | "update";
-
-/**
  * Access with no collection or global to name: a standalone tool's or an
  * upstream's. Payload 3 `Access` functions fit; on both majors `({ req }) => ...`
  * does.
@@ -262,7 +263,7 @@ export type McpxToolAccess =
 			 * this collection for the request.
 			 */
 			collection: CollectionSlug;
-			requires: McpxToolOperation;
+			requires: McpxOperation;
 	  };
 
 /**
@@ -328,6 +329,21 @@ export interface McpxAuthResult {
 }
 
 /**
+ * The collections `collections` may list: no auth collection, no
+ * `payload-*` one except `payload-folders`, and not the connection collection.
+ * Any string without generated types.
+ */
+/* eslint-disable @typescript-eslint/no-redundant-type-constituents, @typescript-eslint/no-duplicate-type-constituents -- `CollectionSlug` is `string` in this package, not in an app with generated types. */
+export type McpxExposableSlug = string extends CollectionSlug
+	? string
+	: | Exclude<
+				CollectionSlug,
+				AuthCollectionSlug | `payload-${string}` | "mcpx-connections"
+		  >
+		| Extract<CollectionSlug, "payload-folders">;
+/* eslint-enable @typescript-eslint/no-redundant-type-constituents, @typescript-eslint/no-duplicate-type-constituents */
+
+/**
  * Everything the plugin accepts. Every option is optional.
  *
  * A type alias rather than an interface: `definePlugin` constrains its options
@@ -340,7 +356,9 @@ export type McpxPluginOptions = {
 	 * every collection that is not an auth, hidden or internal one, plus every
 	 * global that is not hidden.
 	 */
-	collections?: Partial<Record<CollectionSlug, McpxCollectionOptions | true>>;
+	collections?: Partial<
+		Record<McpxExposableSlug, McpxCollectionOptions | true>
+	>;
 	/**
 	 * Allow-list of globals. `true` is shorthand for `{}`. Unset exposes no
 	 * global where `collections` is set, and every global where it is not.
@@ -351,7 +369,7 @@ export type McpxPluginOptions = {
 	 * keyed by a name matching `^[a-z][a-z0-9-]*$`. Tools check them with
 	 * `hasScope`.
 	 */
-	scopes?: Record<string, { label: string }>;
+	scopes?: ScopesOption<McpxRegisteredScopes>;
 	endpoint?: {
 		/**
 		 * Endpoint path below the API route. Default `/mcpx`.
@@ -470,6 +488,6 @@ export interface McpxRequestContext {
  * Server-side only: strategies and `createMcpxClient` set it, OAuth never does.
  */
 export interface McpxAllow {
-	collections?: readonly string[];
-	globals?: readonly string[];
+	collections?: readonly CollectionSlug[];
+	globals?: readonly GlobalSlug[];
 }

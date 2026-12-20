@@ -152,15 +152,18 @@ its own output. See [security.md](./security.md#hidden-fields).
 an enum to what the connection may use:
 
 ```ts
-import { defineMcpxTool, hasScope } from "@abinnovision/payloadcms-mcpx";
-import { z } from "zod";
+import {
+  defineMcpxTool,
+  hasScope,
+  slugEnum,
+} from "@abinnovision/payloadcms-mcpx";
 
 export const whichCollection = defineMcpxTool({
   name: "whichCollection",
   description: "Echoes back one of the collections this connection may read.",
   access: ({ req }) => hasScope(req, "read"),
   inputSchema: (env) => ({
-    collection: z.enum(env.collections.readable as [string, ...string[]]),
+    collection: slugEnum(env.collections.readable),
   }),
   handler: ({ args }) => ({
     content: [{ type: "text", text: args.collection }],
@@ -168,11 +171,14 @@ export const whichCollection = defineMcpxTool({
 });
 ```
 
+`slugEnum` builds an enum of the given slugs; an empty list accepts no value.
+
 `defineMcpxTool` infers the handler's arguments from the input schema in both forms, so `args`
-above is `{ collection: string }`. Inference works from the shape's static type, so a helper that
-returns `z.ZodRawShape` leaves `args` as `Record<string, unknown>`. In that case, state the
-arguments as the second type argument: `defineMcpxTool<z.ZodRawShape, Args>({ ... })`. Either
-way `defineMcpxTool` returns `McpxAnyTool`.
+above is `{ collection: CollectionSlug }`, which is `string` without generated Payload types.
+Inference works from the shape's static type, so a helper that returns `z.ZodRawShape` leaves
+`args` as `Record<string, unknown>`. In that case, state the arguments as the second type
+argument: `defineMcpxTool<z.ZodRawShape, Args>({ ... })`. Either way `defineMcpxTool` returns
+`McpxAnyTool`.
 
 `description` may also be a function of the env.
 

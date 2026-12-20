@@ -35,7 +35,7 @@ export interface McpxActionMeta {
 	 * entity's access on MCP requests. A document action checks it on the
 	 * document. Default `update`.
 	 */
-	requires?: McpxActionOperation;
+	requires?: McpxOperation;
 	/**
 	 * Must also return `true` for the request; a `Where` counts as denied.
 	 */
@@ -50,8 +50,8 @@ export interface McpxActionMeta {
 
 ## McpxAllow (interface)
 export interface McpxAllow {
-	collections?: readonly string[];
-	globals?: readonly string[];
+	collections?: readonly CollectionSlug[];
+	globals?: readonly GlobalSlug[];
 }
 
 ## McpxAnyTool (type)
@@ -94,7 +94,7 @@ export interface McpxCollectionOptions {
 export type DocumentId = number | string;
 
 ## mcpxExposureOf (const)
-(payload: Payload) => { collections: { slug: string; drafts: boolean; }[]; globals: { slug: string; drafts: boolean; }[]; tools: string[]; scopes: string[]; }
+(payload: Payload) => { collections: { slug: CollectionSlug; drafts: boolean; }[]; globals: { slug: GlobalSlug; drafts: boolean; }[]; tools: string[]; scopes: string[]; }
 
 ## McpxGlobalOptions (interface)
 export interface McpxGlobalOptions {
@@ -107,6 +107,9 @@ export type McpxOnPropose = (
 	ctx: { req: PayloadRequest },
 ) => Promise<{ id: string }>;
 
+## McpxOperation (type)
+export type McpxOperation = (typeof MCPX_OPERATIONS)[number];
+
 ## mcpxPlugin (const)
 (options: McpxPluginOptions) => import("payload").Plugin
 
@@ -117,7 +120,9 @@ export type McpxPluginOptions = {
 	 * every collection that is not an auth, hidden or internal one, plus every
 	 * global that is not hidden.
 	 */
-	collections?: Partial<Record<CollectionSlug, McpxCollectionOptions | true>>;
+	collections?: Partial<
+		Record<McpxExposableSlug, McpxCollectionOptions | true>
+	>;
 	/**
 	 * Allow-list of globals. `true` is shorthand for `{}`. Unset exposes no
 	 * global where `collections` is set, and every global where it is not.
@@ -128,7 +133,7 @@ export type McpxPluginOptions = {
 	 * keyed by a name matching `^[a-z][a-z0-9-]*$`. Tools check them with
 	 * `hasScope`.
 	 */
-	scopes?: Record<string, { label: string }>;
+	scopes?: ScopesOption<McpxRegisteredScopes>;
 	endpoint?: {
 		/**
 		 * Endpoint path below the API route. Default `/mcpx`.
@@ -230,7 +235,7 @@ export interface McpxRequestContext {
 
 ## McpxScope (type)
 export type McpxScope = keyof McpxRegisteredScopes extends never
-	? string
+	? BuiltinScope | (string & {})
 	: AugmentedScope;
 
 ## McpxSettings (interface)
@@ -311,8 +316,11 @@ export interface McpxToolContext<Args, Env extends McpxToolEnv = McpxToolEnv> {
 ## McpxToolEnv (interface)
 export interface McpxToolEnv {
 	req: PayloadRequest;
-	collections: McpxToolSlugs;
-	globals: McpxToolSlugs;
+	// The slug types are `string` here but not in an app with generated types.
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-arguments
+	collections: McpxToolSlugs<CollectionSlug>;
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-arguments
+	globals: McpxToolSlugs<GlobalSlug>;
 	/**
 	 * `null` when localization is off.
 	 */
@@ -331,12 +339,15 @@ export type McpxToolExtra = RequestHandlerExtra<
 >;
 
 ## McpxToolSlugs (interface)
-export interface McpxToolSlugs {
-	readable: string[];
-	writable: string[];
-	publishable: string[];
-	deletable: string[];
+export interface McpxToolSlugs<S extends string = string> {
+	readable: S[];
+	writable: S[];
+	publishable: S[];
+	deletable: S[];
 }
+
+## slugEnum (const)
+<T extends string>(values: readonly T[]) => z.ZodType<T>
 
 ## strategyAuthOf (const)
 (user: unknown) => McpxStrategyAuth | undefined
@@ -347,10 +358,13 @@ export interface McpxToolSlugs {
 # Reachable declarations
 
 ## AugmentedScope (type)
-type AugmentedScope = (typeof BUILTIN_SCOPES)[number] | RegisteredScope;
+type AugmentedScope = BuiltinScope | RegisteredScope;
 
 ## BUILTIN_SCOPES (const)
 readonly ["read", "write", "publish", "delete", "propose"]
+
+## BuiltinScope (type)
+export type BuiltinScope = (typeof BUILTIN_SCOPES)[number];
 
 ## CollectionTarget (interface)
 interface CollectionTarget {
@@ -363,8 +377,8 @@ interface GlobalTarget {
 	global: GlobalSlug;
 }
 
-## McpxActionOperation (type)
-export type McpxActionOperation = "create" | "delete" | "read" | "update";
+## MCPX_OPERATIONS (const)
+readonly ["read", "create", "update", "delete"]
 
 ## McpxAgentText (interface)
 export interface McpxAgentText {
@@ -474,6 +488,15 @@ export interface McpxChangeSet {
 	origin: McpxChangeOrigin;
 }
 
+## McpxExposableSlug (type)
+export type McpxExposableSlug = string extends CollectionSlug
+	? string
+	: | Exclude<
+				CollectionSlug,
+				AuthCollectionSlug | `payload-${string}` | "mcpx-connections"
+		  >
+		| Extract<CollectionSlug, "payload-folders">;
+
 ## McpxToolAccess (type)
 export type McpxToolAccess =
 	| {
@@ -492,7 +515,7 @@ export type McpxToolAccess =
 			 * this collection for the request.
 			 */
 			collection: CollectionSlug;
-			requires: McpxToolOperation;
+			requires: McpxOperation;
 	  };
 
 ## McpxToolBase (interface)
@@ -535,20 +558,24 @@ export interface McpxToolHandler<Args, Env extends McpxToolEnv = McpxToolEnv> {
 	): CallToolResult | Promise<CallToolResult>;
 }
 
-## McpxToolOperation (type)
-export type McpxToolOperation = "create" | "delete" | "read" | "update";
-
 ## RegisteredScope (type)
 type RegisteredScope = Extract<keyof McpxRegisteredScopes, string>;
+
+## ScopesOption (type)
+export type ScopesOption<R> = keyof R extends never
+	? Record<string, { label: string }>
+	: Record<Extract<keyof R, string>, { label: string }>;
 
 # Referenced but not exported
 - AugmentedScope
 - BUILTIN_SCOPES
+- BuiltinScope
 - CollectionTarget
 - GlobalTarget
-- McpxActionOperation
+- MCPX_OPERATIONS
+- McpxExposableSlug
 - McpxToolAccess
 - McpxToolBase
 - McpxToolHandler
-- McpxToolOperation
 - RegisteredScope
+- ScopesOption

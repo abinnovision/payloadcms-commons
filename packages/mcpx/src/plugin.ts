@@ -28,7 +28,13 @@ import type { McpxAuthlet } from "./oauth/authlet.js";
 import type { NormalizedOptions } from "./options.js";
 import type { McpxSettings } from "./settings.js";
 import type { McpxExposedEntity, McpxPluginOptions } from "./types.js";
-import type { Config, Payload, SanitizedConfig } from "payload";
+import type {
+	CollectionSlug,
+	Config,
+	GlobalSlug,
+	Payload,
+	SanitizedConfig,
+} from "payload";
 
 /*
  * Filled in `onInit`: the sanitized config is a different object than the one
@@ -92,8 +98,8 @@ const buildAuthlet = (
 export const mcpxExposureOf = (
 	payload: Payload,
 ): {
-	collections: { slug: string; drafts: boolean }[];
-	globals: { slug: string; drafts: boolean }[];
+	collections: { slug: CollectionSlug; drafts: boolean }[];
+	globals: { slug: GlobalSlug; drafts: boolean }[];
 	tools: string[];
 	scopes: string[];
 } => {

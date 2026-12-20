@@ -2,12 +2,7 @@ import { APIError, Forbidden, NotFound } from "payload";
 import { z } from "zod";
 
 import { mcpxReadRequest } from "./read-request.js";
-import {
-	idSchema,
-	localeShape,
-	reachableActions,
-	stringEnum,
-} from "./shared.js";
+import { idSchema, localeShape, reachableActions, slugEnum } from "./shared.js";
 import { allowsDocument } from "../access.js";
 import {
 	actionRequest,
@@ -46,16 +41,16 @@ const actionEntityShape = (env: McpxBuiltinEnv): z.ZodRawShape => {
 	const globals = slugs("global");
 
 	if (globals.length === 0) {
-		return { collection: stringEnum(collections) };
+		return { collection: slugEnum(collections) };
 	}
 
 	if (collections.length === 0) {
-		return { global: stringEnum(globals) };
+		return { global: slugEnum(globals) };
 	}
 
 	return {
-		collection: stringEnum(collections).optional(),
-		global: stringEnum(globals).optional().describe('Instead of "collection".'),
+		collection: slugEnum(collections).optional(),
+		global: slugEnum(globals).optional().describe('Instead of "collection".'),
 	};
 };
 
@@ -75,7 +70,7 @@ export const runAction = defineBuiltinTool<z.ZodRawShape, RunActionArgs>({
 	available: (env) => reachableActions(env).length > 0,
 	inputSchema: (env) => ({
 		...actionEntityShape(env),
-		action: stringEnum(
+		action: slugEnum(
 			unique(reachableActions(env).map((action) => action.name)),
 		),
 		id: idSchema
