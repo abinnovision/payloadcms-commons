@@ -25,10 +25,10 @@ import { focalPointWrite, uploadEditsRequest } from "../upload/focal-point.js";
 import { stripRowIds } from "../write/row-ids.js";
 
 import type { DocumentId } from "../entity.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 
 // Names the writable slugs this tool leaves out, so the gap reads as intent.
-const uploadSentence = (env: McpxToolEnv): string => {
+const uploadSentence = (env: McpxBuiltinEnv): string => {
 	const slugs = patchOnlySlugs(env);
 
 	return slugs.length === 0
@@ -36,7 +36,7 @@ const uploadSentence = (env: McpxToolEnv): string => {
 		: ` Documents in ${slugs.join(", ")} are files and cannot be created here. Upload the file in the admin panel, then edit its fields with patchDocument.`;
 };
 
-const DESCRIPTION = (env: McpxToolEnv): string =>
+const DESCRIPTION = (env: McpxBuiltinEnv): string =>
 	`Creates a document in a collection. Use it only when the document does not exist yet. Returns "id", "status", "updatedAt" and, if any, "publishBlockers". "publishBlockersUnavailable" means that check failed. "data" may leave required fields empty for patchDocument to fill later, except in a collection whose listCapabilities entry has "draftValidation" true or "drafts" false. A field describeSchema does not list is refused, and "id" is always assigned. The response links the document with "adminUrl" and "previewUrl".
 
 ${liveWriteSentence(env, "create")}${uploadSentence(env)}`;

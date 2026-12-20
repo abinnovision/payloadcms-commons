@@ -22,7 +22,7 @@ import {
 	SchemaError,
 } from "../schema/index.js";
 
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 import type { PayloadRequest } from "payload";
 
 // Payload 4 only: Payload 3 exports `payload/internal` without this helper.
@@ -54,7 +54,7 @@ const PATHS_LIMIT = 400;
 type ActionShape = { action: z.ZodOptional<ReturnType<typeof stringEnum>> };
 
 // Only where the request may run an action.
-const actionShape = (env: McpxToolEnv): ActionShape => {
+const actionShape = (env: McpxBuiltinEnv): ActionShape => {
 	const names = [
 		...new Set(reachableActions(env).map((action) => action.name)),
 	];

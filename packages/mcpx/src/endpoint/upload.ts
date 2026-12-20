@@ -16,7 +16,7 @@ import {
 
 import type { Grant } from "../leases/grant.js";
 import type { NormalizedOptions } from "../options.js";
-import type { McpxAuthResult, McpxToolEnv } from "../types.js";
+import type { McpxAuthResult, McpxBuiltinEnv } from "../types.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { PayloadHandler, PayloadRequest } from "payload";
 
@@ -93,7 +93,7 @@ const claimAs = async <Kind extends Grant["kind"]>(
 	options: NormalizedOptions,
 	kind: Kind,
 ): Promise<
-	{ grant: Extract<Grant, { kind: Kind }>; env: McpxToolEnv } | undefined
+	{ grant: Extract<Grant, { kind: Kind }>; env: McpxBuiltinEnv } | undefined
 > => {
 	const slug = leasesAvailable(req);
 	const grantId = req.headers.get("x-mcpx-grant");

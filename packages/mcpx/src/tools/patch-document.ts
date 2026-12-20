@@ -41,18 +41,18 @@ import { withTransaction } from "../write/transaction.js";
 import { buildWriteData } from "../write/write-data.js";
 
 import type { UploadFile } from "../leases/grant.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 import type { PatchOperation } from "../write/patch.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 // Only Payload 3 with `sharp` re-crops the files the live document serves.
-const focalPointSentence = (env: McpxToolEnv): string =>
+const focalPointSentence = (env: McpxBuiltinEnv): string =>
 	focalPointSlugs(env).length > 0 && hasSharp(env.req)
 		? " Focal point changes re-crop images live, even in drafts."
 		: "";
 
 const DESCRIPTION = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 ): string => `Applies JSON Patch operations to one document or global, e.g. {"op":"replace","path":"/title","value":"Home"}. If any operation fails, nothing is written and the response lists the problems.
 
 ${liveWriteSentence(env, "write")}${focalPointSentence(env)}

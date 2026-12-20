@@ -20,7 +20,7 @@ import type {
 	ResolvedEntity,
 } from "../entity.js";
 import type { UploadFile } from "../leases/grant.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { File, PayloadRequest, SanitizedConfig } from "payload";
 
@@ -60,7 +60,7 @@ export const uploadMaxBytes = (config: SanitizedConfig): number =>
  * The `upload.mimeTypes` of a collection this connection may send files to, or none.
  * Payload checks the content against them only where they are set.
  */
-const allowedMimeTypes = (env: McpxToolEnv, slug: string): string[] => {
+const allowedMimeTypes = (env: McpxBuiltinEnv, slug: string): string[] => {
 	if (!env.uploads || !env.collections.writable.includes(slug)) {
 		return [];
 	}
@@ -79,20 +79,20 @@ const allowedMimeTypes = (env: McpxToolEnv, slug: string): string[] => {
  * Whether this connection may send a file to `slug`: a writable upload collection
  * that sets `upload.mimeTypes`.
  */
-export const acceptsFiles = (env: McpxToolEnv, slug: string): boolean =>
+export const acceptsFiles = (env: McpxBuiltinEnv, slug: string): boolean =>
 	allowedMimeTypes(env, slug).length > 0;
 
 /**
  * The collections this connection may send files to.
  */
-export const fileSlugs = (env: McpxToolEnv): string[] =>
+export const fileSlugs = (env: McpxBuiltinEnv): string[] =>
 	env.collections.writable.filter((slug) => acceptsFiles(env, slug));
 
 /**
  * The `file` argument, present only when the connection may send a file somewhere.
  */
 export const fileShape = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	description: (slugs: string) => string,
 ): FileShape => {
 	const slugs = fileSlugs(env);
@@ -115,7 +115,7 @@ export const fileShape = (
  * type, so it is held to the same list as the content.
  */
 export const assertAcceptsFile = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	target: ResolvedEntity,
 	file: { mimeType: string },
 ): void => {
@@ -190,7 +190,7 @@ const sharesPublishedFile = async (
  * surface (hidden, disabled, virtual) is left to hooks that may fill it.
  */
 const isClientWritable = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	target: { entity: ResolvedCollection; data: object },
 	path: string,
 ): boolean => {
@@ -222,7 +222,7 @@ const isClientWritable = (
  * with every hook and the file.
  */
 export const fileWriteRefusal = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	target: { entity: ResolvedCollection; id?: DocumentId; data: object },
 ): Promise<CallToolResult | undefined> => {
 	const { entity, id } = target;
@@ -269,7 +269,7 @@ const handoffUrl = (req: PayloadRequest, path: "file" | "upload"): string => {
  * is written: the PUT runs the same call again with the bytes attached.
  */
 export const uploadHandoff = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	call: { tool: string; args: Record<string, unknown> & { file: UploadFile } },
 ): Promise<CallToolResult> => {
 	const { req } = env;
@@ -306,7 +306,7 @@ export const uploadHandoff = async (
  * with its own top-level `download` field is left out, since the handoff
  * would overwrite it in the result.
  */
-export const downloadSlugs = (env: McpxToolEnv): string[] =>
+export const downloadSlugs = (env: McpxBuiltinEnv): string[] =>
 	env.uploads
 		? env.collections.readable.filter(
 				(slug) =>
@@ -323,7 +323,7 @@ export const downloadSlugs = (env: McpxToolEnv): string[] =>
  * GET it.
  */
 export const downloadHandoff = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	target: {
 		collection: string;
 		id: DocumentId;
@@ -352,7 +352,7 @@ export const downloadHandoff = async (
 /**
  * The upload collections whose focal point this connection may set.
  */
-export const focalPointSlugs = (env: McpxToolEnv): string[] =>
+export const focalPointSlugs = (env: McpxBuiltinEnv): string[] =>
 	env.collections.writable.filter((slug) => {
 		const config = env.req.payload.collections[slug]?.config;
 

@@ -36,7 +36,7 @@ import type {
 } from "./protocol.js";
 import type { DocumentId } from "../entity.js";
 import type { NormalizedOptions } from "../options.js";
-import type { McpxToolEnv, McpxUser } from "../types.js";
+import type { McpxBuiltinEnv, McpxUser } from "../types.js";
 import type { PatchOperation } from "../write/patch.js";
 import type { Payload } from "payload";
 
@@ -147,7 +147,10 @@ const reasonOf = (data: Record<string, unknown>): McpxChangeFailureReason => {
 };
 
 // Whether the approver's request reaches the op's collection or global at all.
-const reaches = (env: McpxToolEnv, operation: McpxChangeOperation): boolean => {
+const reaches = (
+	env: McpxBuiltinEnv,
+	operation: McpxChangeOperation,
+): boolean => {
 	const args = operation.args as Record<string, unknown>;
 	const kind = typeof args["global"] === "string" ? "globals" : "collections";
 	const slug = String(args["global"] ?? args["collection"]);
@@ -171,7 +174,7 @@ const reaches = (env: McpxToolEnv, operation: McpxChangeOperation): boolean => {
 
 // Runs one op through its tool's handler and reads what it wrote.
 const runOperation = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	operation: McpxChangeOperation,
 	index: number,
 	created: readonly (DocumentId | undefined)[],
@@ -316,7 +319,7 @@ export const applyWith = async (
 
 	const changeSet = parsed.data;
 	const { operations, origin } = changeSet;
-	let env: McpxToolEnv | undefined;
+	let env: McpxBuiltinEnv | undefined;
 	let txId: unknown;
 
 	try {

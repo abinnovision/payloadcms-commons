@@ -6,7 +6,7 @@ import { definedProps, isPlainObject } from "../guards.js";
 import { stripAdminHidden } from "../schema/index.js";
 
 import type { DocumentId, DocumentRef } from "../entity.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 import type { PaginatedDocs, SelectType, Where } from "payload";
 import type { Operation } from "rfc6902";
 
@@ -36,7 +36,7 @@ const NEWEST_FIRST = ["-updatedAt", "-id"];
  * fields.
  */
 export const readLive = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	read: VersionRead,
 	options: { draft: boolean; select?: SelectType },
 ): Promise<Record<string, unknown>> => {
@@ -61,7 +61,7 @@ export const readLive = async (
 
 // A stored version with the `admin.hidden` fields of its body removed.
 const withoutHidden = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	read: VersionRead,
 	stored: StoredVersion,
 ): StoredVersion => ({
@@ -78,7 +78,7 @@ const withoutHidden = (
  * document itself is read first and throws when the connection's user may not see it.
  */
 const assertReadable = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	read: VersionRead,
 ): Promise<void> => {
 	await readLive(env, { ...read, depth: 0 }, { draft: true, select: {} });
@@ -107,7 +107,7 @@ export const isVersionOf = (
  * document from opening the history of another.
  */
 export const loadVersion = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	read: VersionRead,
 	versionId: DocumentId,
 ): Promise<null | StoredVersion> => {
@@ -148,7 +148,7 @@ export const loadVersion = async (
  * One page of a document's or global's history, newest first.
  */
 export const queryVersions = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	read: VersionRead,
 	options: { status?: "draft" | "published"; limit: number; page?: number },
 ): Promise<PaginatedDocs<StoredVersion>> => {
@@ -187,7 +187,7 @@ export const queryVersions = async (
  * The newest version whose status is published, or `null` if none is.
  */
 export const loadPublished = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	read: VersionRead,
 ): Promise<null | StoredVersion> => {
 	// Without drafts no version has a status, and Payload refuses the query.

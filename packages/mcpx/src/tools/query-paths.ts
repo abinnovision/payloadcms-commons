@@ -3,7 +3,7 @@ import { APIError, getLocalizedPaths } from "payload";
 import { isPlainObject } from "../guards.js";
 import { addressesAdminHidden } from "../schema/index.js";
 
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 
 /**
  * The paths of a `where`, found the way Payload's `validateQueryPaths` finds
@@ -39,7 +39,7 @@ const normalise = (path: string): string =>
  * names an `admin.hidden` field.
  */
 const isRefusedPath = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	args: { collection: string; path: string; locale?: string | undefined },
 	seen: Set<string> = new Set(),
 ): boolean => {
@@ -111,7 +111,7 @@ const isRefusedPath = (
  * paths are left to Payload.
  */
 export const assertQueryable = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	args: {
 		collection: string;
 		where?: unknown;

@@ -9,7 +9,7 @@ import { MCPX_REPOSITORY_URL } from "../version.js";
 
 import type { McpxBuiltinTool } from "../define-tool.js";
 import type { NormalizedOptions } from "../options.js";
-import type { McpxAnyTool, McpxToolExtra, McpxToolEnv } from "../types.js";
+import type { McpxAnyTool, McpxToolExtra, McpxBuiltinEnv } from "../types.js";
 import type {
 	CallToolResult,
 	ToolAnnotations,
@@ -19,7 +19,7 @@ import type { PayloadRequest } from "payload";
 // May be built from the env, to name the entities this connection writes live.
 const toolDescription = (
 	tool: McpxAnyTool | McpxBuiltinTool,
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 ): string =>
 	typeof tool.description === "function"
 		? tool.description(env)
@@ -28,7 +28,7 @@ const toolDescription = (
 // Like the description, may be built from the env.
 const toolAnnotations = (
 	tool: McpxAnyTool | McpxBuiltinTool,
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 ): ToolAnnotations | undefined =>
 	typeof tool.annotations === "function"
 		? tool.annotations(env)
@@ -39,7 +39,7 @@ const toolAnnotations = (
  * and skipped, so one broken tool cannot take the endpoint down.
  */
 export const prepareTools = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	options: NormalizedOptions,
 ): Promise<void> => {
 	const prepares = new Set(options.tools.map((tool) => tool.prepare));
@@ -76,7 +76,7 @@ export const NO_SESSION = {
 export const runTool = async (
 	tool: McpxAnyTool | McpxBuiltinTool,
 	args: unknown,
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	req: PayloadRequest,
 	extra: McpxToolExtra,
 ): Promise<CallToolResult> => {
@@ -133,7 +133,7 @@ const DRAFTS_ONLY = "Every write is saved as a draft.";
 /**
  * The workflow for the tools this connection has, and what its writes reach.
  */
-const serverInstructions = (env: McpxToolEnv): string => {
+const serverInstructions = (env: McpxBuiltinEnv): string => {
 	const enabled = new Set(
 		BUILTIN_TOOLS.filter((tool) => tool.available(env)).map(
 			(tool) => tool.name,
@@ -172,7 +172,7 @@ const serverInstructions = (env: McpxToolEnv): string => {
  * so a failed call cannot roll back a write another call reported as done.
  */
 export const createMcpServer = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	options: NormalizedOptions,
 ): Promise<McpServer> => {
 	const { req } = env;

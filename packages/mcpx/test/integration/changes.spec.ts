@@ -15,7 +15,7 @@ import {
 } from "./helpers/payload.js";
 import {
 	applyChangeSet,
-	CHANGE_SET_SCHEMA,
+	parseChangeSet,
 	describeChangeSet,
 	proposeChangeSet,
 } from "../../src/changes/index.js";
@@ -222,7 +222,7 @@ describe("change sets", () => {
 			expect(clientSets).toHaveLength(1);
 			changeSet = clientSets[0]!;
 
-			expect(CHANGE_SET_SCHEMA.safeParse(changeSet).success).toBe(true);
+			expect(parseChangeSet(changeSet)).toEqual(changeSet);
 			expect(changeSet.origin).toMatchObject({
 				user: { collection: "users", id: agent.id },
 				scopes: ["read", "propose"],

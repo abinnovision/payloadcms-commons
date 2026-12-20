@@ -1,13 +1,13 @@
-import { mcpxUserCollection } from "@abinnovision/payloadcms-mcpx";
+import { mcpxSettingsOf } from "@abinnovision/payloadcms-mcpx";
 import { InvalidConfiguration } from "payload";
 
 import { defaultDeliver } from "./protocol/attachments.js";
 
 import type { FileDeliver } from "./protocol/attachments.js";
 import type { FlueAgentConfig, FluePluginOptions } from "./types.js";
-import type { Config, PayloadRequest, Plugin } from "payload";
+import type { McpxSettings } from "@abinnovision/payloadcms-mcpx";
+import type { Config, PayloadRequest } from "payload";
 
-const MCPX_PLUGIN = "@abinnovision/payloadcms-mcpx";
 const AGENT_SLUG = /^[a-z][a-z0-9-]{0,62}$/;
 const SECRET_MIN_LENGTH = 32;
 // Starts with a slash, ends without one, no whitespace.
@@ -24,19 +24,6 @@ export const DISPATCH_QUEUE = "flue";
 export const CHAT_BODY_MAX = 64 * 1024;
 
 const MAX_FILES_PER_TURN = { default: 10, max: 20 };
-
-/** The subset of mcpx's options flue reads. */
-interface McpxOptions {
-	endpoint?: { path?: string };
-}
-
-/** What flue needs to know about the installed mcpx plugin. */
-export interface McpxSettings {
-	userCollection: string;
-	endpointPath: string;
-	/** `endpointPath` below the API route, as a client requests it. */
-	mcpPath: string;
-}
 
 /**
  * The plugin options after validation and defaulting, the only shape the rest
@@ -76,39 +63,10 @@ export interface StartupLogger {
 }
 
 type ConfigView = Pick<Config, "admin" | "collections" | "routes">;
-type PluginsView = Readonly<Record<string, Plugin | undefined>>;
 
 /** An option or config error, with the plugin's prefix. */
 export const invalid = (message: string): InvalidConfiguration =>
 	new InvalidConfiguration(`[payloadcms-flue] ${message}`);
-
-/**
- * mcpx's user collection and endpoint, with the defaults
- * restated because mcpx does not export its resolver. Throws where mcpx is not
- * installed.
- */
-export const mcpxSettings = (
-	config: ConfigView,
-	plugins: PluginsView,
-): McpxSettings => {
-	const mcpx = plugins[MCPX_PLUGIN];
-
-	if (mcpx === undefined) {
-		throw invalid(
-			`The mcpx plugin (${MCPX_PLUGIN}) is not installed. Agents reach Payload through it.`,
-		);
-	}
-
-	// definePlugin leaves `options` unset when mcpx is registered without arguments.
-	const options = (mcpx.options ?? {}) as McpxOptions;
-	const endpointPath = options.endpoint?.path ?? "/mcpx";
-
-	return {
-		userCollection: mcpxUserCollection(config as Config),
-		endpointPath,
-		mcpPath: `${config.routes?.api ?? "/api"}${endpointPath}`,
-	};
-};
 
 const isHttpUrl = (value: string): boolean => {
 	if (!URL.canParse(value)) {
@@ -297,10 +255,9 @@ const withFileGrants = (
 export const normalizeOptions = (
 	config: ConfigView,
 	options: FluePluginOptions,
-	plugins: PluginsView,
 	logger: StartupLogger,
 ): NormalizedOptions => {
-	const mcpx = mcpxSettings(config, plugins);
+	const mcpx = mcpxSettingsOf(config);
 	const slugs = new Set(
 		(config.collections ?? []).map((collection) => collection.slug),
 	);

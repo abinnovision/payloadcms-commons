@@ -17,7 +17,7 @@ import type { McpxScope } from "../scopes.js";
 import type { McpxAllow, McpxUser } from "../types.js";
 import type { Payload } from "payload";
 
-export { CHANGE_SET_SCHEMA } from "./protocol.js";
+export { parseChangeSet } from "./protocol.js";
 
 export type {
 	McpxChangeDescription,

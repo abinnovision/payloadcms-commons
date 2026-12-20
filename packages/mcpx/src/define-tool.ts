@@ -3,16 +3,19 @@ import { z } from "zod";
 
 import type {
 	McpxAnyTool,
+	McpxBuiltinEnv,
 	McpxTool,
 	McpxToolBase,
-	McpxToolEnv,
 	McpxToolHandler,
 } from "./types.js";
 import type { Access } from "payload";
 
-type BuiltinTool<Shape extends z.ZodRawShape, Args> = McpxToolBase<Shape> &
-	McpxToolHandler<Args> & {
-		available: (env: McpxToolEnv) => boolean;
+type BuiltinTool<Shape extends z.ZodRawShape, Args> = McpxToolBase<
+	Shape,
+	McpxBuiltinEnv
+> &
+	McpxToolHandler<Args, McpxBuiltinEnv> & {
+		available: (env: McpxBuiltinEnv) => boolean;
 	};
 
 /**
@@ -21,54 +24,25 @@ type BuiltinTool<Shape extends z.ZodRawShape, Args> = McpxToolBase<Shape> &
 export type McpxBuiltinTool = BuiltinTool<z.ZodRawShape, never>;
 
 /**
- * Fixed shape; arguments inferred from it.
+ * A custom tool. The handler's arguments are inferred from `inputSchema`,
+ * fixed or built per request. A shape built from helpers that erase to
+ * `z.ZodRawShape` leaves nothing to infer from, so state the arguments:
+ * `defineMcpxTool<z.ZodRawShape, Args>`.
  */
-export function defineMcpxTool<Shape extends z.ZodRawShape>(
-	tool: McpxTool<Shape> & {
-		inputSchema?: Shape;
-	},
-): McpxTool<Shape>;
-/**
- * Per-request shape returned as an object literal; arguments inferred from it.
- */
-export function defineMcpxTool<Shape extends z.ZodRawShape>(
-	tool: McpxTool<Shape> & {
-		inputSchema: (env: McpxToolEnv) => Shape;
-	},
-): McpxAnyTool;
-/**
- * Per-request shape built from helpers that erase to `z.ZodRawShape`, as the
- * builtins do. Nothing to infer from, so state the arguments instead.
- */
-export function defineMcpxTool<Args>(
-	tool: McpxTool<z.ZodRawShape, Args> & {
-		inputSchema: (env: McpxToolEnv) => z.ZodRawShape;
-	},
-): McpxAnyTool;
-export function defineMcpxTool(tool: McpxAnyTool): McpxAnyTool {
+export function defineMcpxTool<
+	Shape extends z.ZodRawShape = z.ZodRawShape,
+	Args = z.infer<z.ZodObject<Shape>>,
+>(tool: McpxTool<Shape, Args>): McpxAnyTool {
 	return tool;
 }
 
 /**
- * A builtin tool whose per-request shape is an object literal; arguments
- * inferred from it.
+ * A builtin tool, typed like {@link defineMcpxTool}.
  */
-export function defineBuiltinTool<Shape extends z.ZodRawShape>(
-	tool: BuiltinTool<Shape, z.infer<z.ZodObject<Shape>>> & {
-		inputSchema: (env: McpxToolEnv) => Shape;
-	},
-): McpxBuiltinTool;
-/**
- * A builtin tool whose shape erases to `z.ZodRawShape`; arguments stated.
- */
-export function defineBuiltinTool<Args>(
-	tool: BuiltinTool<z.ZodRawShape, Args> & {
-		inputSchema: (env: McpxToolEnv) => z.ZodRawShape;
-	},
-): McpxBuiltinTool;
-export function defineBuiltinTool(
-	tool: BuiltinTool<z.ZodRawShape, never>,
-): McpxBuiltinTool {
+export function defineBuiltinTool<
+	Shape extends z.ZodRawShape = z.ZodRawShape,
+	Args = z.infer<z.ZodObject<Shape>>,
+>(tool: BuiltinTool<Shape, Args>): McpxBuiltinTool {
 	return tool;
 }
 
@@ -77,7 +51,7 @@ export function defineBuiltinTool(
  */
 export const toolInputSchema = (
 	tool: McpxAnyTool | McpxBuiltinTool,
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 ): z.ZodObject =>
 	z.strictObject(
 		typeof tool.inputSchema === "function"
@@ -92,7 +66,7 @@ export const toolInputSchema = (
  */
 export const isToolVisible = async (
 	tool: McpxAnyTool | McpxBuiltinTool,
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 ): Promise<boolean> => {
 	if ("available" in tool) {
 		return tool.available(env);

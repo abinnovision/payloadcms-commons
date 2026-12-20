@@ -1,6 +1,6 @@
 import { isolateObjectProperty } from "payload";
 
-import type { McpxSharp, McpxToolEnv } from "../types.js";
+import type { McpxSharp, McpxBuiltinEnv } from "../types.js";
 import type { ImageContent } from "@modelcontextprotocol/sdk/types.js";
 import type { PayloadRequest } from "payload";
 
@@ -30,7 +30,7 @@ export const configSharp = (req: PayloadRequest): McpxSharp | null => {
 /**
  * The upload collections whose images this connection may view.
  */
-export const imageSlugs = (env: McpxToolEnv): string[] =>
+export const imageSlugs = (env: McpxBuiltinEnv): string[] =>
 	env.collections.readable.filter(
 		(slug) =>
 			env.exposure.collections.find((candidate) => candidate.slug === slug)
@@ -104,7 +104,7 @@ const scale = async (
  * `undefined`. Nothing is stored.
  */
 export const imageContent = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	collection: string,
 	doc: Record<string, unknown>,
 ): Promise<ImageContent | undefined> => {

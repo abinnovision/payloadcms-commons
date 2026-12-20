@@ -23,7 +23,7 @@ import type { McpxAgentText, McpxChangeSet } from "./protocol.js";
 import type { RenderContext } from "./render-value.js";
 import type { DocumentId, EntityRef } from "../entity.js";
 import type { NormalizedOptions } from "../options.js";
-import type { McpxToolEnv, McpxUser } from "../types.js";
+import type { McpxBuiltinEnv, McpxUser } from "../types.js";
 import type { PublishBlocker } from "../write/publish-blockers.js";
 import type { Payload } from "payload";
 import type { Operation } from "rfc6902";
@@ -284,7 +284,7 @@ const fieldChanges = async (
 };
 
 const readableDoc = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	entry: EvaluatedOperation,
 ): Promise<Record<string, unknown> | undefined> => {
 	if (!entry.target) {
@@ -307,7 +307,7 @@ const readableDoc = async (
 };
 
 const describedDocument = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	entry: EvaluatedOperation,
 	readable: Record<string, unknown> | undefined,
 ): Promise<McpxDescribedDocument> => {
@@ -350,7 +350,7 @@ const isStale = (entry: EvaluatedOperation): boolean => {
 };
 
 const describeOperation = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	ctx: RenderContext,
 	entry: EvaluatedOperation,
 ): Promise<McpxOperationDescription> => {
@@ -422,7 +422,7 @@ const describeOperation = async (
 };
 
 const warningsOf = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	ctx: RenderContext,
 	evaluated: readonly EvaluatedOperation[],
 ): string[] =>

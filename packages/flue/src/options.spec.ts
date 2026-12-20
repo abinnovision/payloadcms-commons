@@ -1,7 +1,6 @@
-import { definePlugin } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { mcpxSettings, normalizeOptions } from "./options.js";
+import { normalizeOptions } from "./options.js";
 import { defaultDeliver } from "./protocol/attachments.js";
 
 import type {
@@ -9,7 +8,7 @@ import type {
 	FlueFileOptions,
 	FluePluginOptions,
 } from "./types.js";
-import type { CollectionConfig, Config, PayloadRequest, Plugin } from "payload";
+import type { CollectionConfig, Config, PayloadRequest } from "payload";
 
 const SECRET = "s".repeat(32);
 const MINUTE = 60_000;
@@ -27,14 +26,17 @@ const config = (overrides: Partial<ConfigView> = {}): ConfigView => ({
 	...overrides,
 });
 
-const plugins = (mcpxOptions?: Record<string, unknown>) => {
-	const mcpx: Plugin = Object.assign((config: Config) => config, {
-		slug: "@abinnovision/payloadcms-mcpx",
-		...(mcpxOptions && { options: mcpxOptions }),
-	});
-
-	return { "@abinnovision/payloadcms-mcpx": mcpx };
-};
+// What mcpxPlugin stamps on the config it returns.
+const withMcpx = (
+	view: ConfigView,
+	settings: { userCollection: string; endpointPath: string } = {
+		userCollection: "users",
+		endpointPath: "/mcpx",
+	},
+): ConfigView => ({
+	...view,
+	[Symbol.for("@abinnovision/payloadcms-mcpx/settings")]: settings,
+});
 
 const editor: FlueAgentConfig = {
 	slug: "editor",
@@ -51,11 +53,11 @@ const options = (
 
 const normalize = (
 	pluginOptions: FluePluginOptions = options(),
-	view: ConfigView = config(),
+	view: ConfigView = withMcpx(config()),
 ) => {
 	const warnings: string[] = [];
 	const failures: Error[] = [];
-	const normalized = normalizeOptions(view, pluginOptions, plugins(), {
+	const normalized = normalizeOptions(view, pluginOptions, {
 		warn: (message) => {
 			warnings.push(message);
 		},
@@ -66,76 +68,6 @@ const normalize = (
 
 	return { normalized, warnings, failures };
 };
-
-describe("mcpxSettings", () => {
-	it("restates mcpx's defaults", () => {
-		expect(mcpxSettings(config(), plugins())).toEqual({
-			userCollection: "users",
-			endpointPath: "/mcpx",
-			mcpPath: "/api/mcpx",
-		});
-	});
-
-	it("restates mcpx's defaults when mcpx was registered without options", () => {
-		// definePlugin leaves `options` unset when the plugin is called without arguments.
-		const mcpx = definePlugin<Record<string, unknown> | undefined>({
-			slug: "@abinnovision/payloadcms-mcpx",
-			plugin: ({ config }) => config,
-		})();
-
-		expect(mcpx.options).toBeUndefined();
-		expect(
-			mcpxSettings(config(), { "@abinnovision/payloadcms-mcpx": mcpx }),
-		).toEqual({
-			userCollection: "users",
-			endpointPath: "/mcpx",
-			mcpPath: "/api/mcpx",
-		});
-	});
-
-	it("takes admin.user as the user collection", () => {
-		expect(
-			mcpxSettings(config({ admin: { user: "admins" } }), plugins())
-				.userCollection,
-		).toBe("admins");
-	});
-
-	it("falls back to the first auth collection", () => {
-		expect(
-			mcpxSettings(
-				config({
-					collections: [collection("pages"), collection("members", true)],
-				}),
-				plugins(),
-			).userCollection,
-		).toBe("members");
-	});
-
-	it("reads mcpx's own options", () => {
-		expect(
-			mcpxSettings(
-				config({ admin: { user: "admins" } }),
-				plugins({ endpoint: { path: "/mcp" } }),
-			),
-		).toEqual({
-			userCollection: "admins",
-			endpointPath: "/mcp",
-			mcpPath: "/api/mcp",
-		});
-	});
-
-	it("builds mcpPath below a custom API route", () => {
-		expect(
-			mcpxSettings(config({ routes: { api: "/cms-api" } }), plugins()).mcpPath,
-		).toBe("/cms-api/mcpx");
-	});
-
-	it("refuses a config without mcpx", () => {
-		expect(() => mcpxSettings(config(), {})).toThrow(
-			/@abinnovision\/payloadcms-mcpx/,
-		);
-	});
-});
 
 describe("normalizeOptions", () => {
 	it("applies defaults", () => {
@@ -153,6 +85,28 @@ describe("normalizeOptions", () => {
 			normalized.threads.readAgentRuns({} as unknown as PayloadRequest),
 		).toBe(false);
 		expect(warnings).toEqual([]);
+	});
+
+	it("takes mcpx's settings from the config", () => {
+		expect(
+			normalize(
+				options(),
+				withMcpx(config({ routes: { api: "/cms-api" } }), {
+					userCollection: "admins",
+					endpointPath: "/mcp",
+				}),
+			).normalized.mcpx,
+		).toEqual({
+			userCollection: "admins",
+			endpointPath: "/mcp",
+			mcpPath: "/cms-api/mcp",
+		});
+	});
+
+	it("refuses a config without mcpx", () => {
+		expect(() => normalize(options(), config())).toThrow(
+			/Install mcpxPlugin before this plugin/,
+		);
 	});
 
 	it.each(["/agents", "localhost:3101", "ftp://sidecar.internal"])(
@@ -334,9 +288,11 @@ describe("normalizeOptions", () => {
 	});
 
 	describe("files", () => {
-		const view = config({
-			collections: [collection("users", true), collection("uploads")],
-		});
+		const view = withMcpx(
+			config({
+				collections: [collection("users", true), collection("uploads")],
+			}),
+		);
 		const files = (
 			option: FlueFileOptions,
 			agents: FlueAgentConfig[] = [editor],

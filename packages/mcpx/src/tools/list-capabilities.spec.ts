@@ -5,7 +5,7 @@ import { entity, scopeFor } from "../../test/builders/env.js";
 import { parseResult } from "../result.js";
 
 import type { McpxAction } from "../action.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 import type { SanitizedConfig } from "payload";
 
 const action = (overrides: Partial<McpxAction>): McpxAction => ({
@@ -21,7 +21,7 @@ const action = (overrides: Partial<McpxAction>): McpxAction => ({
 	...overrides,
 });
 
-const scopeWith = (scopes: string[]): McpxToolEnv => {
+const scopeWith = (scopes: string[]): McpxBuiltinEnv => {
 	const env = scopeFor(
 		{
 			collections: [entity("posts"), entity("pages")],

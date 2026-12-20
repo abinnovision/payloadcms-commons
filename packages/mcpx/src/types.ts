@@ -163,6 +163,13 @@ export interface McpxToolEnv {
 	 * Whether files can be uploaded at all: the KV is database-backed.
 	 */
 	uploads: boolean;
+}
+
+/**
+ * The env the builtin tools see. Every tool receives the same object at
+ * runtime; these fields are not part of the custom tool contract.
+ */
+export interface McpxBuiltinEnv extends McpxToolEnv {
 	/**
 	 * `null` when `diagnostics` is off.
 	 */
@@ -189,7 +196,10 @@ export interface McpxToolEnv {
 /**
  * What every tool declares, apart from the handler.
  */
-export interface McpxToolBase<Shape extends z.ZodRawShape> {
+export interface McpxToolBase<
+	Shape extends z.ZodRawShape,
+	Env extends McpxToolEnv = McpxToolEnv,
+> {
 	/**
 	 * camelCase, unique, not one of the builtin tool names.
 	 */
@@ -197,25 +207,24 @@ export interface McpxToolBase<Shape extends z.ZodRawShape> {
 	/**
 	 * Built per request so it can state what this request's writes do.
 	 */
-	description: string | ((env: McpxToolEnv) => string);
+	description: string | ((env: Env) => string);
 	/**
 	 * Built per request, like `description`, when it is a function.
 	 */
-	annotations?:
-		ToolAnnotations | ((env: McpxToolEnv) => ToolAnnotations | undefined);
+	annotations?: ToolAnnotations | ((env: Env) => ToolAnnotations | undefined);
 	/**
 	 * Awaited before every MCP request, ahead of `access`, `description`,
 	 * `annotations` and `inputSchema`, so a tool can load what they read. Must
 	 * be cheap once warm. A throw is logged and the request goes on, so handle
 	 * failures here. Tools sharing one function run it once per request.
 	 */
-	prepare?: (env: McpxToolEnv) => Promise<void>;
+	prepare?: (env: Env) => Promise<void>;
 	/**
 	 * Built per request so enums can be narrowed to what the request may touch.
 	 * Registered strictly either way: an unknown argument is rejected by name
 	 * instead of stripped.
 	 */
-	inputSchema?: Shape | ((env: McpxToolEnv) => z.ZodRawShape);
+	inputSchema?: Shape | ((env: Env) => Shape);
 }
 
 /**
@@ -259,9 +268,9 @@ export type McpxToolAccess =
 /**
  * What a handler receives.
  */
-export interface McpxToolContext<Args> {
+export interface McpxToolContext<Args, Env extends McpxToolEnv = McpxToolEnv> {
 	args: Args;
-	env: McpxToolEnv;
+	env: Env;
 	/**
 	 * Shorthand for `env.req`.
 	 */
@@ -273,15 +282,17 @@ export interface McpxToolContext<Args> {
  * The handler of a tool. Method syntax keeps it bivariant so tools with
  * concrete argument types are assignable to `McpxAnyTool[]`.
  */
-export interface McpxToolHandler<Args> {
+export interface McpxToolHandler<Args, Env extends McpxToolEnv = McpxToolEnv> {
 	// eslint-disable-next-line @typescript-eslint/method-signature-style
-	handler(ctx: McpxToolContext<Args>): CallToolResult | Promise<CallToolResult>;
+	handler(
+		ctx: McpxToolContext<Args, Env>,
+	): CallToolResult | Promise<CallToolResult>;
 }
 
 /**
  * A custom tool. Runs with `req.user` resolved from the request and
- * `req.context.mcpx` set. `Args` only needs stating when `inputSchema` is built
- * per request, leaving no static shape to infer from.
+ * `req.context.mcpx` set. `Args` only needs stating when `inputSchema` erases
+ * to `z.ZodRawShape`, leaving no static shape to infer from.
  */
 export type McpxTool<
 	Shape extends z.ZodRawShape = z.ZodRawShape,

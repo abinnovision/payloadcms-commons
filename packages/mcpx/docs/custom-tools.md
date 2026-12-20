@@ -53,9 +53,7 @@ strategy](./integration.md#scopes-from-a-payload-auth-strategy) attached.
 `env` describes what the connection may touch: the slugs it may read, write, publish and delete,
 for `collections` and for `globals` (`readable`, `writable`, `publishable`, `deletable` in each,
 typed `McpxToolSlugs`), the configured `localization` (`locales` and `defaultLocale`, or `null` when
-localization is off), the `limits` in force, and the exposed collections and globals under
-`exposure`. `env.exposure.actions` is internal to the `runAction` builtin and not a stable
-contract.
+localization is off), the `limits` in force, and whether file `uploads` are available.
 
 A custom tool is trusted code. Pass `overrideAccess: false` and `req` to every Local API call, as
 above: Payload's Local API skips access control by default, and the draft guard only recognises
@@ -173,7 +171,8 @@ export const whichCollection = defineMcpxTool({
 `defineMcpxTool` infers the handler's arguments from the input schema in both forms, so `args`
 above is `{ collection: string }`. Inference works from the shape's static type, so a helper that
 returns `z.ZodRawShape` leaves `args` as `Record<string, unknown>`. In that case, state the
-arguments as a type argument: `defineMcpxTool<Args>({ ... })`.
+arguments as the second type argument: `defineMcpxTool<z.ZodRawShape, Args>({ ... })`. Either
+way `defineMcpxTool` returns `McpxAnyTool`.
 
 `description` may also be a function of the env.
 

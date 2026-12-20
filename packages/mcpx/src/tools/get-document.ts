@@ -37,7 +37,7 @@ import { imageContent, imageSlugs } from "../upload/image.js";
 
 import type { DocumentId, ResolvedEntity } from "../entity.js";
 import type { VersionRead } from "./versions.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 const OUTLINE_ERROR =
@@ -51,7 +51,7 @@ const DESCRIPTION = `Reads one document or global, or with "path" only the value
 
 // Refuses `versionId` and `diffFrom` where they cannot apply.
 const assertVersionArgs = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	target: ResolvedEntity,
 	args: {
 		draft?: boolean | undefined;
@@ -84,7 +84,7 @@ const assertVersionArgs = (
 };
 
 const diffResult = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	read: VersionRead,
 	diff: {
 		from: DocumentId;
@@ -124,7 +124,7 @@ type VersionShape = {
  * Left out for a request that reaches no entity with exposed versions, so the
  * client is never offered what the refusal would answer.
  */
-const versionShape = (env: McpxToolEnv): VersionShape => {
+const versionShape = (env: McpxBuiltinEnv): VersionShape => {
 	if (!reaches(env, "versions")) {
 		return widen<VersionShape>({});
 	}
@@ -147,7 +147,7 @@ type DownloadShape = {
 };
 
 // Left out for a request that can download no file.
-const downloadShape = (env: McpxToolEnv): DownloadShape => {
+const downloadShape = (env: McpxBuiltinEnv): DownloadShape => {
 	const slugs = downloadSlugs(env);
 
 	return widen<DownloadShape>(
@@ -170,7 +170,7 @@ type ImageShape = {
 };
 
 // Left out for a request that can view no image.
-const imageShape = (env: McpxToolEnv): ImageShape => {
+const imageShape = (env: McpxBuiltinEnv): ImageShape => {
 	const slugs = imageSlugs(env);
 
 	return widen<ImageShape>(
@@ -189,7 +189,7 @@ const imageShape = (env: McpxToolEnv): ImageShape => {
 
 // Refuses `download` or `image` where it cannot apply.
 const assertFileArgs = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	target: ResolvedEntity,
 	args: {
 		path?: string | undefined;
@@ -234,7 +234,7 @@ const assertFileArgs = (
 
 // The document with a handoff for its file, or a refusal when it has none.
 const withDownload = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	doc: Record<string, unknown>,
 	target: Parameters<typeof downloadHandoff>[1],
 ): Promise<CallToolResult> =>
@@ -244,7 +244,7 @@ const withDownload = async (
 
 // The result with the document's image appended, or a refusal when it has none.
 const withImage = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	collection: string,
 	doc: Record<string, unknown>,
 	result: CallToolResult,

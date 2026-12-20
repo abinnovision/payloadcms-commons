@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { configSharp, imageContent } from "./image.js";
 
-import type { McpxSharp, McpxToolEnv } from "../types.js";
+import type { McpxSharp, McpxBuiltinEnv } from "../types.js";
 import type { PayloadRequest } from "payload";
 
 const PIXEL = Buffer.from("pixel");
@@ -24,7 +24,7 @@ const envWith = (sharp: McpxSharp | null) => {
 		},
 	} as unknown as PayloadRequest;
 
-	return { env: { req, sharp } as unknown as McpxToolEnv, handler, warn };
+	return { env: { req, sharp } as unknown as McpxBuiltinEnv, handler, warn };
 };
 
 const png = (filesize: number) => ({

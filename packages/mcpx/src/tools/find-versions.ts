@@ -20,7 +20,7 @@ import { defineBuiltinTool } from "../define-tool.js";
 import { definedProps } from "../guards.js";
 import { jsonResult } from "../result.js";
 
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 
 const DESCRIPTION = `Lists the versions of one document or global, newest first, autosaves included. Returns per version "versionId", "createdAt", "updatedAt", "status", "latest", "autosave" and, where set, "publishedLocale", without the content. Read a version with getDocument "versionId", or compare it with "diffFrom".`;
 
@@ -33,7 +33,7 @@ type StatusShape = {
  * Only an entity with drafts has `_status` on its versions, so a request that
  * reaches none never sees the argument.
  */
-const statusShape = (env: McpxToolEnv): StatusShape => {
+const statusShape = (env: McpxBuiltinEnv): StatusShape => {
 	const { collections, globals } = slugsWhere(
 		env,
 		(entity) => entity.hasDrafts,

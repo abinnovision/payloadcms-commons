@@ -1,0 +1,58 @@
+# Exports
+
+## McpxConsentData (interface)
+export interface McpxConsentData {
+	clientName: string;
+	metadataHost?: string;
+	redirectHost: string;
+	loopback: boolean;
+	choices: McpxScopeChoices;
+	scopes: string[];
+}
+
+## McpxConsentFrameGuard (const)
+React.FC<{ children: React.ReactNode; }>
+
+## McpxConsentView (const)
+({ loadConsent, decideUrl, initPageResult, payload, searchParams, }: McpxConsentViewProps) => Promise<React.ReactElement>
+
+## McpxScopesField (const)
+React.FC<{ path: string; readOnly?: boolean; choices: McpxScopeChoices; }>
+
+# Reachable declarations
+
+## McpxConsentViewProps (interface)
+interface McpxConsentViewProps {
+	/**
+	 * From the plugin, through `serverProps`.
+	 */
+	loadConsent: (
+		headers: Headers,
+		consent: string,
+	) => Promise<McpxConsentData | null>;
+	decideUrl: string;
+	/**
+	 * From Payload's custom view props.
+	 */
+	initPageResult: { req: { headers: Headers; i18n?: unknown; user?: unknown } };
+	payload: {
+		config: {
+			routes: { admin: string };
+			admin?: { components?: { graphics?: { Logo?: unknown } } };
+		};
+		importMap?: unknown;
+	};
+	searchParams?: Record<string, string | string[] | undefined>;
+}
+
+## McpxScopeChoices (interface)
+export interface McpxScopeChoices {
+	publish: boolean;
+	delete: boolean;
+	propose: boolean;
+	apps: { name: string; label: string }[];
+}
+
+# Referenced but not exported
+- McpxConsentViewProps
+- McpxScopeChoices

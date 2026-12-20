@@ -7,7 +7,7 @@ import { toolInputSchema } from "../define-tool.js";
 import { parseResult } from "../result.js";
 
 import type { McpxAction } from "../action.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 
 // The entity access check runs against a real config in the integration specs.
 vi.mock("../access.js", () => ({
@@ -39,7 +39,7 @@ const ACTIONS = [
 	}),
 ];
 
-const scopeWith = (scopes: string[]): McpxToolEnv =>
+const scopeWith = (scopes: string[]): McpxBuiltinEnv =>
 	scopeFor(
 		{
 			collections: [entity("posts"), entity("pages", { delete: true })],
@@ -49,7 +49,7 @@ const scopeWith = (scopes: string[]): McpxToolEnv =>
 		scopes,
 	);
 
-const call = (env: McpxToolEnv, args: Record<string, unknown>) =>
+const call = (env: McpxBuiltinEnv, args: Record<string, unknown>) =>
 	runAction.handler({
 		args: args as never,
 		env,

@@ -1,0 +1,335 @@
+# Exports
+
+## applyChangeSet (const)
+(payload: Payload, args: { id: string; changeSet: McpxChangeSet; user: McpxUser; }) => Promise<McpxApplyResult>
+
+## describeChangeSet (const)
+(payload: Payload, args: { changeSet: McpxChangeSet; user: McpxUser; }) => Promise<McpxChangeDescription>
+
+## McpxAgentText (interface)
+export interface McpxAgentText {
+	title: string;
+	rationale?: string;
+	source?: {
+		/**
+		 * What the change set comes from, e.g. "email".
+		 */
+		kind: string;
+		/**
+		 * e.g. a message id.
+		 */
+		ref?: string;
+		/**
+		 * e.g. a subject line.
+		 */
+		label?: string;
+		/**
+		 * Shown as text, never as a link.
+		 */
+		url?: string;
+	};
+}
+
+## McpxAppliedOperation (type)
+export type McpxAppliedOperation =
+	| {
+			tool: "createDocument" | "patchDocument";
+			id?: DocumentId;
+			updatedAt: string;
+			adminUrl?: string;
+	  }
+	| { tool: "deleteDocument"; id: DocumentId }
+	| { tool: "runAction" };
+
+## McpxApplyResult (type)
+export type McpxApplyResult =
+	/**
+	 * This id was claimed before; nothing ran.
+	 */
+	| { status: "alreadyClaimed" }
+	| { status: "applied"; operations: readonly McpxAppliedOperation[] }
+	/**
+	 * Nothing was written.
+	 */
+	| { status: "failed"; problems: readonly McpxChangeProblem[] };
+
+## McpxChangeDescription (interface)
+export interface McpxChangeDescription {
+	/**
+	 * Deterministic, from the change set.
+	 */
+	title: string;
+	operations: readonly McpxOperationDescription[];
+	warnings: readonly string[];
+	agent: McpxAgentText & { untrusted: true };
+}
+
+## McpxChangeFailureReason (type)
+export type McpxChangeFailureReason =
+	| "error"
+	| "forbidden"
+	| "invalid"
+	| "noTransactions"
+	| "stale"
+	| "transactionLost";
+
+## McpxChangeOperation (type)
+export type McpxChangeOperation =
+	| {
+			tool: "patchDocument";
+			summary: string;
+			args: (CollectionTarget | GlobalTarget) & {
+				locale?: string;
+				patches: readonly Operation[];
+				/**
+				 * Set by propose in a stored set.
+				 */
+				expectedUpdatedAt?: string;
+			};
+	  }
+	| {
+			tool: "createDocument";
+			summary: string;
+			args: { collection: CollectionSlug; locale?: string; data: JsonObject };
+	  }
+	| {
+			tool: "deleteDocument";
+			summary: string;
+			args: CollectionTarget & {
+				/**
+				 * Set by propose in a stored set.
+				 */
+				expectedUpdatedAt?: string;
+			};
+	  }
+	| {
+			tool: "runAction";
+			summary: string;
+			args: ({ collection: CollectionSlug; id?: DocumentId } | GlobalTarget) & {
+				action: string;
+				locale?: string;
+				args?: JsonObject;
+			};
+			/**
+			 * Document actions only, captured by propose, checked by apply.
+			 */
+			base?: { updatedAt: string };
+	  };
+
+## McpxChangeOrigin (interface)
+export interface McpxChangeOrigin {
+	/**
+	 * `connection:<id>` or a strategy principal; unset for `createMcpxClient`
+	 * and `proposeChangeSet`.
+	 */
+	principal?: string;
+	user: { collection: CollectionSlug; id: DocumentId };
+	/**
+	 * Granted, implications expanded.
+	 */
+	scopes: readonly McpxScope[];
+	allow?: McpxAllow;
+	locale: string | null;
+	fallbackLocale: Exclude<PayloadRequest["fallbackLocale"], undefined>;
+	/**
+	 * ISO timestamp.
+	 */
+	proposedAt: string;
+	/**
+	 * From the in-process caller, e.g. `{ emailId }`.
+	 */
+	context?: Readonly<Record<string, string>>;
+}
+
+## McpxChangePhase (type)
+export type McpxChangePhase =
+	{ phase: "apply"; id: string } | { phase: "describe" } | { phase: "propose" };
+
+## McpxChangeProblem (interface)
+export interface McpxChangeProblem {
+	/**
+	 * Unset for set-level problems.
+	 */
+	index?: number;
+	reason: McpxChangeFailureReason;
+	message: string;
+}
+
+## McpxChangeRef (interface)
+export interface McpxChangeRef {
+	$ref: `#${number}/id`;
+}
+
+## McpxChangeSet (interface)
+export interface McpxChangeSet {
+	version: 1;
+	/**
+	 * Deterministic, built at propose from the schema and the documents.
+	 */
+	title: string;
+	agent: McpxAgentText;
+	operations: readonly McpxChangeOperation[];
+	origin: McpxChangeOrigin;
+}
+
+## McpxChangeSetInput (interface)
+export interface McpxChangeSetInput {
+	agent: McpxAgentText;
+	operations: readonly McpxChangeOperation[];
+}
+
+## McpxChangeTool (type)
+export type McpxChangeTool = McpxChangeOperation["tool"];
+
+## McpxDescribedDocument (interface)
+export interface McpxDescribedDocument {
+	id?: DocumentId;
+	title?: string;
+	adminUrl?: string;
+}
+
+## McpxDisplayValue (interface)
+export interface McpxDisplayValue {
+	/**
+	 * In the reviewer's language.
+	 */
+	text: string;
+	/**
+	 * The reviewer may not read this value.
+	 */
+	hidden?: true;
+}
+
+## McpxFieldChange (type)
+export type McpxFieldChange = {
+	/**
+	 * Into the document, e.g. "/title".
+	 */
+	pointer: string;
+	/**
+	 * The label path, e.g. "Items > Row 2 > Heading".
+	 */
+	field: string;
+	locale?: string;
+} & (
+	| { kind: "added" | "set"; after: McpxDisplayValue }
+	| { kind: "changed"; before: McpxDisplayValue; after: McpxDisplayValue }
+	| { kind: "cleared" | "removed"; before: McpxDisplayValue }
+);
+
+## McpxOnPropose (type)
+export type McpxOnPropose = (
+	changeSet: McpxChangeSet,
+	ctx: { req: PayloadRequest },
+) => Promise<{ id: string }>;
+
+## McpxOperationDescription (type)
+export type McpxOperationDescription = {
+	entity: EntityRef & { label: string };
+	/**
+	 * Written by the agent. Untrusted.
+	 */
+	agentSummary: string;
+	stale?: true;
+	publishBlockers?: readonly PublishBlocker[];
+} & (
+	| {
+			kind: "action";
+			document?: McpxDescribedDocument;
+			action: {
+				name: string;
+				description: string;
+				args: readonly McpxFieldChange[];
+			};
+	  }
+	| {
+			kind: "create" | "update";
+			document: McpxDescribedDocument;
+			changes: readonly McpxFieldChange[];
+	  }
+	| { kind: "delete"; document: McpxDescribedDocument }
+);
+
+## McpxProposeResult (type)
+export type McpxProposeResult =
+	| { status: "refused"; problems: readonly McpxChangeProblem[] }
+	| { status: "valid"; changeSet: McpxChangeSet };
+
+## parseChangeSet (const)
+(value: unknown) => McpxChangeSet
+
+## proposeChangeSet (const)
+(payload: Payload, args: { user: McpxUser; scopes: readonly McpxScope[]; allow?: McpxAllow; context?: Readonly<Record<string, string>>; input: McpxChangeSetInput; }) => Promise<McpxProposeResult>
+
+# Reachable declarations
+
+## AugmentedScope (type)
+type AugmentedScope = (typeof BUILTIN_SCOPES)[number] | RegisteredScope;
+
+## BUILTIN_SCOPES (const)
+readonly ["read", "write", "publish", "delete", "propose"]
+
+## CollectionTarget (interface)
+interface CollectionTarget {
+	collection: CollectionSlug;
+	id: DocumentId;
+}
+
+## DocumentId (type)
+export type DocumentId = number | string;
+
+## EntityRef (interface)
+export interface EntityRef {
+	kind: "collection" | "global";
+	slug: string;
+}
+
+## GlobalTarget (interface)
+interface GlobalTarget {
+	global: GlobalSlug;
+}
+
+## McpxAllow (interface)
+export interface McpxAllow {
+	collections?: readonly string[];
+	globals?: readonly string[];
+}
+
+## McpxRegisteredScopes (interface)
+export interface McpxRegisteredScopes {}
+
+## McpxScope (type)
+export type McpxScope = keyof McpxRegisteredScopes extends never
+	? string
+	: AugmentedScope;
+
+## McpxUser (type)
+export type McpxUser = NonNullable<PayloadRequest["user"]>;
+
+## PublishBlocker (interface)
+export interface PublishBlocker {
+	/**
+	 * Resolved field label path, e.g. "Layout > Block 2 (Hero) > Title".
+	 */
+	field?: string;
+	/** Set when the draft was checked per locale. */
+	locale?: string;
+	message: string;
+	/**
+	 * JSON Pointer to the offending value, e.g. "/layout/2/title".
+	 */
+	path: string;
+}
+
+## RegisteredScope (type)
+type RegisteredScope = Extract<keyof McpxRegisteredScopes, string>;
+
+# Referenced but not exported
+- AugmentedScope
+- BUILTIN_SCOPES
+- CollectionTarget
+- EntityRef
+- GlobalTarget
+- McpxUser
+- PublishBlocker
+- RegisteredScope

@@ -1,7 +1,6 @@
-import { InvalidConfiguration } from "payload";
 import { hasDraftsEnabled, hasLocalizeStatusEnabled } from "payload/shared";
 
-import { isPlainObject } from "./guards.js";
+import { fail, isPlainObject } from "./guards.js";
 import { BUILTIN_SCOPES, SCOPE_NAME_PATTERN } from "./scopes.js";
 import { mcpxUserCollection } from "./user-collection.js";
 import { MCPX_VERSION } from "./version.js";
@@ -89,10 +88,6 @@ export interface NormalizedOptions {
 }
 
 type EntityKind = "Collection" | "Global";
-
-const fail = (message: string): never => {
-	throw new InvalidConfiguration(`[payloadcms-mcpx] ${message}`);
-};
 
 /*
  * Auth collections carry credentials: `useAPIKey` stores a key that decrypts on

@@ -7,7 +7,7 @@ import { toolInputSchema } from "../define-tool.js";
 import { parseResult } from "../result.js";
 
 import type { McpxAction } from "../action.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 import type { SanitizedConfig } from "payload";
 
 const translate: McpxAction = {
@@ -27,7 +27,7 @@ const translate: McpxAction = {
 const scopeWith = (
 	scopes: string[],
 	actions: McpxAction[] = [translate],
-): McpxToolEnv => {
+): McpxBuiltinEnv => {
 	const env = scopeFor({ collections: [entity("posts")], actions }, scopes, {
 		collections: [{ slug: "posts" }],
 	} as unknown as SanitizedConfig);
@@ -42,7 +42,7 @@ const scopeWith = (
 const WRITER = ["write"];
 const READER = ["read"];
 
-const call = async (env: McpxToolEnv, args: Record<string, unknown>) =>
+const call = async (env: McpxBuiltinEnv, args: Record<string, unknown>) =>
 	await describeSchema.handler({
 		args: args as never,
 		env,

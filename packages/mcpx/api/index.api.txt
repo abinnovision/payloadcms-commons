@@ -1,0 +1,554 @@
+# Exports
+
+## defineMcpxTool (function)
+<Shape extends z.ZodRawShape = Readonly<{ [k: string]: z.core.$ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>; }>, Args = z.core.$InferObjectOutput<Shape, {}>>(tool: McpxTool<Shape, Args>) => McpxAnyTool
+
+## errorResult (const)
+(message: string, extras?: Record<string, unknown>) => CallToolResult
+
+## hasScope (const)
+(req: PayloadRequest, scope: McpxScope) => boolean
+
+## isMcpxRequest (const)
+(req: PayloadRequest) => boolean
+
+## jsonResult (const)
+(value: unknown) => CallToolResult
+
+## MCPX_CONNECTIONS_SLUG (const)
+"mcpx-connections"
+
+## McpxAccess (type)
+export type McpxAccess = (args: {
+	req: PayloadRequest;
+}) => AccessResult | Promise<AccessResult>;
+
+## McpxActionMeta (interface)
+export interface McpxActionMeta {
+	/**
+	 * camelCase, unique per collection or global.
+	 */
+	name: string;
+	description: string;
+	/**
+	 * The operation on the entity the request needs to run it, held to the
+	 * entity's access on MCP requests. A document action checks it on the
+	 * document. Default `update`.
+	 */
+	requires?: McpxActionOperation;
+	/**
+	 * Must also return `true` for the request; a `Where` counts as denied.
+	 */
+	access?: Access;
+	/**
+	 * The arguments, as Payload fields of types that need no database: text,
+	 * textarea, number, checkbox, select, radio, email, date, json, code, and
+	 * group or array of those. None of them localized.
+	 */
+	fields?: Field[];
+}
+
+## McpxAllow (interface)
+export interface McpxAllow {
+	collections?: readonly string[];
+	globals?: readonly string[];
+}
+
+## McpxAnyTool (type)
+export type McpxAnyTool = McpxTool<z.ZodRawShape, never>;
+
+## McpxCollectionAccess (interface)
+export interface McpxCollectionAccess {
+	/**
+	 * `describeSchema`, `findDocuments`, `getDocument` and version history.
+	 */
+	read?: Access | boolean;
+	/**
+	 * `createDocument` and `duplicateDocument`. Defaults to `false` where
+	 * `update` is `false`.
+	 */
+	create?: Access | boolean;
+	/**
+	 * `patchDocument` and `validateDocument`. Without drafts a write changes
+	 * live content.
+	 */
+	update?: Access | boolean;
+	/**
+	 * `publishDocument`. `false` keeps writes as drafts; refused where the
+	 * entity has no drafts.
+	 */
+	publish?: Access | boolean;
+	/**
+	 * `deleteDocument`, which moves the document to trash where the collection
+	 * has `trash`. Default `false`: set it to opt in.
+	 */
+	delete?: Access | boolean;
+}
+
+## McpxCollectionOptions (interface)
+export interface McpxCollectionOptions {
+	access?: McpxCollectionAccess;
+}
+
+## McpxDocumentId (type)
+export type DocumentId = number | string;
+
+## mcpxExposureOf (const)
+(payload: Payload) => { collections: { slug: string; drafts: boolean; }[]; globals: { slug: string; drafts: boolean; }[]; tools: string[]; scopes: string[]; }
+
+## McpxGlobalOptions (interface)
+export interface McpxGlobalOptions {
+	access?: Omit<McpxCollectionAccess, "create" | "delete">;
+}
+
+## McpxOnPropose (type)
+export type McpxOnPropose = (
+	changeSet: McpxChangeSet,
+	ctx: { req: PayloadRequest },
+) => Promise<{ id: string }>;
+
+## mcpxPlugin (const)
+(options: McpxPluginOptions) => import("payload").Plugin
+
+## McpxPluginOptions (type)
+export type McpxPluginOptions = {
+	/**
+	 * Allow-list of collections. `true` is shorthand for `{}`. Unset exposes
+	 * every collection that is not an auth, hidden or internal one, plus every
+	 * global that is not hidden.
+	 */
+	collections?: Partial<Record<CollectionSlug, McpxCollectionOptions | true>>;
+	/**
+	 * Allow-list of globals. `true` is shorthand for `{}`. Unset exposes no
+	 * global where `collections` is set, and every global where it is not.
+	 */
+	globals?: Partial<Record<GlobalSlug, McpxGlobalOptions | true>>;
+	/**
+	 * App scopes next to the built-in `read`, `write`, `publish` and `delete`,
+	 * keyed by a name matching `^[a-z][a-z0-9-]*$`. Tools check them with
+	 * `hasScope`.
+	 */
+	scopes?: Record<string, { label: string }>;
+	endpoint?: {
+		/**
+		 * Endpoint path below the API route. Default `/mcpx`.
+		 */
+		path?: string;
+	};
+	limits?: {
+		/**
+		 * Upper bound for `findDocuments.limit`. Default 25.
+		 */
+		maxLimit?: number;
+		/**
+		 * Upper bound for `depth` on reads. Default 1.
+		 */
+		maxDepth?: number;
+	};
+	tools?: McpxAnyTool[];
+	/**
+	 * Expose collection and global endpoints annotated with `custom.mcpx`
+	 * through the `runAction` tool. Default `false`.
+	 */
+	actions?: boolean;
+	serverInfo?: { name?: string; version?: string };
+	/**
+	 * Expose the server version plus repository and issue links to clients. Default `true`.
+	 */
+	diagnostics?: boolean;
+	/**
+	 * The `sharp` import that scales the images `getDocument` shows. Default the
+	 * `sharp` of the Payload 3 config. Payload 4 has none, so pass the one you
+	 * give `sharpTransformer`. Without it, the original is shown when it is
+	 * small enough.
+	 */
+	sharp?: McpxSharp;
+	/**
+	 * Turns on change sets: the `propose` scope, the `proposeChanges` tool and
+	 * the `./changes` API. `onPropose` receives each valid set and returns the
+	 * id it is stored under. Needs Payload's database KV, which holds the
+	 * apply claim.
+	 */
+	changes?: { onPropose: McpxOnPropose };
+	/**
+	 * Lets MCP clients connect through OAuth. Unset turns it on where
+	 * `serverURL` is an origin and Payload's database KV is in use, else it
+	 * stays off with one warning. An object turns it on and refuses a missing
+	 * or invalid `serverURL`. `false` turns it off.
+	 */
+	oauth?:
+		| false
+		| {
+				/**
+				 * Seals the OAuth state. Default derived from the Payload secret.
+				 */
+				secret?: string;
+				/**
+				 * Hosts allowed to serve client metadata documents. Default any host.
+				 */
+				clientMetadataHosts?: string[];
+		  };
+};
+
+## mcpxReadRequest (const)
+(env: McpxToolEnv) => PayloadRequest
+
+## McpxRegisteredScopes (interface)
+export interface McpxRegisteredScopes {}
+
+## McpxRequestContext (interface)
+export interface McpxRequestContext {
+	/**
+	 * What upload grants are bound to: `connection:<id>`, or
+	 * the principal a Payload auth strategy attached. `undefined` for a client
+	 * from `createMcpxClient`.
+	 */
+	principal?: string;
+	/**
+	 * The granted scopes, implications expanded; see `hasScope`.
+	 */
+	scopes: ReadonlySet<string>;
+	/**
+	 * Slugs the request is limited to; see {@link McpxAllow}.
+	 */
+	allow?: McpxAllow;
+	/**
+	 * Set while mcpx validates, describes or applies a change set. On those
+	 * requests `propose` also grants `write` and `delete`.
+	 */
+	change?: McpxChangePhase;
+	/**
+	 * The sink of a `createMcpxClient` client, replacing the plugin's.
+	 */
+	onPropose?: McpxOnPropose;
+	/**
+	 * Stamped as `origin.context` on the change sets of a `createMcpxClient`
+	 * client.
+	 */
+	context?: Readonly<Record<string, string>>;
+}
+
+## McpxScope (type)
+export type McpxScope = keyof McpxRegisteredScopes extends never
+	? string
+	: AugmentedScope;
+
+## McpxSettings (interface)
+export interface McpxSettings {
+	/**
+	 * The admin user collection mcpx acts as.
+	 */
+	userCollection: string;
+	/**
+	 * The endpoint path below the API route.
+	 */
+	endpointPath: string;
+	/**
+	 * `endpointPath` below the API route, as a client requests it.
+	 */
+	mcpPath: string;
+}
+
+## mcpxSettingsOf (const)
+(config: Pick<Config, "routes">) => McpxSettings
+
+## McpxSharp (type)
+export type McpxSharp = (input: Buffer) => McpxSharpImage;
+
+## McpxSharpImage (interface)
+export interface McpxSharpImage {
+	rotate: () => McpxSharpImage;
+	resize: (options: {
+		width: number;
+		height: number;
+		fit: "inside";
+		withoutEnlargement: boolean;
+	}) => McpxSharpImage;
+	jpeg: (options: { quality: number }) => McpxSharpImage;
+	webp: (options: {
+		quality: number;
+		smartSubsample: boolean;
+	}) => McpxSharpImage;
+	toBuffer: () => Promise<Buffer>;
+}
+
+## McpxStrategyAuth (interface)
+export interface McpxStrategyAuth {
+	/**
+	 * What upload grants are bound to, such as
+	 * `my-agent:42`. Must match {@link STRATEGY_PRINCIPAL}.
+	 */
+	principal: string;
+	/**
+	 * The granted scopes; implied ones are added. Names the server does not
+	 * know are dropped, and auth without a known scope is refused.
+	 */
+	scopes: readonly McpxScope[];
+	/**
+	 * Limits the request to these exposed slugs; every slug not listed is
+	 * denied, in both namespaces. A slug mcpx does not expose refuses the auth.
+	 */
+	allow?: McpxAllow;
+}
+
+## McpxTool (type)
+export type McpxTool<
+	Shape extends z.ZodRawShape = z.ZodRawShape,
+	Args = z.infer<z.ZodObject<Shape>>,
+> = McpxToolBase<Shape> & McpxToolAccess & McpxToolHandler<Args>;
+
+## McpxToolContext (interface)
+export interface McpxToolContext<Args, Env extends McpxToolEnv = McpxToolEnv> {
+	args: Args;
+	env: Env;
+	/**
+	 * Shorthand for `env.req`.
+	 */
+	req: PayloadRequest;
+	extra: McpxToolExtra;
+}
+
+## McpxToolEnv (interface)
+export interface McpxToolEnv {
+	req: PayloadRequest;
+	collections: McpxToolSlugs;
+	globals: McpxToolSlugs;
+	/**
+	 * `null` when localization is off.
+	 */
+	localization: null | { locales: string[]; defaultLocale: string };
+	limits: { maxLimit: number; maxDepth: number };
+	/**
+	 * Whether files can be uploaded at all: the KV is database-backed.
+	 */
+	uploads: boolean;
+}
+
+## McpxToolExtra (type)
+export type McpxToolExtra = RequestHandlerExtra<
+	ServerRequest,
+	ServerNotification
+>;
+
+## McpxToolSlugs (interface)
+export interface McpxToolSlugs {
+	readable: string[];
+	writable: string[];
+	publishable: string[];
+	deletable: string[];
+}
+
+## strategyAuthOf (const)
+(user: unknown) => McpxStrategyAuth | undefined
+
+## withMcpxAuth (const)
+<User extends object>(user: User, auth: McpxStrategyAuth) => User
+
+# Reachable declarations
+
+## AugmentedScope (type)
+type AugmentedScope = (typeof BUILTIN_SCOPES)[number] | RegisteredScope;
+
+## BUILTIN_SCOPES (const)
+readonly ["read", "write", "publish", "delete", "propose"]
+
+## CollectionTarget (interface)
+interface CollectionTarget {
+	collection: CollectionSlug;
+	id: DocumentId;
+}
+
+## GlobalTarget (interface)
+interface GlobalTarget {
+	global: GlobalSlug;
+}
+
+## McpxActionOperation (type)
+export type McpxActionOperation = "create" | "delete" | "read" | "update";
+
+## McpxAgentText (interface)
+export interface McpxAgentText {
+	title: string;
+	rationale?: string;
+	source?: {
+		/**
+		 * What the change set comes from, e.g. "email".
+		 */
+		kind: string;
+		/**
+		 * e.g. a message id.
+		 */
+		ref?: string;
+		/**
+		 * e.g. a subject line.
+		 */
+		label?: string;
+		/**
+		 * Shown as text, never as a link.
+		 */
+		url?: string;
+	};
+}
+
+## McpxChangeOperation (type)
+export type McpxChangeOperation =
+	| {
+			tool: "patchDocument";
+			summary: string;
+			args: (CollectionTarget | GlobalTarget) & {
+				locale?: string;
+				patches: readonly Operation[];
+				/**
+				 * Set by propose in a stored set.
+				 */
+				expectedUpdatedAt?: string;
+			};
+	  }
+	| {
+			tool: "createDocument";
+			summary: string;
+			args: { collection: CollectionSlug; locale?: string; data: JsonObject };
+	  }
+	| {
+			tool: "deleteDocument";
+			summary: string;
+			args: CollectionTarget & {
+				/**
+				 * Set by propose in a stored set.
+				 */
+				expectedUpdatedAt?: string;
+			};
+	  }
+	| {
+			tool: "runAction";
+			summary: string;
+			args: ({ collection: CollectionSlug; id?: DocumentId } | GlobalTarget) & {
+				action: string;
+				locale?: string;
+				args?: JsonObject;
+			};
+			/**
+			 * Document actions only, captured by propose, checked by apply.
+			 */
+			base?: { updatedAt: string };
+	  };
+
+## McpxChangeOrigin (interface)
+export interface McpxChangeOrigin {
+	/**
+	 * `connection:<id>` or a strategy principal; unset for `createMcpxClient`
+	 * and `proposeChangeSet`.
+	 */
+	principal?: string;
+	user: { collection: CollectionSlug; id: DocumentId };
+	/**
+	 * Granted, implications expanded.
+	 */
+	scopes: readonly McpxScope[];
+	allow?: McpxAllow;
+	locale: string | null;
+	fallbackLocale: Exclude<PayloadRequest["fallbackLocale"], undefined>;
+	/**
+	 * ISO timestamp.
+	 */
+	proposedAt: string;
+	/**
+	 * From the in-process caller, e.g. `{ emailId }`.
+	 */
+	context?: Readonly<Record<string, string>>;
+}
+
+## McpxChangePhase (type)
+export type McpxChangePhase =
+	{ phase: "apply"; id: string } | { phase: "describe" } | { phase: "propose" };
+
+## McpxChangeSet (interface)
+export interface McpxChangeSet {
+	version: 1;
+	/**
+	 * Deterministic, built at propose from the schema and the documents.
+	 */
+	title: string;
+	agent: McpxAgentText;
+	operations: readonly McpxChangeOperation[];
+	origin: McpxChangeOrigin;
+}
+
+## McpxToolAccess (type)
+export type McpxToolAccess =
+	| {
+			/**
+			 * The tool appears in `tools/list` only where this returns `true`;
+			 * a `Where` counts as denied.
+			 */
+			access: McpxAccess;
+			collection?: never;
+			requires?: never;
+	  }
+	| {
+			access?: never;
+			/**
+			 * The tool appears in `tools/list` where `requires` is not denied on
+			 * this collection for the request.
+			 */
+			collection: CollectionSlug;
+			requires: McpxToolOperation;
+	  };
+
+## McpxToolBase (interface)
+export interface McpxToolBase<
+	Shape extends z.ZodRawShape,
+	Env extends McpxToolEnv = McpxToolEnv,
+> {
+	/**
+	 * camelCase, unique, not one of the builtin tool names.
+	 */
+	name: string;
+	/**
+	 * Built per request so it can state what this request's writes do.
+	 */
+	description: string | ((env: Env) => string);
+	/**
+	 * Built per request, like `description`, when it is a function.
+	 */
+	annotations?: ToolAnnotations | ((env: Env) => ToolAnnotations | undefined);
+	/**
+	 * Awaited before every MCP request, ahead of `access`, `description`,
+	 * `annotations` and `inputSchema`, so a tool can load what they read. Must
+	 * be cheap once warm. A throw is logged and the request goes on, so handle
+	 * failures here. Tools sharing one function run it once per request.
+	 */
+	prepare?: (env: Env) => Promise<void>;
+	/**
+	 * Built per request so enums can be narrowed to what the request may touch.
+	 * Registered strictly either way: an unknown argument is rejected by name
+	 * instead of stripped.
+	 */
+	inputSchema?: Shape | ((env: Env) => Shape);
+}
+
+## McpxToolHandler (interface)
+export interface McpxToolHandler<Args, Env extends McpxToolEnv = McpxToolEnv> {
+	// eslint-disable-next-line @typescript-eslint/method-signature-style
+	handler(
+		ctx: McpxToolContext<Args, Env>,
+	): CallToolResult | Promise<CallToolResult>;
+}
+
+## McpxToolOperation (type)
+export type McpxToolOperation = "create" | "delete" | "read" | "update";
+
+## RegisteredScope (type)
+type RegisteredScope = Extract<keyof McpxRegisteredScopes, string>;
+
+# Referenced but not exported
+- AugmentedScope
+- BUILTIN_SCOPES
+- CollectionTarget
+- GlobalTarget
+- McpxActionOperation
+- McpxToolAccess
+- McpxToolBase
+- McpxToolHandler
+- McpxToolOperation
+- RegisteredScope

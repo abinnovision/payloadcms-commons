@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CHANGE_SET_SCHEMA } from "./protocol.js";
+import { parseChangeSet } from "./protocol.js";
 
 const VALID = {
 	version: 1,
@@ -34,9 +34,15 @@ const VALID = {
 	},
 };
 
-describe("cHANGE_SET_SCHEMA", () => {
-	it("accepts a valid v1 set", () => {
-		expect(CHANGE_SET_SCHEMA.safeParse(VALID).success).toBe(true);
+describe("parseChangeSet", () => {
+	it("returns a valid v1 set", () => {
+		expect(parseChangeSet(VALID)).toEqual(VALID);
+	});
+
+	it("names the invalid path in its message", () => {
+		expect(() => parseChangeSet({ ...VALID, version: 2 })).toThrow(
+			/^\[payloadcms-mcpx\] Invalid change set: [\s\S]*at version/,
+		);
 	});
 
 	it.each([
@@ -69,6 +75,6 @@ describe("cHANGE_SET_SCHEMA", () => {
 			},
 		],
 	])("rejects %s", (_, value) => {
-		expect(CHANGE_SET_SCHEMA.safeParse(value).success).toBe(false);
+		expect(() => parseChangeSet(value)).toThrow(/Invalid change set/);
 	});
 });
