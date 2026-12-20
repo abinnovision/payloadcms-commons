@@ -13,7 +13,7 @@ import type {
 	ResolvedCollection,
 	ResolvedEntity,
 } from "../entity.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 import type { PublishBlocker } from "../write/publish-blockers.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type {
@@ -38,7 +38,7 @@ export const globalConfig = (
  * check for one.
  */
 export const resolveCollection = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	slug: string,
 	operation: Operation,
 ): ResolvedCollection => {
@@ -57,7 +57,7 @@ export const resolveCollection = (
  * the offending arguments.
  */
 export const resolveEntity = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	args: { collection?: string | undefined; global?: string | undefined },
 	operation: Operation,
 ): ResolvedEntity => {
@@ -93,7 +93,7 @@ export const resolveEntity = (
  * express that, so it is checked here and stated on the `id` parameter.
  */
 export const resolveDocument = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	args: {
 		collection?: string | undefined;
 		global?: string | undefined;
@@ -162,7 +162,7 @@ export const blockerFields = (
  * in `locale`, with its links and publish blockers. `extra` follows them.
  */
 export const writtenResult = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	args: {
 		target: DocumentRef;
 		locale: string | undefined;
@@ -207,7 +207,7 @@ export const staleReadResult = (
  * shape that may be written back or validated without mixing locales.
  */
 export const readDraft = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	args: {
 		target: DocumentRef;
 		locale: string | undefined;
@@ -261,7 +261,7 @@ export const readDraft = async (
  * missing in the written locale is not backfilled from another and persisted.
  */
 export const updateTarget = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	target: DocumentRef,
 	write: {
 		data: Record<string, unknown>;
@@ -326,7 +326,7 @@ export const withRequestLocale = async <T>(
  * the request's locale and fallback locale are restored afterwards.
  */
 export const collectLocaleBlockers = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	target: DocumentRef,
 	locales: readonly string[],
 ): Promise<{ blockers: PublishBlocker[]; unavailable?: true }> => {

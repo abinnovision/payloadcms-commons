@@ -1,6 +1,7 @@
 import { flattenAllFields, sanitizeFields } from "payload";
 
-import { actionOf, fail } from "../action.js";
+import { actionOf } from "../action.js";
+import { fail } from "../guards.js";
 
 import type { ActionMethod, McpxAction, McpxActionMeta } from "../action.js";
 import type { NormalizedOptions } from "../options.js";

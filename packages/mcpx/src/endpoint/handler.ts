@@ -18,7 +18,7 @@ import type {
 	McpxEntityCapabilities,
 	McpxExposedEntity,
 	McpxRequestContext,
-	McpxToolEnv,
+	McpxBuiltinEnv,
 	McpxToolSlugs,
 } from "../types.js";
 import type { PayloadHandler, PayloadRequest } from "payload";
@@ -113,7 +113,7 @@ export const buildScope = (
 	options: NormalizedOptions,
 	scopes: ReadonlySet<string>,
 	permissions?: McpxPermissions,
-): McpxToolEnv => {
+): McpxBuiltinEnv => {
 	const { localization } = req.payload.config;
 	const checked = permissions !== undefined;
 
@@ -157,7 +157,7 @@ export const actAs = async (
 	options: NormalizedOptions,
 	user: McpxAuthResult["user"],
 	mcpx: McpxRequestContext,
-): Promise<McpxToolEnv> => {
+): Promise<McpxBuiltinEnv> => {
 	ensureAccessWrapped(req.payload, options);
 	req.user = user;
 	req.context = { ...req.context, mcpx };
@@ -194,7 +194,7 @@ export const authenticateAs = (
 	req: PayloadRequest,
 	options: NormalizedOptions,
 	auth: McpxAuthResult,
-): Promise<McpxToolEnv> =>
+): Promise<McpxBuiltinEnv> =>
 	actAs(req, options, auth.user, {
 		principal: auth.principal,
 		scopes: auth.scopes,

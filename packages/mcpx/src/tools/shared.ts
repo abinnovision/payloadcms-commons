@@ -7,7 +7,7 @@ import type { DocumentId } from "../entity.js";
 import type {
 	McpxExposedEntity,
 	McpxToolSlugs,
-	McpxToolEnv,
+	McpxBuiltinEnv,
 } from "../types.js";
 
 export type Operation =
@@ -32,7 +32,7 @@ export const idSchema: z.ZodType<DocumentId> = z.union([
 type StringEnum = z.ZodEnum<Record<string, string>>;
 
 const slugsOf = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	key: keyof McpxToolSlugs,
 ): { collections: string[]; globals: string[] } => ({
 	collections: env.collections[key],
@@ -40,7 +40,7 @@ const slugsOf = (
 });
 
 export const slugsWhere = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	predicate: (entity: McpxExposedEntity) => boolean,
 	allowed: { collections: string[]; globals: string[] },
 ): { collections: string[]; globals: string[] } => {
@@ -59,7 +59,7 @@ export const slugsWhere = (
  * Collections this connection may write but not create in: upload collections whose
  * files MCP does not accept. Nothing creates a global either way.
  */
-export const patchOnlySlugs = (env: McpxToolEnv): string[] => {
+export const patchOnlySlugs = (env: McpxBuiltinEnv): string[] => {
 	const creatable = slugsFor(env, "create").collections;
 
 	return env.collections.writable.filter((slug) => !creatable.includes(slug));
@@ -104,7 +104,7 @@ export const widen = <Full extends z.ZodRawShape>(branch: Branch<Full>): Full =>
  * The one list the shape helpers and {@link resolveEntity} both read.
  */
 export const slugsFor = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	operation: Operation,
 ): { collections: string[]; globals: string[] } => {
 	switch (operation) {
@@ -138,7 +138,7 @@ export const slugsFor = (
 /**
  * Whether `operation` reaches any collection or global.
  */
-export const reaches = (env: McpxToolEnv, operation: Operation): boolean => {
+export const reaches = (env: McpxBuiltinEnv, operation: Operation): boolean => {
 	const { collections, globals } = slugsFor(env, operation);
 
 	return collections.length + globals.length > 0;
@@ -156,7 +156,7 @@ const SLUGS_OF = {
  * The actions this request may run: their entity grants the operation each
  * one requires.
  */
-export const reachableActions = (env: McpxToolEnv): McpxAction[] =>
+export const reachableActions = (env: McpxBuiltinEnv): McpxAction[] =>
 	env.exposure.actions.filter((action) =>
 		env[action.kind === "collection" ? "collections" : "globals"][
 			SLUGS_OF[action.requires]
@@ -168,7 +168,7 @@ export const reachableActions = (env: McpxToolEnv): McpxAction[] =>
  * draft to write.
  */
 export const liveWriteSlugs = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	operation: "create" | "write",
 ): string[] => {
 	const { collections, globals } = slugsWhere(
@@ -185,7 +185,7 @@ export const liveWriteSlugs = (
  * the call which writes are public.
  */
 export const liveWriteSentence = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	operation: "create" | "write",
 ): string => {
 	const live = liveWriteSlugs(env, operation);
@@ -202,7 +202,7 @@ export const liveWriteSentence = (
  * `globalRule` states that rule on `global` for a tool without an `id`.
  */
 export const entityShape = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	operation: Operation,
 	globalRule?: string,
 ): EntityShape => {
@@ -228,7 +228,7 @@ export const entityShape = (
  * Only a collection document has one. Optional in the mixed case, where
  * `resolveDocument` enforces the dependency and the description states it.
  */
-export const idShape = (env: McpxToolEnv, operation: Operation): IdShape => {
+export const idShape = (env: McpxBuiltinEnv, operation: Operation): IdShape => {
 	const { collections, globals } = slugsFor(env, operation);
 
 	if (collections.length === 0) {
@@ -253,7 +253,7 @@ export const READ_LOCALE_DESCRIPTION =
 	"Default: the default locale. A value missing in this locale is shown from the default locale.";
 
 export const localeShape = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	options: { required: boolean; description?: string },
 ): LocaleShape => {
 	if (!env.localization) {
@@ -275,7 +275,7 @@ export const localeShape = (
  * Defaults to 0 rather than Payload's own default: a client usually wants ids
  * it can write back, and populating a relation costs a query.
  */
-export const depthShape = (env: McpxToolEnv): DepthShape => ({
+export const depthShape = (env: McpxBuiltinEnv): DepthShape => ({
 	depth: z
 		.number()
 		.int()
@@ -303,7 +303,7 @@ export const expectedUpdatedAtShape = {
  * `limit` is bounded by the configured ceiling, so the client sees it instead
  * of being clamped silently.
  */
-export const pageShape = (env: McpxToolEnv) => ({
+export const pageShape = (env: McpxBuiltinEnv) => ({
 	limit: z
 		.number()
 		.int()
@@ -336,7 +336,7 @@ export const pageFields = (result: {
  * the default. `undefined` when localization is off.
  */
 export const localeOf = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	locale: string | undefined,
 ): string | undefined => {
 	if (!env.localization) {

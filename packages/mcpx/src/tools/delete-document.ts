@@ -14,13 +14,13 @@ import { withTrashIntent } from "../write/publish-intent.js";
 import { withTransaction } from "../write/transaction.js";
 
 import type { CollectionRef } from "../entity.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 import type { PayloadRequest } from "payload";
 
 const REFUSALS = `Refused when the document is unknown, already in trash, changed since "expectedUpdatedAt" or not deletable by the user.`;
 
 // Names the collections whose deletes cannot be undone.
-const permanenceSentence = (env: McpxToolEnv): string => {
+const permanenceSentence = (env: McpxBuiltinEnv): string => {
 	const permanent = slugsFor(env, "delete").collections.filter(
 		(slug) => env.req.payload.collections[slug]?.config.trash !== true,
 	);

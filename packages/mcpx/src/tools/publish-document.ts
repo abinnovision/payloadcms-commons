@@ -28,7 +28,7 @@ import { withPublishIntent } from "../write/publish-intent.js";
 import { withTransaction } from "../write/transaction.js";
 
 import type { DocumentRef } from "../entity.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 
 const DESCRIPTION = `Makes the current draft of one document or global public. Without "locale", and on a first publish, it covers every locale and is refused while any locale has publish blockers. With "locale" on a published document, only that locale is published and checked; other locales of localized fields stay as last published, and "otherLocaleBlockers" lists what they still lack. Call validateDocument first. "publishedLocales" lists what went live. There is no unpublish. The response links the document with "adminUrl" and "previewUrl".`;
 
@@ -41,7 +41,7 @@ const ALL_LOCALES_REFUSED = `Nothing was published, because some locales have pu
  * Payload 4 keeps one per locale where the entity has localized fields.
  */
 const wasPublished = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	target: DocumentRef,
 ): Promise<boolean> => {
 	const { payload } = env.req;

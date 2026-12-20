@@ -419,6 +419,28 @@ the resolver.
 mcpx also registers a strategy, `mcpx`, on the admin user collection for OAuth tokens. It authenticates only requests that mcpx's own endpoint handlers marked, so an
 OAuth token never authenticates Payload's REST or GraphQL API.
 
+## Plugins that build on mcpx
+
+A plugin that needs mcpx's settings calls `mcpxSettingsOf(config)` while the config is built, from
+a plugin that runs after mcpx by `order` (mcpx uses 100). It returns `userCollection`, the admin
+user collection mcpx acts as, `endpointPath` and `mcpPath`, the endpoint path below the API
+route. It throws an `InvalidConfiguration` where mcpx has not run on the config.
+
+```ts
+import { mcpxSettingsOf } from "@abinnovision/payloadcms-mcpx";
+import { definePlugin } from "payload";
+
+export const myPlugin = definePlugin({
+  slug: "my-plugin",
+  order: 200,
+  plugin: ({ config }) => {
+    const { userCollection, mcpPath } = mcpxSettingsOf(config);
+
+    return config;
+  },
+});
+```
+
 ## In-process client
 
 Code running inside the Payload app, such as an agent of your own, can use the same tools without
@@ -509,6 +531,10 @@ What else changes for your users:
   do not widen.
 - **Entity options are access functions.** `read`, `write`, `publish` and `delete` on an entity
   are replaced by `access`, see the table below.
+- **`McpxExposedEntity` and `McpxEntityCapabilities` are no longer exported.** Read what the
+  plugin exposes with `mcpxExposureOf(payload)`.
+- **`defineMcpxTool` has one signature** and always returns `McpxAnyTool`. The 2.x
+  `defineMcpxTool<Args>` form becomes `defineMcpxTool<z.ZodRawShape, Args>`.
 - **Custom tools need `access`.** A standalone tool without `access`, and an upstream without
   `access`, does not start. A tool bound to a collection uses `collection` and `requires`.
 - **The cap's reach.** Scopes and access cap Local API calls that carry the MCP `req` with
@@ -539,8 +565,9 @@ For example, `tags: { write: false }` becomes `tags: { access: { update: false }
 `pages: { delete: true }` becomes `pages: { access: { delete: true } }`. A handler that reads
 `scope` gets a getter that throws and names `env`.
 
-New exports: `mcpxUserCollection`, `mcpxExposureOf`, `MCPX_CONNECTIONS_SLUG`, `hasScope`, the
-types `McpxScope`, `McpxRegisteredScopes`, `McpxAllow` and `McpxToolEnv`.
+New exports: `mcpxSettingsOf`, `mcpxExposureOf`, `MCPX_CONNECTIONS_SLUG`, `hasScope`, the
+types `McpxScope`, `McpxRegisteredScopes`, `McpxAllow`, `McpxSettings`, `McpxSharp`,
+`McpxSharpImage` and `McpxToolEnv`, and `parseChangeSet` from `./changes`.
 
 The connections collection gains a `scopes` field. SQL apps generate a migration
 (`payload migrate:create`) that adds it, and a new row gets `read` from the field default. A row

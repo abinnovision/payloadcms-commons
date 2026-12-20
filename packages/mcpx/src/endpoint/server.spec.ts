@@ -19,7 +19,7 @@ import { normalizeOptions } from "../options.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
 
 import type { NormalizedOptions } from "../options.js";
-import type { McpxAnyTool, McpxToolEnv } from "../types.js";
+import type { McpxAnyTool, McpxBuiltinEnv } from "../types.js";
 import type { Config, PayloadRequest, SanitizedConfig } from "payload";
 
 const FULL_KEY = ["write"];
@@ -37,7 +37,7 @@ let withGlobals: NormalizedOptions;
  */
 let withUpload: NormalizedOptions;
 
-const schemaOf = (env: McpxToolEnv, name: string) => {
+const schemaOf = (env: McpxBuiltinEnv, name: string) => {
 	const tool = BUILTIN_TOOLS.find((candidate) => candidate.name === name);
 
 	if (!tool) {
@@ -131,7 +131,7 @@ describe("builtin tool shapes", () => {
 	});
 
 	it("enables write tools only for keys that may write", () => {
-		const enabled = (env: McpxToolEnv): string[] =>
+		const enabled = (env: McpxBuiltinEnv): string[] =>
 			BUILTIN_TOOLS.filter((tool) => tool.available(env)).map(
 				(tool) => tool.name,
 			);
@@ -423,7 +423,7 @@ describe("handler context", () => {
 		} as unknown as McpxAnyTool;
 		const env: unknown = {};
 		const extra: unknown = {};
-		await runTool(tool, {}, env as McpxToolEnv, req, extra as never);
+		await runTool(tool, {}, env as McpxBuiltinEnv, req, extra as never);
 
 		return ctx;
 	};

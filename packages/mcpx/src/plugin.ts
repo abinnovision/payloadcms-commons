@@ -16,6 +16,7 @@ import { decideEndpoint } from "./oauth/decide.js";
 import { oauthEndpoints } from "./oauth/endpoints.js";
 import { normalizeOptions, reconcileOptions } from "./options.js";
 import { knownScopes } from "./scopes.js";
+import { SETTINGS } from "./settings.js";
 import { BUILTIN_TOOLS } from "./tools/builtin.js";
 import {
 	installDraftGuards,
@@ -25,6 +26,7 @@ import {
 import type { PayloadHolder } from "./connections/tokens.js";
 import type { McpxAuthlet } from "./oauth/authlet.js";
 import type { NormalizedOptions } from "./options.js";
+import type { McpxSettings } from "./settings.js";
 import type { McpxExposedEntity, McpxPluginOptions } from "./types.js";
 import type { Config, Payload, SanitizedConfig } from "payload";
 
@@ -156,7 +158,7 @@ export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 			options.oauth !== undefined,
 		);
 
-		return {
+		const result: Config = {
 			...config,
 			// Registered whatever the options, so the import map Payload generates does not depend on the environment.
 			admin: {
@@ -263,5 +265,14 @@ export const mcpxPlugin = definePlugin<McpxPluginOptions>({
 					: []),
 			],
 		};
+		const settings: Omit<McpxSettings, "mcpPath"> = {
+			userCollection: normalized.userCollection,
+			endpointPath: normalized.endpointPath,
+		};
+
+		// An ordinary enumerable property, so plugins that spread the config keep it.
+		(result as Record<symbol, unknown>)[SETTINGS] = settings;
+
+		return result;
 	},
 });

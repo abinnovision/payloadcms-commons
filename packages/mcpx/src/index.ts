@@ -4,18 +4,15 @@ export { mcpxExposureOf, mcpxPlugin } from "./plugin.js";
 export { isMcpxRequest } from "./request.js";
 export { errorResult, jsonResult } from "./result.js";
 export { hasScope } from "./scopes.js";
+export { mcpxSettingsOf } from "./settings.js";
 export { strategyAuthOf, withMcpxAuth } from "./strategy.js";
 export { mcpxReadRequest } from "./tools/read-request.js";
-export { mcpxUserCollection } from "./user-collection.js";
 
 export type { McpxActionMeta } from "./action.js";
-export type {
-	McpxChangePhase,
-	McpxChangeSet,
-	McpxOnPropose,
-} from "./changes/protocol.js";
+export type { McpxOnPropose } from "./changes/protocol.js";
 export type { DocumentId as McpxDocumentId } from "./entity.js";
 export type { McpxRegisteredScopes, McpxScope } from "./scopes.js";
+export type { McpxSettings } from "./settings.js";
 export type { McpxStrategyAuth } from "./strategy.js";
 export type {
 	McpxAccess,
@@ -23,11 +20,11 @@ export type {
 	McpxAnyTool,
 	McpxCollectionAccess,
 	McpxCollectionOptions,
-	McpxEntityCapabilities,
-	McpxExposedEntity,
 	McpxGlobalOptions,
 	McpxPluginOptions,
 	McpxRequestContext,
+	McpxSharp,
+	McpxSharpImage,
 	McpxToolSlugs,
 	McpxTool,
 	McpxToolContext,

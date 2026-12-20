@@ -85,12 +85,12 @@ const closeWindowsOnLogout: CollectionAfterLogoutHook = async ({ req }) => {
  * Validates the options when the config is built, adds the threads
  * collection, registers the `flue-token` auth strategy on mcpx's user
  * collection and mounts the admin chat. Runs after mcpx (`order: 100`), whose
- * options it reads.
+ * settings it reads.
  */
 export const fluePlugin = definePlugin<FluePluginOptions>({
 	slug: "@abinnovision/payloadcms-flue",
 	order: 200,
-	plugin: ({ config, options, plugins }) => {
+	plugin: ({ config, options }) => {
 		// No logger exists while the config is built, so warnings wait for onInit.
 		const warnings: string[] = [];
 		const failures: InvalidConfiguration[] = [];
@@ -99,7 +99,7 @@ export const fluePlugin = definePlugin<FluePluginOptions>({
 			fail: (error) => failures.push(error),
 		};
 
-		const settings = normalizeOptions(config, options, plugins, logger);
+		const settings = normalizeOptions(config, options, logger);
 		const { userCollection } = settings.mcpx;
 		const { admin } = settings;
 		const bridged =

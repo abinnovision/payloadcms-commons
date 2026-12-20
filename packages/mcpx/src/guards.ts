@@ -1,3 +1,5 @@
+import { InvalidConfiguration } from "payload";
+
 export const isPlainObject = (
 	value: unknown,
 ): value is Record<string, unknown> =>
@@ -28,3 +30,10 @@ export const definedProps = <T extends object>(
 	Object.fromEntries(
 		Object.entries(props).filter(([, value]) => value !== undefined),
 	) as { [K in keyof T]?: Exclude<T[K], undefined> };
+
+/**
+ * Throws an `InvalidConfiguration` with the plugin's prefix.
+ */
+export const fail = (message: string): never => {
+	throw new InvalidConfiguration(`[payloadcms-mcpx] ${message}`);
+};

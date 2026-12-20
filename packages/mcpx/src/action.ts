@@ -1,6 +1,4 @@
-import { InvalidConfiguration } from "payload";
-
-import { isPlainObject } from "./guards.js";
+import { fail, isPlainObject } from "./guards.js";
 
 import type { Access, Field, FlattenedField, PayloadHandler } from "payload";
 
@@ -61,10 +59,6 @@ export interface McpxAction {
 const ACTION_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9]*$/;
 
 const REQUIRES: readonly unknown[] = ["read", "create", "update", "delete"];
-
-export const fail = (message: string): never => {
-	throw new InvalidConfiguration(`[payloadcms-mcpx] ${message}`);
-};
 
 /**
  * The checked `custom.mcpx` of an endpoint, `undefined` where it has none.

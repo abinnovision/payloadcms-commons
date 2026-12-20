@@ -321,3 +321,19 @@ export const CHANGE_SET_SCHEMA = z.strictObject({
 		context: z.record(z.string(), z.string()).optional(),
 	}),
 }) as unknown as z.ZodType<McpxChangeSet>;
+
+/**
+ * `value` as a stored change set, version 1. Throws an `Error` that lists
+ * every problem where it is not one.
+ */
+export const parseChangeSet = (value: unknown): McpxChangeSet => {
+	const result = CHANGE_SET_SCHEMA.safeParse(value);
+
+	if (!result.success) {
+		throw new Error(
+			`[payloadcms-mcpx] Invalid change set: ${z.prettifyError(result.error)}`,
+		);
+	}
+
+	return result.data;
+};

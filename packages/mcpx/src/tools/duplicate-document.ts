@@ -12,13 +12,13 @@ import { defineBuiltinTool } from "../define-tool.js";
 import { withDuplicateIntent } from "../write/publish-intent.js";
 
 import type { DocumentId } from "../entity.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 
 /*
  * Upload collections are left out because Payload copies the file by fetching
  * it, which bypasses the upload grant.
  */
-const duplicableSlugs = (env: McpxToolEnv): string[] =>
+const duplicableSlugs = (env: McpxBuiltinEnv): string[] =>
 	slugsFor(env, "create").collections.filter(
 		(slug) =>
 			env.req.payload.collections[slug]?.config.disableDuplicate !== true &&
@@ -27,7 +27,7 @@ const duplicableSlugs = (env: McpxToolEnv): string[] =>
 			),
 	);
 
-const DESCRIPTION = (env: McpxToolEnv): string =>
+const DESCRIPTION = (env: McpxBuiltinEnv): string =>
 	`Copies a document into a new one in the same collection. Use it instead of getDocument and createDocument to copy a document. It copies the latest version, the draft if there is one, in every locale. Unique text fields get " - Copy" appended. Returns the same fields as createDocument. To rename the copy, call patchDocument with the returned "updatedAt".
 
 ${liveWriteSentence(env, "create")}`;

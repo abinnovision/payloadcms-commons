@@ -26,6 +26,7 @@ import type {
 	FlattenedField,
 	GlobalConfig,
 	KVAdapterResult,
+	Plugin,
 	SanitizedConfig,
 } from "payload";
 
@@ -161,6 +162,10 @@ export const buildFixtureConfig = (
 		serverURL?: string;
 		previousSecrets?: string[];
 		sharp?: unknown;
+		/**
+		 * Plugins that run after mcpx.
+		 */
+		plugins?: Plugin[];
 	} = {},
 ): Promise<SanitizedConfig> =>
 	buildConfig({
@@ -194,7 +199,10 @@ export const buildFixtureConfig = (
 		 * in through `overrides.plugin`.
 		 */
 		globals: [siteSettings, banner, ...(overrides.globals ?? [])],
-		plugins: [mcpxPlugin({ ...defaultPluginOptions, ...overrides.plugin })],
+		plugins: [
+			mcpxPlugin({ ...defaultPluginOptions, ...overrides.plugin }),
+			...(overrides.plugins ?? []),
+		],
 		typescript: { autoGenerate: false },
 		graphQL: { disable: true },
 	});

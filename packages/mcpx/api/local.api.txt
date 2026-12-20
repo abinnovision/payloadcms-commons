@@ -1,0 +1,164 @@
+# Exports
+
+## createMcpxClient (const)
+(payload: Payload, args: { user: McpxUser; scopes: readonly McpxScope[]; allow?: McpxAllow; onPropose?: McpxOnPropose; context?: Readonly<Record<string, string>>; }) => Promise<Client>
+
+# Reachable declarations
+
+## AugmentedScope (type)
+type AugmentedScope = (typeof BUILTIN_SCOPES)[number] | RegisteredScope;
+
+## BUILTIN_SCOPES (const)
+readonly ["read", "write", "publish", "delete", "propose"]
+
+## CollectionTarget (interface)
+interface CollectionTarget {
+	collection: CollectionSlug;
+	id: DocumentId;
+}
+
+## DocumentId (type)
+export type DocumentId = number | string;
+
+## GlobalTarget (interface)
+interface GlobalTarget {
+	global: GlobalSlug;
+}
+
+## McpxAgentText (interface)
+export interface McpxAgentText {
+	title: string;
+	rationale?: string;
+	source?: {
+		/**
+		 * What the change set comes from, e.g. "email".
+		 */
+		kind: string;
+		/**
+		 * e.g. a message id.
+		 */
+		ref?: string;
+		/**
+		 * e.g. a subject line.
+		 */
+		label?: string;
+		/**
+		 * Shown as text, never as a link.
+		 */
+		url?: string;
+	};
+}
+
+## McpxAllow (interface)
+export interface McpxAllow {
+	collections?: readonly string[];
+	globals?: readonly string[];
+}
+
+## McpxChangeOperation (type)
+export type McpxChangeOperation =
+	| {
+			tool: "patchDocument";
+			summary: string;
+			args: (CollectionTarget | GlobalTarget) & {
+				locale?: string;
+				patches: readonly Operation[];
+				/**
+				 * Set by propose in a stored set.
+				 */
+				expectedUpdatedAt?: string;
+			};
+	  }
+	| {
+			tool: "createDocument";
+			summary: string;
+			args: { collection: CollectionSlug; locale?: string; data: JsonObject };
+	  }
+	| {
+			tool: "deleteDocument";
+			summary: string;
+			args: CollectionTarget & {
+				/**
+				 * Set by propose in a stored set.
+				 */
+				expectedUpdatedAt?: string;
+			};
+	  }
+	| {
+			tool: "runAction";
+			summary: string;
+			args: ({ collection: CollectionSlug; id?: DocumentId } | GlobalTarget) & {
+				action: string;
+				locale?: string;
+				args?: JsonObject;
+			};
+			/**
+			 * Document actions only, captured by propose, checked by apply.
+			 */
+			base?: { updatedAt: string };
+	  };
+
+## McpxChangeOrigin (interface)
+export interface McpxChangeOrigin {
+	/**
+	 * `connection:<id>` or a strategy principal; unset for `createMcpxClient`
+	 * and `proposeChangeSet`.
+	 */
+	principal?: string;
+	user: { collection: CollectionSlug; id: DocumentId };
+	/**
+	 * Granted, implications expanded.
+	 */
+	scopes: readonly McpxScope[];
+	allow?: McpxAllow;
+	locale: string | null;
+	fallbackLocale: Exclude<PayloadRequest["fallbackLocale"], undefined>;
+	/**
+	 * ISO timestamp.
+	 */
+	proposedAt: string;
+	/**
+	 * From the in-process caller, e.g. `{ emailId }`.
+	 */
+	context?: Readonly<Record<string, string>>;
+}
+
+## McpxChangeSet (interface)
+export interface McpxChangeSet {
+	version: 1;
+	/**
+	 * Deterministic, built at propose from the schema and the documents.
+	 */
+	title: string;
+	agent: McpxAgentText;
+	operations: readonly McpxChangeOperation[];
+	origin: McpxChangeOrigin;
+}
+
+## McpxOnPropose (type)
+export type McpxOnPropose = (
+	changeSet: McpxChangeSet,
+	ctx: { req: PayloadRequest },
+) => Promise<{ id: string }>;
+
+## McpxRegisteredScopes (interface)
+export interface McpxRegisteredScopes {}
+
+## McpxScope (type)
+export type McpxScope = keyof McpxRegisteredScopes extends never
+	? string
+	: AugmentedScope;
+
+## McpxUser (type)
+export type McpxUser = NonNullable<PayloadRequest["user"]>;
+
+## RegisteredScope (type)
+type RegisteredScope = Extract<keyof McpxRegisteredScopes, string>;
+
+# Referenced but not exported
+- AugmentedScope
+- BUILTIN_SCOPES
+- CollectionTarget
+- GlobalTarget
+- McpxUser
+- RegisteredScope

@@ -8,7 +8,7 @@ import { jsonResult } from "../result.js";
 import { MCPX_ISSUES_URL, MCPX_REPOSITORY_URL } from "../version.js";
 
 import type { McpxAction } from "../action.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 import type { LabelFunction, StaticLabel } from "payload";
 
 const DESCRIPTION = `Lists what this connection may do. Call it first. Returns each collection and global the connection can read or write, with whether it can create, publish, has drafts and exposes versions to findVersions, and a collection's "idType". Also returns the locales, the "limits" on page size and depth, and the enabled custom tools.`;
@@ -18,7 +18,7 @@ const ACTIONS = ` An entry's "actions" lists what runAction can run on it.`;
 const DIAGNOSTICS = ` Its "server" block holds the server version with repository and issue links, for a bug report.`;
 
 const translateLabel = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	label: LabelFunction | StaticLabel | undefined,
 	fallback: string,
 ): string => {

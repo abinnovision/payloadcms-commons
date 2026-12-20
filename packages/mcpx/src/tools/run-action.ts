@@ -18,7 +18,7 @@ import { defineBuiltinTool } from "../define-tool.js";
 import { errorResult } from "../result.js";
 
 import type { DocumentId } from "../entity.js";
-import type { McpxToolEnv } from "../types.js";
+import type { McpxBuiltinEnv } from "../types.js";
 
 const DESCRIPTION = `Runs an action of a collection or global: an endpoint of the CMS that does more than a write, such as a translation or a rebuild. listCapabilities lists the actions per collection and global, and describeSchema with "action" describes its "args". A document action needs "id"; other actions take none. Writes an action makes are saved as drafts on entities with drafts enabled; on entities without drafts they go live immediately.`;
 
@@ -34,7 +34,7 @@ interface RunActionArgs {
 const unique = (values: string[]): string[] => [...new Set(values)];
 
 // Like `entityShape`, over the entities with an action this request may run.
-const actionEntityShape = (env: McpxToolEnv): z.ZodRawShape => {
+const actionEntityShape = (env: McpxBuiltinEnv): z.ZodRawShape => {
 	const actions = reachableActions(env);
 	const slugs = (kind: "collection" | "global"): string[] =>
 		unique(
@@ -64,7 +64,7 @@ const actionEntityShape = (env: McpxToolEnv): z.ZodRawShape => {
  * one, so it runs as the same user under the same draft guard. The arguments
  * are checked against the action's fields before the handler is called.
  */
-export const runAction = defineBuiltinTool<RunActionArgs>({
+export const runAction = defineBuiltinTool<z.ZodRawShape, RunActionArgs>({
 	name: "runAction",
 	description: DESCRIPTION,
 	annotations: {

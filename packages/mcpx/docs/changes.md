@@ -38,8 +38,8 @@ alone does not show `proposeChanges`.
 ```ts
 import {
   applyChangeSet,
-  CHANGE_SET_SCHEMA,
   describeChangeSet,
+  parseChangeSet,
 } from "@abinnovision/payloadcms-mcpx/changes";
 import { createMcpxClient } from "@abinnovision/payloadcms-mcpx/local";
 
@@ -57,7 +57,8 @@ const client = await createMcpxClient(payload, {
 // The agent loop calls proposeChanges. Nothing is written yet.
 
 // Review: describe as the reviewer, so hidden values and staleness are current.
-const changeSet = CHANGE_SET_SCHEMA.parse(task.changeSet);
+// Throws where the stored value is not a change set.
+const changeSet = parseChangeSet(task.changeSet);
 const description = await describeChangeSet(payload, {
   changeSet,
   user: reviewer,

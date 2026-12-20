@@ -37,7 +37,7 @@ import type {
 import type { McpxAction } from "../action.js";
 import type { DocumentId, DocumentRef, ResolvedEntity } from "../entity.js";
 import type { NormalizedOptions } from "../options.js";
-import type { McpxAllow, McpxToolEnv, McpxUser } from "../types.js";
+import type { McpxAllow, McpxBuiltinEnv, McpxUser } from "../types.js";
 import type { PatchOperation } from "../write/patch.js";
 import type {
 	Payload,
@@ -85,7 +85,7 @@ export const changeEnv = async (
 		locale?: string | null | undefined;
 		fallbackLocale?: PayloadRequest["fallbackLocale"];
 	},
-): Promise<McpxToolEnv> => {
+): Promise<McpxBuiltinEnv> => {
 	const req = await createLocalRequest(payload, args.user);
 
 	if (args.locale) {
@@ -201,7 +201,7 @@ export const targetKey = (
 
 // An exposed entity, without the request's slug lists: describe runs as the reviewer.
 const exposedEntity = (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	args: Record<string, unknown>,
 ): ResolvedEntity => {
 	const { collection, global } = args;
@@ -256,7 +256,7 @@ export const changesFocalPoint = (
 };
 
 interface Check {
-	env: McpxToolEnv;
+	env: McpxBuiltinEnv;
 	/**
 	 * Propose: the tool's schema, the request's slugs and Payload access as
 	 * the proposer. Describe skips them and reads privileged.
@@ -547,7 +547,7 @@ export const setProblems = (
  * with transactions.
  */
 export const evaluateChangeSet = async (
-	env: McpxToolEnv,
+	env: McpxBuiltinEnv,
 	operations: readonly McpxChangeOperation[],
 	options: { checkAccess: boolean },
 ): Promise<Evaluation> => {
