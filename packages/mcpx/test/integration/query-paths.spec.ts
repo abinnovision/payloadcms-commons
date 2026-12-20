@@ -120,6 +120,7 @@ describe("findDocuments where and sort through relations", () => {
 
 	const refusal = (path: string) => ({
 		error: `This connection cannot query through "${path}".`,
+		code: "invalid",
 		status: 400,
 	});
 

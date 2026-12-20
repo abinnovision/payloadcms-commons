@@ -20,7 +20,7 @@ import {
 } from "./shared.js";
 import { defineBuiltinTool } from "../define-tool.js";
 import { isPlainObject } from "../guards.js";
-import { errorResult } from "../result.js";
+import { toolError } from "../result.js";
 import { JSON_POINTER_PATTERN } from "../schema/index.js";
 import {
 	assertAcceptsFile,
@@ -266,7 +266,7 @@ export const patchDocument = defineBuiltinTool({
 
 			if ("problems" in applied) {
 				return {
-					done: errorResult("No operation was applied.", {
+					done: toolError("invalid", "No operation was applied.", {
 						problems: applied.problems,
 					}),
 				};
@@ -280,7 +280,7 @@ export const patchDocument = defineBuiltinTool({
 
 			if ("problems" in write) {
 				return {
-					done: errorResult("No operation was applied.", {
+					done: toolError("invalid", "No operation was applied.", {
 						problems: write.problems,
 					}),
 				};

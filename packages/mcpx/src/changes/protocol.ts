@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { DocumentId } from "../entity.js";
+import type { McpxErrorCode } from "../result.js";
 import type { McpxScope } from "../scopes.js";
 import type { McpxAllow } from "../types.js";
 import type {
@@ -148,13 +149,15 @@ export interface McpxChangeSetInput {
 	operations: readonly McpxChangeOperation[];
 }
 
-export type McpxChangeFailureReason =
-	| "error"
+export type McpxChangeFailureReason = Extract<
+	McpxErrorCode,
 	| "forbidden"
 	| "invalid"
-	| "noTransactions"
 	| "stale"
-	| "transactionLost";
+	| "internal"
+	| "noTransactions"
+	| "transactionLost"
+>;
 
 export interface McpxChangeProblem {
 	/**

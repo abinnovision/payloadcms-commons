@@ -41,6 +41,7 @@ describe("toToolError", () => {
 		});
 
 		expect(parseResult(toError(error))).toMatchObject({
+			code: "invalid",
 			status: 400,
 			validationErrors: [{ path: "/title", message: "Required" }],
 		});
@@ -50,7 +51,10 @@ describe("toToolError", () => {
 		const result = toError(new Forbidden());
 
 		expect(result.isError).toBe(true);
-		expect(parseResult(result)).toMatchObject({ status: 403 });
+		expect(parseResult(result)).toMatchObject({
+			code: "forbidden",
+			status: 403,
+		});
 	});
 
 	it("hides internal errors and logs them", () => {
@@ -58,9 +62,11 @@ describe("toToolError", () => {
 
 		expect(parseResult(toError(new Error("driver exploded"), logger))).toEqual({
 			error: "Internal error",
+			code: "internal",
 		});
 		expect(parseResult(toError(new APIError("secret", 500), logger))).toEqual({
 			error: "Internal error",
+			code: "internal",
 		});
 		expect(logger.error).toHaveBeenCalledTimes(2);
 	});

@@ -9,7 +9,7 @@ import {
 } from "./shared.js";
 import { allowsDocument } from "../access.js";
 import { defineBuiltinTool } from "../define-tool.js";
-import { errorResult, jsonResult } from "../result.js";
+import { jsonResult, toolError } from "../result.js";
 import { withTrashIntent } from "../write/publish-intent.js";
 import { withTransaction } from "../write/transaction.js";
 
@@ -88,7 +88,8 @@ export const deleteDocument = defineBuiltinTool({
 			});
 
 			if (doc["deletedAt"]) {
-				return errorResult(
+				return toolError(
+					"conflict",
 					"The document is already in the trash. Emptying the trash is not available.",
 				);
 			}

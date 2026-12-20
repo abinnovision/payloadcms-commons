@@ -402,19 +402,27 @@ describe("endpoint actions", () => {
 		it("keeps the message of a public error", async () => {
 			const result = await run("teapot");
 
-			expect(result.data).toEqual({ error: "I am a teapot.", status: 418 });
+			expect(result.data).toEqual({
+				code: "invalid",
+				error: "I am a teapot.",
+				status: 418,
+			});
 		});
 
 		it("reports a plain error as an internal error", async () => {
 			const result = await run("crash");
 
-			expect(result.data).toEqual({ error: "Internal error" });
+			expect(result.data).toEqual({
+				code: "internal",
+				error: "Internal error",
+			});
 		});
 
 		it("refuses a server-sent events response", async () => {
 			const result = await run("stream");
 
 			expect(result.data).toEqual({
+				code: "internal",
 				error: "Action returned a non-JSON response.",
 				status: 200,
 			});
@@ -429,7 +437,10 @@ describe("endpoint actions", () => {
 		it("reports a handler reading form data as an internal error", async () => {
 			const result = await run("form");
 
-			expect(result.data).toEqual({ error: "Internal error" });
+			expect(result.data).toEqual({
+				code: "internal",
+				error: "Internal error",
+			});
 		});
 	});
 

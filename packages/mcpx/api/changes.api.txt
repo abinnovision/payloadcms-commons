@@ -65,13 +65,15 @@ export interface McpxChangeDescription {
 }
 
 ## McpxChangeFailureReason (type)
-export type McpxChangeFailureReason =
-	| "error"
+export type McpxChangeFailureReason = Extract<
+	McpxErrorCode,
 	| "forbidden"
 	| "invalid"
-	| "noTransactions"
 	| "stale"
-	| "transactionLost";
+	| "internal"
+	| "noTransactions"
+	| "transactionLost"
+>;
 
 ## McpxChangeOperation (type)
 export type McpxChangeOperation =
@@ -300,6 +302,18 @@ export interface McpxAllow {
 
 ## McpxEntityKind (type)
 export type McpxEntityKind = "collection" | "global";
+
+## McpxErrorCode (type)
+export type McpxErrorCode =
+	| "forbidden"
+	| "notFound"
+	| "invalid"
+	| "stale"
+	| "conflict"
+	| "unavailable"
+	| "internal"
+	| "noTransactions"
+	| "transactionLost";
 
 ## McpxRegisteredScopes (interface)
 export interface McpxRegisteredScopes {}

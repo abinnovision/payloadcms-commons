@@ -278,8 +278,16 @@ describe("actionResult", () => {
 		);
 
 		expect(result.isError).toBe(true);
-		expect(parseResult(result)).toEqual({ error: "Nope", status: 422 });
-		expect(parseResult(plain)).toEqual({ error: "Teapot", status: 418 });
+		expect(parseResult(result)).toEqual({
+			error: "Nope",
+			code: "invalid",
+			status: 422,
+		});
+		expect(parseResult(plain)).toEqual({
+			error: "Teapot",
+			code: "invalid",
+			status: 418,
+		});
 	});
 
 	it.each(["text/event-stream", "text/plain"])(
@@ -297,6 +305,7 @@ describe("actionResult", () => {
 
 			expect(parseResult(result)).toEqual({
 				error: "Action returned a non-JSON response.",
+				code: "internal",
 				status: 200,
 			});
 			expect(cancelled).toBe(true);
@@ -310,6 +319,7 @@ describe("actionResult", () => {
 
 		expect(parseResult(result)).toMatchObject({
 			error: "Action response too large: the limit is 1 MB.",
+			code: "internal",
 		});
 	});
 });

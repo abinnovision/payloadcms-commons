@@ -12,7 +12,7 @@ import {
 } from "./shared.js";
 import { defineBuiltinTool } from "../define-tool.js";
 import { definedProps } from "../guards.js";
-import { errorResult } from "../result.js";
+import { toolError } from "../result.js";
 import { validateWriteValue } from "../schema/index.js";
 import {
 	assertAcceptsFile,
@@ -103,7 +103,7 @@ export const createDocument = defineBuiltinTool({
 		 * refused here instead of silently dropped.
 		 */
 		if (Object.hasOwn(args.data, "id")) {
-			return errorResult("Nothing was created.", {
+			return toolError("invalid", "Nothing was created.", {
 				problems: ["/id: Payload assigns the id; it cannot be supplied."],
 			});
 		}
@@ -118,13 +118,15 @@ export const createDocument = defineBuiltinTool({
 		);
 
 		if (problems.length > 0) {
-			return errorResult("Nothing was created.", { problems });
+			return toolError("invalid", "Nothing was created.", { problems });
 		}
 
 		const write = focalPointWrite(target.config, {}, args.data);
 
 		if ("problems" in write) {
-			return errorResult("Nothing was created.", { problems: write.problems });
+			return toolError("invalid", "Nothing was created.", {
+				problems: write.problems,
+			});
 		}
 
 		const bytes = uploadedFile(env.req);

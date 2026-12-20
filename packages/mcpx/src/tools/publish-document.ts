@@ -22,7 +22,7 @@ import {
 import { allowsDocument } from "../access.js";
 import { defineBuiltinTool } from "../define-tool.js";
 import { isPlainObject, propOf } from "../guards.js";
-import { errorResult, jsonResult } from "../result.js";
+import { jsonResult, toolError } from "../result.js";
 import { hasScope } from "../scopes.js";
 import { withPublishIntent } from "../write/publish-intent.js";
 import { withTransaction } from "../write/transaction.js";
@@ -98,7 +98,8 @@ export const publishDocument = defineBuiltinTool({
 		const { localization } = env;
 
 		if (!hasScope(env.req, "publish")) {
-			return errorResult(
+			return toolError(
+				"forbidden",
 				`This connection may not publish in "${target.slug}". Reconnect with the Publish level.`,
 			);
 		}
@@ -135,7 +136,8 @@ export const publishDocument = defineBuiltinTool({
 				const check = await collectLocaleBlockers(env, target, everyLocale);
 
 				if (check.blockers.length > 0 || check.unavailable) {
-					return errorResult(
+					return toolError(
+						"invalid",
 						firstPublish ? FIRST_PUBLISH_REFUSED : ALL_LOCALES_REFUSED,
 						blockerFields(check, "publishBlockers"),
 					);

@@ -1,7 +1,8 @@
 import { APIError, getDataLoader, isolateObjectProperty } from "payload";
 
+import { codeOfStatus } from "../error-code.js";
 import { propOf } from "../guards.js";
-import { errorResult, jsonResult } from "../result.js";
+import { jsonResult, toolError } from "../result.js";
 import { validateWriteValue } from "../schema/index.js";
 
 import type { McpxAction } from "../action.js";
@@ -166,7 +167,7 @@ export const actionResult = async (
 	if (type.split(";")[0]?.trim().toLowerCase() !== "application/json") {
 		await response.body?.cancel();
 
-		return errorResult("Action returned a non-JSON response.", {
+		return toolError("internal", "Action returned a non-JSON response.", {
 			status: response.status,
 		});
 	}
@@ -174,9 +175,13 @@ export const actionResult = async (
 	const text = await response.text();
 
 	if (text.length > RESPONSE_CHARS_LIMIT) {
-		return errorResult("Action response too large: the limit is 1 MB.", {
-			status: response.status,
-		});
+		return toolError(
+			"internal",
+			"Action response too large: the limit is 1 MB.",
+			{
+				status: response.status,
+			},
+		);
 	}
 
 	let body: unknown;
@@ -184,7 +189,7 @@ export const actionResult = async (
 	try {
 		body = text === "" ? null : JSON.parse(text);
 	} catch {
-		return errorResult("Action returned invalid JSON.", {
+		return toolError("internal", "Action returned invalid JSON.", {
 			status: response.status,
 		});
 	}
@@ -199,7 +204,8 @@ export const actionResult = async (
 		(Array.isArray(errors) ? propOf(errors[0], "message") : undefined) ??
 		response.statusText;
 
-	return errorResult(
+	return toolError(
+		codeOfStatus(response.status),
 		typeof message === "string" && message !== ""
 			? message
 			: `Action failed with status ${String(response.status)}.`,

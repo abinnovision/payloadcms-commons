@@ -10,7 +10,7 @@ import {
 	validateActionArgs,
 } from "../actions/invoke.js";
 import { defineBuiltinTool } from "../define-tool.js";
-import { errorResult } from "../result.js";
+import { toolError } from "../result.js";
 
 import type { DocumentId } from "../entity.js";
 import type { McpxBuiltinEnv } from "../types.js";
@@ -160,7 +160,7 @@ export const runAction = defineBuiltinTool<z.ZodRawShape, RunActionArgs>({
 		const problems = await validateActionArgs(req, action, input, id);
 
 		if (problems.length > 0) {
-			return errorResult("The action was not run.", { problems });
+			return toolError("invalid", "The action was not run.", { problems });
 		}
 
 		try {

@@ -123,6 +123,7 @@ describe("runAction", () => {
 
 		expect(parseResult(result)).toEqual({
 			error: "The action was not run.",
+			code: "invalid",
 			problems: ["/unexpected: this action takes no arguments."],
 		});
 		expect(ACTIONS[1]!.handler).not.toHaveBeenCalled();

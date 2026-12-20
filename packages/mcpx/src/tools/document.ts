@@ -3,7 +3,7 @@ import { APIError, Forbidden, NotFound } from "payload";
 import { documentLinks } from "./links.js";
 import { slugsFor } from "./shared.js";
 import { definedProps } from "../guards.js";
-import { errorResult, jsonResult } from "../result.js";
+import { jsonResult, toolError } from "../result.js";
 import { collectPublishBlockers } from "../write/publish-blockers.js";
 
 import type { Operation } from "./shared.js";
@@ -199,7 +199,7 @@ export const staleReadResult = (
 ): CallToolResult | undefined =>
 	expectedUpdatedAt !== undefined &&
 	!sameInstant(doc["updatedAt"], expectedUpdatedAt)
-		? errorResult(message, { updatedAt: doc["updatedAt"] })
+		? toolError("stale", message, { updatedAt: doc["updatedAt"] })
 		: undefined;
 
 /**

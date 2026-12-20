@@ -10,7 +10,7 @@ import { hasFocalPoint } from "./focal-point.js";
 import { issueGrant } from "../leases/grant.js";
 import { leaseContext } from "../leases/lease.js";
 import { publicOrigin } from "../request.js";
-import { errorResult, jsonResult } from "../result.js";
+import { jsonResult, toolError } from "../result.js";
 import { resolveDataPointer, SchemaError } from "../schema/index.js";
 import { collectPublishBlockers } from "../write/publish-blockers.js";
 
@@ -228,7 +228,8 @@ export const fileWriteRefusal = async (
 	const { entity, id } = target;
 
 	if (id !== undefined && (await sharesPublishedFile(env.req, entity, id))) {
-		return errorResult(
+		return toolError(
+			"conflict",
 			"The file was not replaced: the latest draft still uses the published file, which the replace would delete. Publish or discard the draft first.",
 		);
 	}
@@ -251,9 +252,13 @@ export const fileWriteRefusal = async (
 
 	return blockers.length === 0
 		? undefined
-		: errorResult("Nothing was written: the document fails validation.", {
-				validationErrors: blockers,
-			});
+		: toolError(
+				"invalid",
+				"Nothing was written: the document fails validation.",
+				{
+					validationErrors: blockers,
+				},
+			);
 };
 
 const handoffUrl = (req: PayloadRequest, path: "file" | "upload"): string => {

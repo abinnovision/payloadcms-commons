@@ -197,7 +197,9 @@ request.
 Input schemas are strict for custom tools too; see [concepts.md](./concepts.md#tools).
 
 `jsonResult(value)` and `errorResult(message, extras)` build results in the same format as the
-builtin tools. Return `errorResult` for outcomes the client can act on. Thrown errors reach the
-client as described in [security.md](./security.md#input-checks).
+builtin tools. Return `errorResult` for outcomes the client can act on, with an optional `code`
+from [standards.md](./standards.md#errors) in `extras`, such as `{ code: "notFound" }`, for
+clients to branch on. Thrown errors reach the client as described in
+[security.md](./security.md#input-checks).
 
 `isMcpxRequest(req)` tells your own hooks whether a request came through the MCP endpoint.

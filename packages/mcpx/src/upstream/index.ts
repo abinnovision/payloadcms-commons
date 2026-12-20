@@ -6,7 +6,7 @@ import {
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
-import { errorResult } from "../result.js";
+import { toolError } from "../result.js";
 import { MCPX_VERSION } from "../version.js";
 
 import type {
@@ -383,18 +383,24 @@ export const mcpxUpstream = (config: McpxUpstreamConfig): McpxAnyTool[] => {
 						deadline.aborted ||
 						(error instanceof McpError && error.code === REQUEST_TIMEOUT)
 					) {
-						return errorResult(`Upstream "${config.name}" timed out.`);
+						return toolError(
+							"unavailable",
+							`Upstream "${config.name}" timed out.`,
+						);
 					}
 
 					// A JSON-RPC error the upstream answered with, such as invalid params.
 					if (error instanceof McpError && error.code !== CONNECTION_CLOSED) {
-						return errorResult(error.message);
+						return toolError("invalid", error.message);
 					}
 
 					// Native `Headers` refuses CR and LF here, before anything is sent.
 					ctx.req.payload.logger.error({ err: error, msg: `${label} failed.` });
 
-					return errorResult(`Upstream "${config.name}" is unavailable.`);
+					return toolError(
+						"unavailable",
+						`Upstream "${config.name}" is unavailable.`,
+					);
 				}
 			},
 		};
