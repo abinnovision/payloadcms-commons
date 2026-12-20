@@ -366,6 +366,7 @@ describe("mcpxUpstream calls", () => {
 		expect(result.isError).toBe(true);
 		expect(JSON.parse(result.text)).toMatchObject({
 			error: expect.stringMatching(/^MCP error -32602: .*Invalid query\.$/),
+			code: "invalid",
 		});
 		expect(logged).toHaveLength(0);
 	});
@@ -466,6 +467,7 @@ describe("mcpxUpstream calls", () => {
 		expect(result.isError).toBe(true);
 		expect(JSON.parse(result.text)).toEqual({
 			error: 'Upstream "notes" timed out.',
+			code: "unavailable",
 		});
 	});
 
@@ -480,6 +482,7 @@ describe("mcpxUpstream calls", () => {
 		expect(result.isError).toBe(true);
 		expect(JSON.parse(result.text)).toEqual({
 			error: 'Upstream "notes" is unavailable.',
+			code: "unavailable",
 		});
 		expect(loggedAt("error")).toHaveLength(1);
 	});

@@ -4,7 +4,7 @@
 <Shape extends z.ZodRawShape = Readonly<{ [k: string]: z.core.$ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>; }>, Args = z.core.$InferObjectOutput<Shape, {}>>(tool: McpxTool<Shape, Args>) => McpxAnyTool
 
 ## errorResult (const)
-(message: string, extras?: Record<string, unknown>) => CallToolResult
+(message: string, extras?: { code?: McpxErrorCode | (string & {}); } & Record<string, unknown>) => CallToolResult
 
 ## hasScope (const)
 (req: PayloadRequest, scope: McpxScope) => boolean
@@ -92,6 +92,18 @@ export interface McpxCollectionOptions {
 
 ## McpxDocumentId (type)
 export type DocumentId = number | string;
+
+## McpxErrorCode (type)
+export type McpxErrorCode =
+	| "forbidden"
+	| "notFound"
+	| "invalid"
+	| "stale"
+	| "conflict"
+	| "unavailable"
+	| "internal"
+	| "noTransactions"
+	| "transactionLost";
 
 ## mcpxExposureOf (const)
 (payload: Payload) => { collections: { slug: CollectionSlug; drafts: boolean; }[]; globals: { slug: GlobalSlug; drafts: boolean; }[]; tools: string[]; scopes: string[]; }

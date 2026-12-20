@@ -14,6 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const LAYERS: Record<string, number> = {
 	"types.ts": 0,
 	"result.ts": 0,
+	"error-code.ts": 0,
 	"request.ts": 0,
 	"version.ts": 0,
 	"i18n.ts": 0,

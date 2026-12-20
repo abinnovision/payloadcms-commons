@@ -22,15 +22,41 @@ export const jsonResult = (value: unknown): CallToolResult => ({
 });
 
 /**
- * `extras` carries data the client can act on, such as problems, validation
- * errors or the current `updatedAt`.
+ * What an error result means, as `code` in its JSON. See docs/standards.md.
+ */
+export type McpxErrorCode =
+	| "forbidden"
+	| "notFound"
+	| "invalid"
+	| "stale"
+	| "conflict"
+	| "unavailable"
+	| "internal"
+	| "noTransactions"
+	| "transactionLost";
+
+/**
+ * `extras` carries data the client can act on, such as a `code`, problems,
+ * validation errors or the current `updatedAt`.
  */
 export const errorResult = (
 	message: string,
-	extras: Record<string, unknown> = {},
+	extras: { code?: McpxErrorCode | (string & {}) } & Record<
+		string,
+		unknown
+	> = {},
 ): CallToolResult => ({
 	content: [
 		{ type: "text", text: JSON.stringify({ error: message, ...extras }) },
 	],
 	isError: true,
 });
+
+/**
+ * The error result of a builtin tool, which always names its code.
+ */
+export const toolError = (
+	code: McpxErrorCode,
+	message: string,
+	extras: Record<string, unknown> = {},
+): CallToolResult => errorResult(message, { code, ...extras });

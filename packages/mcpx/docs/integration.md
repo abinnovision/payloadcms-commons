@@ -535,6 +535,8 @@ What else changes for your users:
   plugin exposes with `mcpxExposureOf(payload)`.
 - **`defineMcpxTool` has one signature** and always returns `McpxAnyTool`. The 2.x
   `defineMcpxTool<Args>` form becomes `defineMcpxTool<z.ZodRawShape, Args>`.
+- **Tool error results carry a `code`**, such as `notFound` or `stale`, next to `error`. See
+  [standards.md](./standards.md#errors). `errorResult` accepts an optional `code` in its extras.
 - **Custom tools need `access`.** A standalone tool without `access`, and an upstream without
   `access`, does not start. A tool bound to a collection uses `collection` and `requires`.
 - **The cap's reach.** Scopes and access cap Local API calls that carry the MCP `req` with
@@ -567,8 +569,8 @@ For example, `tags: { write: false }` becomes `tags: { access: { update: false }
 
 New exports: `mcpxSettingsOf`, `mcpxExposureOf`, `MCPX_CONNECTIONS_SLUG`, `hasScope`,
 `slugEnum`, the types `McpxScope`, `McpxRegisteredScopes`, `McpxAllow`, `McpxOperation`,
-`McpxSettings`, `McpxSharp`, `McpxSharpImage` and `McpxToolEnv`, and `parseChangeSet` from
-`./changes`.
+`McpxErrorCode`, `McpxSettings`, `McpxSharp`, `McpxSharpImage` and `McpxToolEnv`, and
+`parseChangeSet` from `./changes`.
 
 With generated Payload types, the `collections` keys, `McpxAllow` and `McpxToolSlugs` follow the
 app's slugs. `collections` refuses auth collections, `payload-*` collections other than

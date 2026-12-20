@@ -234,6 +234,7 @@ describe("tool responses", () => {
 				status: 200,
 				isError: true,
 				payload: {
+					code: "invalid",
 					error: 'Pass either "collection" or "global", not both.',
 					status: 400,
 				},
@@ -281,6 +282,7 @@ describe("tool responses", () => {
 				status: 200,
 				isError: true,
 				payload: {
+					code: "invalid",
 					error: "The following path cannot be queried: nope",
 					status: 400,
 				},
@@ -312,7 +314,7 @@ describe("tool responses", () => {
 			).toEqual({
 				status: 200,
 				isError: true,
-				payload: { error: "Not Found", status: 404 },
+				payload: { code: "notFound", error: "Not Found", status: 404 },
 			});
 		});
 	});
@@ -352,7 +354,7 @@ describe("tool responses", () => {
 			).toEqual({
 				status: 200,
 				isError: true,
-				payload: { error: "Not Found", status: 404 },
+				payload: { code: "notFound", error: "Not Found", status: 404 },
 			});
 		});
 	});
@@ -394,6 +396,7 @@ describe("tool responses", () => {
 				status: 200,
 				isError: true,
 				payload: {
+					code: "invalid",
 					error: "No operation was applied.",
 					problems: [
 						'patches[0]: "/nothing" is not a field here. Available: /name',
@@ -436,6 +439,7 @@ describe("tool responses", () => {
 				status: 200,
 				isError: true,
 				payload: {
+					code: "invalid",
 					error: "The following field is invalid: Name",
 					status: 400,
 					validationErrors: [
@@ -497,6 +501,7 @@ describe("tool responses", () => {
 				status: 200,
 				isError: true,
 				payload: {
+					code: "invalid",
 					error: '"id" is required when "collection" is "tags".',
 					status: 400,
 				},
@@ -580,6 +585,7 @@ describe("tool responses", () => {
 				status: 200,
 				isError: true,
 				payload: {
+					code: "invalid",
 					error:
 						"Nothing was published. A first publish covers every locale, and some locales have publish blockers or could not be checked. Complete those locales, or publish from the admin panel.",
 					publishBlockers: ["en", "de"].flatMap((locale) => [

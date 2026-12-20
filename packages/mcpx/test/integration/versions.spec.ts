@@ -347,6 +347,7 @@ describe("version history", () => {
 
 		expect(published.isError).toBe(true);
 		expect(published.data).toEqual({
+			code: "notFound",
 			error: '"snippets" has no published version to diff from.',
 		});
 	});

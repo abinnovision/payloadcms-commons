@@ -38,15 +38,17 @@ const statusOf = (result: CallToolResult, data: Record<string, unknown>) => {
 		return 200;
 	}
 
-	if ("updatedAt" in data || data["status"] === 423) {
-		return 409;
+	switch (data["code"]) {
+		case "stale":
+		case "conflict":
+			return 409;
+		case "forbidden":
+			return 403;
+		case "internal":
+			return 500;
+		default:
+			return 422;
 	}
-
-	if (data["status"] === 401 || data["status"] === 403) {
-		return 403;
-	}
-
-	return data["error"] === "Internal error" ? 500 : 422;
 };
 
 /*

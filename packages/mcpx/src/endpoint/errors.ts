@@ -1,6 +1,7 @@
 import { APIError, ValidationError } from "payload";
 
-import { errorResult } from "../result.js";
+import { codeOf } from "../error-code.js";
+import { toolError } from "../result.js";
 import { pointerFromPayloadPath } from "../schema/index.js";
 
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -40,7 +41,7 @@ export const jsonRpcError = (args: {
  */
 export const toToolError = (error: unknown, logger: Logger): CallToolResult => {
 	if (error instanceof ValidationError) {
-		return errorResult(error.message, {
+		return toolError("invalid", error.message, {
 			status: error.status,
 			validationErrors: error.data.errors.map((entry) => ({
 				...entry,
@@ -50,10 +51,10 @@ export const toToolError = (error: unknown, logger: Logger): CallToolResult => {
 	}
 
 	if (error instanceof APIError && error.isPublic) {
-		return errorResult(error.message, { status: error.status });
+		return toolError(codeOf(error), error.message, { status: error.status });
 	}
 
 	logger.error({ err: error, msg: "[payloadcms-mcpx] Tool call failed." });
 
-	return errorResult("Internal error");
+	return toolError("internal", "Internal error");
 };

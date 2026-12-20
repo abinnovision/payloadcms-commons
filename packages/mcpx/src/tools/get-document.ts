@@ -22,7 +22,7 @@ import {
 	readLive,
 } from "./versions.js";
 import { defineBuiltinTool } from "../define-tool.js";
-import { errorResult, jsonResult } from "../result.js";
+import { jsonResult, toolError } from "../result.js";
 import {
 	findFieldAt,
 	JSON_POINTER_PATTERN,
@@ -99,7 +99,8 @@ const diffResult = async (
 			: await loadVersion(env, read, diff.from);
 
 	if (!from) {
-		return errorResult(
+		return toolError(
+			"notFound",
 			diff.from === "published"
 				? `"${read.target.slug}" has no published version to diff from.`
 				: `Version "${String(diff.from)}" not found.`,
@@ -240,7 +241,7 @@ const withDownload = async (
 ): Promise<CallToolResult> =>
 	typeof doc["filename"] === "string"
 		? jsonResult({ ...doc, download: await downloadHandoff(env, target) })
-		: errorResult("This document has no file to download.");
+		: toolError("notFound", "This document has no file to download.");
 
 // The result with the document's image appended, or a refusal when it has none.
 const withImage = async (
@@ -257,7 +258,7 @@ const withImage = async (
 
 	return image
 		? { ...result, content: [...result.content, image] }
-		: errorResult("This document has no image to show.");
+		: toolError("notFound", "This document has no image to show.");
 };
 
 /**
@@ -310,7 +311,7 @@ export const getDocument = defineBuiltinTool({
 			: undefined;
 
 		if (prototyped !== undefined) {
-			return errorResult(prototyped);
+			return toolError("invalid", prototyped);
 		}
 
 		let pointer: Pointer | undefined;
@@ -318,7 +319,10 @@ export const getDocument = defineBuiltinTool({
 		try {
 			pointer = args.path ? Pointer.fromJSON(args.path) : undefined;
 		} catch {
-			return errorResult(`"${String(args.path)}" is not a valid JSON pointer.`);
+			return toolError(
+				"invalid",
+				`"${String(args.path)}" is not a valid JSON pointer.`,
+			);
 		}
 
 		const read = {
@@ -332,7 +336,10 @@ export const getDocument = defineBuiltinTool({
 				: (await loadVersion(env, read, args.versionId))?.version;
 
 		if (!doc) {
-			return errorResult(`Version "${String(args.versionId)}" not found.`);
+			return toolError(
+				"notFound",
+				`Version "${String(args.versionId)}" not found.`,
+			);
 		}
 
 		if (args.diffFrom !== undefined) {
@@ -346,7 +353,7 @@ export const getDocument = defineBuiltinTool({
 
 		if (pointer === undefined) {
 			if (args.outline) {
-				return errorResult(OUTLINE_ERROR);
+				return toolError("invalid", OUTLINE_ERROR);
 			}
 
 			const result =
@@ -392,7 +399,7 @@ export const getDocument = defineBuiltinTool({
 				throw error;
 			}
 
-			return errorResult(error.message);
+			return toolError("invalid", error.message);
 		}
 
 		/*
@@ -409,7 +416,7 @@ export const getDocument = defineBuiltinTool({
 				: undefined;
 
 		if (!field) {
-			return errorResult(OUTLINE_ERROR);
+			return toolError("invalid", OUTLINE_ERROR);
 		}
 
 		return jsonResult({

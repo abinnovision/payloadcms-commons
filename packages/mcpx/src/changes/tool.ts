@@ -5,7 +5,7 @@ import { changeEnv } from "./evaluate.js";
 import { proposeWith } from "./propose.js";
 import { CHANGE_TOOLS, OPERATIONS_LIMIT } from "./protocol.js";
 import { isToolVisible, toolInputSchema } from "../define-tool.js";
-import { errorResult, jsonResult } from "../result.js";
+import { jsonResult, toolError } from "../result.js";
 import { hasScope } from "../scopes.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
 import { slugEnum } from "../tools/shared.js";
@@ -130,7 +130,10 @@ export const createProposeChangesTool = (
 		};
 
 		if (!req.user || !mcpx) {
-			return errorResult("Proposing needs an authenticated MCP request.");
+			return toolError(
+				"forbidden",
+				"Proposing needs an authenticated MCP request.",
+			);
 		}
 
 		const result = await proposeWith(req.payload, options, {
@@ -154,12 +157,16 @@ export const createProposeChangesTool = (
 		});
 
 		if (result.status === "refused") {
-			return errorResult("The change set was refused. Nothing was proposed.", {
-				problems: result.problems.map(
-					(problem) =>
-						`${problem.index === undefined ? "" : `#${String(problem.index)} `}${problem.message}`,
-				),
-			});
+			return toolError(
+				"invalid",
+				"The change set was refused. Nothing was proposed.",
+				{
+					problems: result.problems.map(
+						(problem) =>
+							`${problem.index === undefined ? "" : `#${String(problem.index)} `}${problem.message}`,
+					),
+				},
+			);
 		}
 
 		if (input.dryRun === true) {
@@ -185,7 +192,8 @@ export const createProposeChangesTool = (
 		}
 
 		if (typeof id !== "string" || id === "") {
-			return errorResult(
+			return toolError(
+				"unavailable",
 				"The change set could not be submitted for review. Nothing was proposed.",
 			);
 		}

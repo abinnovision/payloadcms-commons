@@ -199,6 +199,7 @@ describe("admin.hidden fields below the top level", () => {
 
 	const refusal = (path: string) => ({
 		error: `This connection cannot query through "${path}".`,
+		code: "invalid",
 		status: 400,
 	});
 

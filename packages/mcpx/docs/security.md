@@ -375,7 +375,7 @@ A `createDocument` or `patchDocument` call with `file` writes nothing. It runs e
 call runs, stores the call as a grant in Payload's KV and returns an `upload`: a URL, the method
 `PUT` and the headers to send. The PUT to `{routes.api}{endpoint.path}/upload`, with the file as
 its body, claims the grant and runs the same call again with the bytes attached. Its response body
-is the result of that call, with HTTP 200 on success, 409 for a stale or locked document, 403 for
+is the result of that call, with HTTP 200 on success, 409 for a stale, locked or conflicting document, 403 for
 a refused grant and 422 for other problems.
 
 The grant id in `x-mcpx-grant` is a bearer for a connection's grant. Whoever holds it can complete

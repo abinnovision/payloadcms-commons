@@ -14,6 +14,7 @@ import { resolveConnectionById } from "../connections/strategy.js";
 import { findConnectionRow } from "../connections/tokens.js";
 import { isToolVisible, toolInputSchema } from "../define-tool.js";
 import { NO_SESSION, runTool } from "../endpoint/server.js";
+import { reasonOfCode } from "../error-code.js";
 import { leaseKvSlug, NO_REQ } from "../leases/lease.js";
 import { parseResult } from "../result.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
@@ -134,18 +135,6 @@ const applyScopes = async (
 	return granted;
 };
 
-const reasonOf = (data: Record<string, unknown>): McpxChangeFailureReason => {
-	if ("updatedAt" in data) {
-		return "stale";
-	}
-
-	if ([401, 403, 404].includes(data["status"] as number)) {
-		return "forbidden";
-	}
-
-	return data["error"] === "Internal error" ? "error" : "invalid";
-};
-
 // Whether the approver's request reaches the op's collection or global at all.
 const reaches = (
 	env: McpxBuiltinEnv,
@@ -263,7 +252,7 @@ const runOperation = async (
 		const message = data["error"];
 
 		return fail(
-			reasonOf(data),
+			reasonOfCode(data["code"]),
 			typeof message === "string" ? message : "Failed.",
 			index,
 		);

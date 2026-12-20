@@ -13,6 +13,7 @@ export type { McpxActionMeta } from "./action.js";
 export type { McpxOnPropose } from "./changes/protocol.js";
 export type { DocumentId as McpxDocumentId } from "./entity.js";
 export type { McpxOperation } from "./operations.js";
+export type { McpxErrorCode } from "./result.js";
 export type { McpxRegisteredScopes, McpxScope } from "./scopes.js";
 export type { McpxSettings } from "./settings.js";
 export type { McpxStrategyAuth } from "./strategy.js";

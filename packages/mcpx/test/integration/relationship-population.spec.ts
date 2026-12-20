@@ -156,6 +156,7 @@ describe("relationships into the user collection", () => {
 
 	const refusal = (path: string) => ({
 		error: `This connection cannot query through "${path}".`,
+		code: "invalid",
 		status: 400,
 	});
 

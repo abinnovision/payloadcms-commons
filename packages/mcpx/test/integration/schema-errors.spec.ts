@@ -110,7 +110,10 @@ describe("schema errors", () => {
 			);
 
 			expect(result.isError).toBe(true);
-			expect(result.data).toEqual({ error: "Internal error" });
+			expect(result.data).toEqual({
+				code: "internal",
+				error: "Internal error",
+			});
 		});
 	});
 });

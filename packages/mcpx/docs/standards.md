@@ -52,6 +52,29 @@ Longer rationale goes in `docs/`. Do not use em-dashes.
 
 Anything else reaches the client as "Internal error" and is logged on the server.
 
+Every error result an mcpx handler returns carries a `code` next to `error`, so a client can
+branch without reading the message. Builtin tools build them with the internal `toolError`, which
+requires a code. A thrown Payload error gets its code from its status.
+
+| `code`            | Meaning                                                                        |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `forbidden`       | The connection or user may not do this, or the request is unauthenticated.     |
+| `notFound`        | The document, version, file or image does not exist.                           |
+| `invalid`         | The arguments or the data fail a check the client can fix.                     |
+| `stale`           | The document changed since the client read it. `updatedAt` holds the current.  |
+| `conflict`        | The document's state refuses the change, such as a document already in trash.  |
+| `unavailable`     | An upstream or a sink did not answer. Retrying later may work.                 |
+| `internal`        | A server failure. The cause is logged, not reported.                           |
+| `noTransactions`  | A change set needs database transactions. Change sets only.                    |
+| `transactionLost` | Payload rolled a change set back behind a successful result. Change sets only. |
+
+Input-schema validation failures are not mcpx tool errors. The MCP SDK reports them before a
+handler runs, as an "Input validation error" result with no `code`.
+
+A change set failure reason (`McpxChangeFailureReason`) is a code. `notFound` folds into
+`forbidden`, so a proposal does not learn whether a document exists, and `conflict` and
+`unavailable` fold into `invalid`.
+
 ## Model-facing text
 
 Tool descriptions, parameter descriptions and the server instructions are read by a model that

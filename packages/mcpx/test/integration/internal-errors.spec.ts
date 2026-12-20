@@ -56,6 +56,7 @@ describe("internal errors", () => {
 		expect(body.result?.isError).toBe(true);
 		expect(body.result?.content).toHaveLength(1);
 		expect(JSON.parse(body.result?.content?.[0]?.text ?? "null")).toEqual({
+			code: "internal",
 			error: "Internal error",
 		});
 		expect(raw).not.toContain("secret detail");

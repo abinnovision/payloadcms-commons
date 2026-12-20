@@ -343,6 +343,7 @@ describe("patchDocument on rich text", () => {
 
 			expect(result.isError).toBe(true);
 			expect(result.data).toEqual({
+				code: "stale",
 				error:
 					"The document changed since you read it. Read it again and re-apply the patch.",
 				updatedAt: post.updatedAt,

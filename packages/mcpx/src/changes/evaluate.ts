@@ -1,16 +1,11 @@
-import {
-	APIError,
-	Forbidden,
-	initTransaction,
-	killTransaction,
-	NotFound,
-} from "payload";
+import { APIError, initTransaction, killTransaction } from "payload";
 
 import { mapRefs, refPlaceholder, refsIn } from "./refs.js";
 import { allowsDocument } from "../access.js";
 import { validateActionArgs } from "../actions/invoke.js";
 import { isToolVisible, toolInputSchema } from "../define-tool.js";
 import { actAs } from "../endpoint/handler.js";
+import { codeOf, reasonOfCode } from "../error-code.js";
 import { isPlainObject } from "../guards.js";
 import { createLocalRequest } from "../request.js";
 import { validateWriteValue } from "../schema/index.js";
@@ -155,16 +150,18 @@ export const problemOf = (
 		return { ...at, reason: error.reason, message: error.message };
 	}
 
-	if (error instanceof Forbidden || error instanceof NotFound) {
+	const reason = reasonOfCode(codeOf(error));
+
+	if (reason === "forbidden") {
 		return {
 			...at,
-			reason: "forbidden",
+			reason,
 			message: "The document is unknown or the user may not do this.",
 		};
 	}
 
 	if (error instanceof APIError && error.isPublic) {
-		return { ...at, reason: "invalid", message: error.message };
+		return { ...at, reason, message: error.message };
 	}
 
 	payload.logger.error({
@@ -172,7 +169,7 @@ export const problemOf = (
 		msg: "[payloadcms-mcpx] A change set failed.",
 	});
 
-	return { ...at, reason: "error", message: "Internal error" };
+	return { ...at, reason: "internal", message: "Internal error" };
 };
 
 /**
