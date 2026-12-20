@@ -24,6 +24,7 @@ export const McpxScopesField: React.FC<{
 		"write",
 		"publish",
 		"delete",
+		"propose",
 		...choices.apps.map(({ name }) => name),
 	];
 
