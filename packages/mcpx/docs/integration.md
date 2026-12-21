@@ -404,7 +404,7 @@ the resolver.
 - `principal` binds upload grants. It must match `^[a-z][a-z0-9-]*:[A-Za-z0-9_-]+$`, such as
   `agent:42`. Keep it stable for as long as a grant should carry over, for example per
   conversation rather than per token. Name the source before the colon after what issues it, such
-  as `agent` or `flue-thread`. The `connection:` prefix is reserved for connections, and a
+  as `agent` or `chat-thread`. The `connection:` prefix is reserved for connections, and a
   strategy that attaches it is refused and logged.
 - The upload PUT and download GET of a strategy's grant must send the strategy's credential again,
   so Payload resolves the same principal and user on them.

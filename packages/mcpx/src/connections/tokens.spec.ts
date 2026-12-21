@@ -32,7 +32,7 @@ describe("parseGrantToken", () => {
 		["a short secret", `mcpx_rt_1.${SECRET.slice(1)}`],
 		["a long secret", `mcpx_rt_1.${SECRET}a`],
 		["a secret outside base64url", `mcpx_rt_1.${"+".repeat(43)}`],
-		["another prefix", `flue_rt_1.${SECRET}`],
+		["another prefix", `other_rt_1.${SECRET}`],
 		["surrounding space", ` mcpx_rt_1.${SECRET}`],
 		["a trailing newline", `mcpx_rt_1.${SECRET}\n`],
 	])("refuses %s", (_, token) => {

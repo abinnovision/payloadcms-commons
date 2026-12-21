@@ -1,5 +1,4 @@
 import { colophonPlugin } from "@abinnovision/payloadcms-colophon/config";
-import { fluePlugin, flueQueues } from "@abinnovision/payloadcms-flue";
 import { mcpxPlugin } from "@abinnovision/payloadcms-mcpx";
 import { montagePlugin } from "@abinnovision/payloadcms-montage/config";
 import { quickFiltersPlugin } from "@abinnovision/payloadcms-quickfilters";
@@ -11,7 +10,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildConfig } from "payload";
 
-import { fluePluginOptions, reviewPublishedArticle } from "./agents";
 import { oidc } from "./auth/oidc";
 import { callToActionBlock } from "./blocks/call-to-action";
 import { calloutBlock } from "./blocks/callout";
@@ -19,7 +17,6 @@ import { heroBlock } from "./blocks/hero";
 import { recentPostsBlock } from "./blocks/recent-posts";
 import { richTextBlock } from "./blocks/rich-text";
 import { articles } from "./collections/articles";
-import { chatUploads } from "./collections/chat-uploads";
 import { documents } from "./collections/documents";
 import { media } from "./collections/media";
 import { pages } from "./collections/pages";
@@ -57,34 +54,14 @@ export default buildConfig({
 	collections: [
 		users,
 		pages,
-		{
-			...articles,
-			hooks: {
-				...articles.hooks,
-				afterChange: [
-					...(articles.hooks?.afterChange ?? []),
-					reviewPublishedArticle,
-				],
-			},
-		},
+		articles,
 		sections,
 		posts,
 		tags,
 		media,
 		documents,
-		chatUploads,
 	],
 	globals: [siteSettings],
-	/*
-	 * Runs the flue jobs inside this server. The admin and API requests start
-	 * Payload with its crons on.
-	 */
-	jobs: {
-		autoRun: flueQueues(fluePluginOptions).map((queue) => ({
-			queue,
-			cron: "* * * * *",
-		})),
-	},
 	plugins: [
 		/*
 		 * Only appends to `config.blocks`. The section wrapper is deliberately
@@ -125,8 +102,6 @@ export default buildConfig({
 				tags: { access: { delete: true } },
 				media: { access: { delete: true } },
 				documents: { access: { delete: true } },
-				// Readable by the editor agent, which flue narrows to the current thread.
-				"chat-uploads": {},
 			},
 			globals: { "site-settings": true },
 			limits: { maxLimit: 25, maxDepth: 1 },
@@ -139,8 +114,6 @@ export default buildConfig({
 		colophonPlugin(),
 		quickFiltersPlugin(),
 		...oidc(),
-		// Chat in the admin (Ctrl/Cmd+J) with the agents of apps/example-v4-agents.
-		fluePlugin(fluePluginOptions),
 	],
 	graphQL: { disable: true },
 	typescript: { outputFile: path.resolve(dirname, "payload-types.ts") },

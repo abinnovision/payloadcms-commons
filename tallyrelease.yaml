@@ -23,9 +23,6 @@ branches:
   - name: "release/email-lettermint/{major}.x"
     line: maintenance
     unit: email-lettermint
-  - name: "release/flue/{major}.x"
-    line: maintenance
-    unit: flue
   - name: "release/hatchet/{major}.x"
     line: maintenance
     unit: hatchet
@@ -52,7 +49,6 @@ units:
   packages/colophon: { release: true, tags: [dist] }
   packages/dummy: { release: true, tags: [dist] }
   packages/email-lettermint: { release: true, tags: [dist] }
-  packages/flue: { release: true, tags: [dist], initialVersion: 0.1.0 }
   packages/hatchet: { release: true, tags: [dist], initialVersion: 0.1.0 }
   packages/mcpx: { release: true, tags: [dist] }
   packages/montage: { release: true, tags: [dist] }
