@@ -199,10 +199,14 @@ those requests, where `propose` also grants `write` and `delete`. `publish`
 is never added, and entity config still caps every op. Writes land as drafts
 where the entity has drafts.
 
-A proposing connection that still exists is checked again: without
-`propose`, the apply fails `forbidden`. A removed connection, a strategy
-principal or a local client falls back to the scopes stored in the set.
-Reject pending sets when you revoke a connection.
+A proposing connection is checked again: without `propose`, or once its row
+is gone, the apply fails `forbidden`. A row is gone when it is trashed or
+deleted, purged as an expired or unused OAuth connection, deleted for refresh
+token reuse (two parallel refreshes count), or removed with its user. The
+agent has to propose again. Restoring a trashed row before the purge makes its
+pending sets apply again while it holds `propose`; a restored native-key row
+starts at `read`. A strategy principal or a local client falls back to
+the scopes stored in the set.
 
 The claim is taken before the set is parsed or checked, so a malformed,
 forbidden or stale apply uses up its id as well. Claims are never swept. On

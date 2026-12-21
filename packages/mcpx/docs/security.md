@@ -531,10 +531,13 @@ tool, so a prompt injected through its input can only produce a proposal. The fl
   these requests apart with `req.context.mcpx.change.phase`.
 - On apply, `req.user` is the approver and `req.context.mcpx.principal` the proposer. Hooks that
   stamp `req.user`, such as "updated by", record the approver.
-- A proposing connection that still exists is checked again at apply. A removed connection, a
-  strategy principal and a local client fall back to the scopes stored in the set, so revoked
-  authority is not detected for them. The person approving is the safety net; reject the pending
-  sets of a revoked connection.
+- A proposing connection is checked again at apply. Once its row is trashed, deleted, purged as an
+  expired or unused OAuth connection, deleted for refresh token reuse (two parallel refreshes
+  included) or removed with its user, its pending sets fail `forbidden`. Restoring a trashed row
+  before the purge makes them apply again while it holds `propose`; a restored native-key row
+  starts at `read`. A strategy principal and a local client fall back to
+  the scopes stored in the set, so revoked authority is not detected for them; the person
+  approving is the safety net there.
 - mcpx keeps no copy of a set. Apply trusts the `origin` of the set it is given, so the store your
   `onPropose` writes to is part of the trust boundary, and its raw sets may hold values a reviewer
   cannot read.

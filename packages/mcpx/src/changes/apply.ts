@@ -96,9 +96,10 @@ const claim = async (payload: Payload, id: string): Promise<boolean> => {
 };
 
 /*
- * The scopes the set applies with. An existing connection is checked again
- * and caps the stored scopes; a removed one, a strategy principal and a local
- * client fall back to them. Either way `propose` must remain.
+ * The scopes the set applies with. The proposing connection is checked again
+ * and caps the stored scopes; a trashed or deleted one refuses the set. A
+ * strategy principal and a local client fall back to the stored scopes.
+ * Either way `propose` must remain.
  */
 const applyScopes = async (
 	payload: Payload,
@@ -111,21 +112,20 @@ const applyScopes = async (
 	if (principal?.startsWith(CONNECTION_PRINCIPAL)) {
 		const id = principal.slice(CONNECTION_PRINCIPAL.length);
 
-		if (await findConnectionRow(payload, id)) {
-			const auth = await resolveConnectionById(payload, options, id);
-
-			if (
-				auth?.user.collection !== user.collection ||
-				String(auth.user.id) !== String(user.id)
-			) {
-				fail(
-					"forbidden",
-					"The proposing connection no longer acts as its user.",
-				);
-			}
-
-			granted = granted.filter((scope) => auth!.scopes.has(scope));
+		if (!(await findConnectionRow(payload, id))) {
+			fail("forbidden", "The proposing connection was revoked.");
 		}
+
+		const auth = await resolveConnectionById(payload, options, id);
+
+		if (
+			auth?.user.collection !== user.collection ||
+			String(auth.user.id) !== String(user.id)
+		) {
+			fail("forbidden", "The proposing connection no longer acts as its user.");
+		}
+
+		granted = granted.filter((scope) => auth!.scopes.has(scope));
 	}
 
 	if (!granted.includes("propose")) {
