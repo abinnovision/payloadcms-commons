@@ -5,6 +5,38 @@ export const posts: CollectionConfig = {
 	slug: "posts",
 	trash: true,
 	admin: { useAsTitle: "title" },
+	custom: {
+		quickFilters: [
+			{
+				key: "drafts",
+				label: "Drafts",
+				where: { _status: { equals: "draft" } },
+				default: true,
+			},
+			{
+				key: "published",
+				label: "Published",
+				where: { _status: { equals: "published" } },
+			},
+			{
+				key: "with-image",
+				label: "With image",
+				where: { image: { exists: true } },
+			},
+			{
+				key: "recent",
+				label: "Last 7 days",
+				// Rounded to the start of the day so the URL form stays stable across reloads.
+				where: () => {
+					const since = new Date();
+					since.setHours(0, 0, 0, 0);
+					since.setDate(since.getDate() - 6);
+
+					return { createdAt: { greater_than_equal: since.toISOString() } };
+				},
+			},
+		],
+	},
 	versions: { drafts: true },
 	fields: [
 		{ name: "title", type: "text", required: true, localized: true },

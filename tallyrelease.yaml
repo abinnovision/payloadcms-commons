@@ -38,6 +38,9 @@ branches:
   - name: "release/montage/{major}.x"
     line: maintenance
     unit: montage
+  - name: "release/quickfilters/{major}.x"
+    line: maintenance
+    unit: quickfilters
   - name: "release/viewfinder/{major}.x"
     line: maintenance
     unit: viewfinder
@@ -54,6 +57,7 @@ units:
   packages/mcpx: { release: true, tags: [dist] }
   packages/montage: { release: true, tags: [dist] }
   packages/oidc: { release: true, tags: [dist], initialVersion: 0.1.0 }
+  packages/quickfilters: { release: true, tags: [dist], initialVersion: 0.1.0 }
   packages/viewfinder: { release: true, tags: [dist] }
   packages/wayfinder: { release: true, tags: [dist] }
 

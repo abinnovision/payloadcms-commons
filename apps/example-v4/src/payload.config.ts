@@ -2,6 +2,7 @@ import { colophonPlugin } from "@abinnovision/payloadcms-colophon/config";
 import { fluePlugin, flueQueues } from "@abinnovision/payloadcms-flue";
 import { mcpxPlugin } from "@abinnovision/payloadcms-mcpx";
 import { montagePlugin } from "@abinnovision/payloadcms-montage/config";
+import { quickFiltersPlugin } from "@abinnovision/payloadcms-quickfilters";
 import { wayfinderPlugin } from "@abinnovision/payloadcms-wayfinder/config";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
@@ -136,6 +137,7 @@ export default buildConfig({
 		 * "nothing configured, nothing rendered" case.
 		 */
 		colophonPlugin(),
+		quickFiltersPlugin(),
 		...oidc(),
 		// Chat in the admin (Ctrl/Cmd+J) with the agents of apps/example-v4-agents.
 		fluePlugin(fluePluginOptions),

@@ -27,6 +27,7 @@
 		"@abinnovision/payloadcms-mcpx": "workspace:*",
 		"@abinnovision/payloadcms-montage": "workspace:*",
 		"@abinnovision/payloadcms-oidc": "workspace:*",
+		"@abinnovision/payloadcms-quickfilters": "workspace:*",
 		"@abinnovision/payloadcms-wayfinder": "workspace:*",
 		"@assistant-ui/react": "0.15.32",
 		"@assistant-ui/react-markdown": "0.14.24",
