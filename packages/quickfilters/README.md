@@ -119,9 +119,9 @@ parameter is removed from the URL once the filter is set.
 
 ## Default filter
 
-The default is applied when the list opens without a filter, outside drawers. While a default
-exists the "All" button is hidden, because the default takes its place. Clearing the filters and
-reloading the page applies the default again, since the URL is unfiltered once more.
+The default is applied when the list opens without a filter, outside drawers. The "All" button
+stays visible and clears it. Reloading the page applies the default again, since the URL is
+unfiltered once more.
 
 The list renders once unfiltered and then again with the default applied.
 
