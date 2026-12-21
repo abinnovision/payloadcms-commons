@@ -62,18 +62,20 @@ export type SupportedTimezones =
 	| "Pacific/Fiji";
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_63DC8413".
+ * via the `definition` "LexicalNodes_26D97FD5".
  */
-export type LexicalNodes_63DC8413 =
+export type LexicalNodes_26D97FD5 =
 	| SerializedTextNode
 	| SerializedTabNode
 	| SerializedLineBreakNode
-	| SerializedParagraphNode<LexicalNodes_63DC8413>
+	| SerializedParagraphNode<LexicalNodes_26D97FD5>
+	| SerializedAutoLinkNode<LexicalNodes_26D97FD5, LexicalLinkFields_E469DC16>
+	| SerializedLinkNode<LexicalNodes_26D97FD5, LexicalLinkFields_E469DC16>
 	| SerializedBlockNode<CalloutBlock>
 	| SerializedHorizontalRuleNode
 	| SerializedUploadNode<"media">
 	| SerializedUploadNode<"documents">
-	| SerializedQuoteNode<LexicalNodes_63DC8413>
+	| SerializedQuoteNode<LexicalNodes_26D97FD5>
 	| SerializedRelationshipNode<
 			| "users"
 			| "pages"
@@ -82,29 +84,27 @@ export type LexicalNodes_63DC8413 =
 			| "posts"
 			| "tags"
 			| "mcpx-connections"
-			| "flue-threads"
 			| "payload-kv"
-			| "payload-jobs"
 			| "payload-locked-documents"
 			| "payload-preferences"
 			| "payload-migrations"
 	  >
-	| SerializedListNode<LexicalNodes_63DC8413>
-	| SerializedListItemNode<LexicalNodes_63DC8413>
-	| SerializedHeadingNode<LexicalNodes_63DC8413>;
+	| SerializedListNode<LexicalNodes_26D97FD5>
+	| SerializedListItemNode<LexicalNodes_26D97FD5>
+	| SerializedHeadingNode<LexicalNodes_26D97FD5>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_F4A31824".
+ * via the `definition` "LexicalNodes_EE76715C".
  */
-export type LexicalNodes_F4A31824 =
+export type LexicalNodes_EE76715C =
 	| SerializedTextNode
 	| SerializedTabNode
 	| SerializedLineBreakNode
-	| SerializedParagraphNode<LexicalNodes_F4A31824>
+	| SerializedParagraphNode<LexicalNodes_EE76715C>
 	| SerializedHorizontalRuleNode
 	| SerializedUploadNode<"media">
 	| SerializedUploadNode<"documents">
-	| SerializedQuoteNode<LexicalNodes_F4A31824>
+	| SerializedQuoteNode<LexicalNodes_EE76715C>
 	| SerializedRelationshipNode<
 			| "users"
 			| "pages"
@@ -113,18 +113,16 @@ export type LexicalNodes_F4A31824 =
 			| "posts"
 			| "tags"
 			| "mcpx-connections"
-			| "flue-threads"
 			| "payload-kv"
-			| "payload-jobs"
 			| "payload-locked-documents"
 			| "payload-preferences"
 			| "payload-migrations"
 	  >
-	| SerializedAutoLinkNode<LexicalNodes_F4A31824, LexicalLinkFields>
-	| SerializedLinkNode<LexicalNodes_F4A31824, LexicalLinkFields>
-	| SerializedListNode<LexicalNodes_F4A31824>
-	| SerializedListItemNode<LexicalNodes_F4A31824>
-	| SerializedHeadingNode<LexicalNodes_F4A31824>;
+	| SerializedAutoLinkNode<LexicalNodes_EE76715C, LexicalLinkFields>
+	| SerializedLinkNode<LexicalNodes_EE76715C, LexicalLinkFields>
+	| SerializedListNode<LexicalNodes_EE76715C>
+	| SerializedListItemNode<LexicalNodes_EE76715C>
+	| SerializedHeadingNode<LexicalNodes_EE76715C>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -158,11 +156,8 @@ export interface Config {
 		tags: Tag;
 		media: Media;
 		documents: Document;
-		"chat-uploads": ChatUpload;
 		"mcpx-connections": McpxConnection;
-		"flue-threads": FlueThread;
 		"payload-kv": PayloadKv;
-		"payload-jobs": PayloadJob;
 		"payload-locked-documents": PayloadLockedDocument;
 		"payload-preferences": PayloadPreference;
 		"payload-migrations": PayloadMigration;
@@ -182,12 +177,9 @@ export interface Config {
 		tags: TagsSelect<false> | TagsSelect<true>;
 		media: MediaSelect<false> | MediaSelect<true>;
 		documents: DocumentsSelect<false> | DocumentsSelect<true>;
-		"chat-uploads": ChatUploadsSelect<false> | ChatUploadsSelect<true>;
 		"mcpx-connections":
 			McpxConnectionsSelect<false> | McpxConnectionsSelect<true>;
-		"flue-threads": FlueThreadsSelect<false> | FlueThreadsSelect<true>;
 		"payload-kv": PayloadKvSelect<false> | PayloadKvSelect<true>;
-		"payload-jobs": PayloadJobsSelect<false> | PayloadJobsSelect<true>;
 		"payload-locked-documents":
 			PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
 		"payload-preferences":
@@ -209,14 +201,11 @@ export interface Config {
 	globals: {
 		"site-settings": SiteSetting;
 		"collections-mapping": CollectionsMapping;
-		"payload-jobs-stats": PayloadJobsStat;
 	};
 	globalsSelect: {
 		"site-settings": SiteSettingsSelect<false> | SiteSettingsSelect<true>;
 		"collections-mapping":
 			CollectionsMappingSelect<false> | CollectionsMappingSelect<true>;
-		"payload-jobs-stats":
-			PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
 	};
 	locale: "en" | "de";
 	widgets: {
@@ -228,13 +217,7 @@ export interface Config {
 	};
 	user: User;
 	jobs: {
-		tasks: {
-			"flue-dispatch": TaskFlueDispatch;
-			inline: {
-				input: unknown;
-				output: unknown;
-			};
-		};
+		tasks: unknown;
 		workflows: unknown;
 	};
 }
@@ -273,7 +256,7 @@ export interface HeroModuleBlock {
  * via the `definition` "RichTextModuleBlock".
  */
 export interface RichTextModuleBlock {
-	content?: LexicalRichText<LexicalNodes_63DC8413> | null;
+	content?: LexicalRichText<LexicalNodes_26D97FD5> | null;
 	id?: string | null;
 	blockName?: string | null;
 	blockType: "rich-text-module";
@@ -372,10 +355,6 @@ export interface SectionWrapper {
  */
 export interface User {
 	id: number;
-	/**
-	 * May chat with the reviewer agent. Set by the seed.
-	 */
-	agentAccess?: boolean | null;
 	mcpxConnections?: {
 		docs?: (number | McpxConnection)[];
 		hasNextPage?: boolean;
@@ -520,7 +499,7 @@ export interface Post {
 	id: number;
 	title: string;
 	excerpt?: string | null;
-	content?: LexicalRichText<LexicalNodes_F4A31824> | null;
+	content?: LexicalRichText<LexicalNodes_EE76715C> | null;
 	image?: (number | null) | Media;
 	tags?: (number | Tag)[] | null;
 	createdBy?: {
@@ -632,77 +611,6 @@ export interface Document {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "chat-uploads".
- */
-export interface ChatUpload {
-	id: number;
-	flueThread?: (number | null) | FlueThread;
-	createdBy?: {
-		relationTo: "users";
-		value: number | User;
-	} | null;
-	updatedBy?: {
-		relationTo: "users";
-		value: number | User;
-	} | null;
-	updatedAt: string;
-	createdAt: string;
-	url?: string | null;
-	thumbnailURL?: string | null;
-	filename?: string | null;
-	mimeType?: string | null;
-	filesize?: number | null;
-	width?: number | null;
-	height?: number | null;
-	original?: {
-		filename?: string | null;
-		url?: string | null;
-		mimeType?: string | null;
-		filesize?: number | null;
-		width?: number | null;
-		height?: number | null;
-		prefix?: string | null;
-		_objectKey?: string | null;
-	};
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "flue-threads".
- */
-export interface FlueThread {
-	id: number;
-	agent: string;
-	conversationId?: string | null;
-	handleHash?: string | null;
-	title?: string | null;
-	agentTitle?: string | null;
-	context?: {
-		collection?: string | null;
-		docId?: string | null;
-		global?: string | null;
-		locale?: string | null;
-	};
-	kind?: ("chat" | "reactive" | "ambient") | null;
-	onBehalfOf?: (number | null) | User;
-	status?: ("idle" | "running" | "failed" | "archived") | null;
-	lastMessageAt?: string | null;
-	lastReadAt?: string | null;
-	lastSubmissionId?: string | null;
-	flueUid?: string | null;
-	dispatchJob?: string | null;
-	createdBy?: {
-		relationTo: "users";
-		value: number | User;
-	} | null;
-	updatedBy?: {
-		relationTo: "users";
-		value: number | User;
-	} | null;
-	updatedAt: string;
-	createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -717,116 +625,6 @@ export interface PayloadKv {
 		| number
 		| boolean
 		| null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payload-jobs".
- */
-export interface PayloadJob {
-	id: number;
-	/**
-	 * Input data provided to the job
-	 */
-	input?:
-		| {
-				[k: string]: unknown;
-		  }
-		| unknown[]
-		| string
-		| number
-		| boolean
-		| null;
-	taskStatus?:
-		| {
-				[k: string]: unknown;
-		  }
-		| unknown[]
-		| string
-		| number
-		| boolean
-		| null;
-	meta?:
-		| {
-				[k: string]: unknown;
-		  }
-		| unknown[]
-		| string
-		| number
-		| boolean
-		| null;
-	completedAt?: string | null;
-	totalTried?: number | null;
-	/**
-	 * If hasError is true this job will not be retried
-	 */
-	hasError?: boolean | null;
-	/**
-	 * If hasError is true, this is the error that caused it
-	 */
-	error?:
-		| {
-				[k: string]: unknown;
-		  }
-		| unknown[]
-		| string
-		| number
-		| boolean
-		| null;
-	/**
-	 * Task execution log
-	 */
-	log?:
-		| {
-				executedAt: string;
-				completedAt: string;
-				taskSlug: "inline" | "flue-dispatch";
-				taskID: string;
-				input:
-					| {
-							[k: string]: unknown;
-					  }
-					| unknown[]
-					| string
-					| number
-					| boolean
-					| null;
-				output?:
-					| {
-							[k: string]: unknown;
-					  }
-					| unknown[]
-					| string
-					| number
-					| boolean
-					| null;
-				state: "failed" | "succeeded";
-				error?:
-					| {
-							[k: string]: unknown;
-					  }
-					| unknown[]
-					| string
-					| number
-					| boolean
-					| null;
-				parent?: {
-					taskSlug?: ("inline" | "flue-dispatch") | null;
-					taskID?: string | null;
-				};
-				id?: string | null;
-		  }[]
-		| null;
-	taskSlug?: ("inline" | "flue-dispatch") | null;
-	queue?: string | null;
-	waitUntil?: string | null;
-	processingUntil?: string | null;
-	processingToken?: string | null;
-	/**
-	 * Used for concurrency control. Jobs with the same key are subject to exclusive/supersedes rules.
-	 */
-	concurrencyKey?: string | null;
-	updatedAt: string;
-	createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -868,16 +666,8 @@ export interface PayloadLockedDocument {
 				value: number | Document;
 		  } | null)
 		| ({
-				relationTo: "chat-uploads";
-				value: number | ChatUpload;
-		  } | null)
-		| ({
 				relationTo: "mcpx-connections";
 				value: number | McpxConnection;
-		  } | null)
-		| ({
-				relationTo: "flue-threads";
-				value: number | FlueThread;
 		  } | null);
 	globalSlug?: string | null;
 	user: {
@@ -948,7 +738,6 @@ export interface PayloadLlmInstruction {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
-	agentAccess?: T;
 	mcpxConnections?: T;
 	createdBy?: T;
 	updatedBy?: T;
@@ -1142,36 +931,6 @@ export interface DocumentsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "chat-uploads_select".
- */
-export interface ChatUploadsSelect<T extends boolean = true> {
-	flueThread?: T;
-	createdBy?: T;
-	updatedBy?: T;
-	updatedAt?: T;
-	createdAt?: T;
-	url?: T;
-	thumbnailURL?: T;
-	filename?: T;
-	mimeType?: T;
-	filesize?: T;
-	width?: T;
-	height?: T;
-	original?:
-		| T
-		| {
-				filename?: T;
-				url?: T;
-				mimeType?: T;
-				filesize?: T;
-				width?: T;
-				height?: T;
-				prefix?: T;
-				_objectKey?: T;
-		  };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "mcpx-connections_select".
  */
 export interface McpxConnectionsSelect<T extends boolean = true> {
@@ -1196,82 +955,11 @@ export interface McpxConnectionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "flue-threads_select".
- */
-export interface FlueThreadsSelect<T extends boolean = true> {
-	agent?: T;
-	conversationId?: T;
-	handleHash?: T;
-	title?: T;
-	agentTitle?: T;
-	context?:
-		| T
-		| {
-				collection?: T;
-				docId?: T;
-				global?: T;
-				locale?: T;
-		  };
-	kind?: T;
-	onBehalfOf?: T;
-	status?: T;
-	lastMessageAt?: T;
-	lastReadAt?: T;
-	lastSubmissionId?: T;
-	flueUid?: T;
-	dispatchJob?: T;
-	createdBy?: T;
-	updatedBy?: T;
-	updatedAt?: T;
-	createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
 	key?: T;
 	data?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payload-jobs_select".
- */
-export interface PayloadJobsSelect<T extends boolean = true> {
-	input?: T;
-	taskStatus?: T;
-	meta?: T;
-	completedAt?: T;
-	totalTried?: T;
-	hasError?: T;
-	error?: T;
-	log?:
-		| T
-		| {
-				executedAt?: T;
-				completedAt?: T;
-				taskSlug?: T;
-				taskID?: T;
-				input?: T;
-				output?: T;
-				state?: T;
-				error?: T;
-				parent?:
-					| T
-					| {
-							taskSlug?: T;
-							taskID?: T;
-					  };
-				id?: T;
-		  };
-	taskSlug?: T;
-	queue?: T;
-	waitUntil?: T;
-	processingUntil?: T;
-	processingToken?: T;
-	concurrencyKey?: T;
-	updatedAt?: T;
-	createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1374,24 +1062,6 @@ export interface CollectionsMapping {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payload-jobs-stats".
- */
-export interface PayloadJobsStat {
-	id: number;
-	stats?:
-		| {
-				[k: string]: unknown;
-		  }
-		| unknown[]
-		| string
-		| number
-		| boolean
-		| null;
-	updatedAt?: string | null;
-	createdAt?: string | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -1417,16 +1087,6 @@ export interface CollectionsMappingSelect<T extends boolean = true> {
 		  };
 	createdBy?: T;
 	updatedBy?: T;
-	updatedAt?: T;
-	createdAt?: T;
-	globalType?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payload-jobs-stats_select".
- */
-export interface PayloadJobsStatsSelect<T extends boolean = true> {
-	stats?: T;
 	updatedAt?: T;
 	createdAt?: T;
 	globalType?: T;
@@ -1517,11 +1177,44 @@ export interface UploadDropzoneWidget {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskFlue-dispatch".
+ * via the `definition` "LexicalLinkFields_E469DC16".
  */
-export interface TaskFlueDispatch {
-	input?: unknown;
-	output?: unknown;
+export interface LexicalLinkFields_E469DC16 {
+	link: {
+		label: string;
+		type?: ("reference" | "custom" | "same-page" | "download") | null;
+		newTab?: boolean | null;
+		reference?:
+			| ({
+					relationTo: "pages";
+					value: number | Page;
+			  } | null)
+			| ({
+					relationTo: "articles";
+					value: number | Article;
+			  } | null)
+			| ({
+					relationTo: "sections";
+					value: number | Section;
+			  } | null);
+		url?: string | null;
+		samePageIdentifier?: string | null;
+		fileName?: string | null;
+		inline?: boolean | null;
+	};
+	doc?: {
+		relationTo: string;
+		value:
+			| string
+			| number
+			| {
+					id: string | number;
+					[k: string]: unknown;
+			  };
+	} | null;
+	linkType: "custom" | "internal";
+	newTab: boolean;
+	url?: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1594,6 +1287,34 @@ export interface SerializedParagraphNode<
 	type: "paragraph";
 	textFormat: number;
 	textStyle: string;
+}
+
+export interface LexicalLinkFields {
+	[k: string]: unknown;
+	doc?: {
+		relationTo: string;
+		value:
+			| Config["db"]["defaultIDType"]
+			| { [k: string]: unknown; id: Config["db"]["defaultIDType"] };
+	} | null;
+	linkType: "custom" | "internal";
+	newTab: boolean;
+	url?: string;
+}
+export interface SerializedLinkNode<
+	TChildren,
+	TFields = LexicalLinkFields,
+> extends SerializedLexicalElementBase<TChildren> {
+	type: "link";
+	fields: TFields;
+	id?: string;
+}
+export interface SerializedAutoLinkNode<
+	TChildren,
+	TFields = LexicalLinkFields,
+> extends SerializedLexicalElementBase<TChildren> {
+	type: "autolink";
+	fields: TFields;
 }
 
 export type SerializedBlockNode<TFields extends { blockType: string }> =
@@ -1700,34 +1421,6 @@ export interface LexicalRichText<TNode> {
 		/** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
 		version: number;
 	};
-}
-
-export interface LexicalLinkFields {
-	[k: string]: unknown;
-	doc?: {
-		relationTo: string;
-		value:
-			| Config["db"]["defaultIDType"]
-			| { [k: string]: unknown; id: Config["db"]["defaultIDType"] };
-	} | null;
-	linkType: "custom" | "internal";
-	newTab: boolean;
-	url?: string;
-}
-export interface SerializedLinkNode<
-	TChildren,
-	TFields = LexicalLinkFields,
-> extends SerializedLexicalElementBase<TChildren> {
-	type: "link";
-	fields: TFields;
-	id?: string;
-}
-export interface SerializedAutoLinkNode<
-	TChildren,
-	TFields = LexicalLinkFields,
-> extends SerializedLexicalElementBase<TChildren> {
-	type: "autolink";
-	fields: TFields;
 }
 
 declare module "payload" {

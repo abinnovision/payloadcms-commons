@@ -3,8 +3,8 @@ import path from "node:path";
 import type { CollectionConfig } from "payload";
 
 /**
- * Files the editor agent saves from a chat. Served as downloads in a
- * sandbox, since an agent wrote them. The directory is gitignored.
+ * Files MCP clients upload through mcpx. Served as downloads in a sandbox,
+ * since an agent wrote them. The directory is gitignored.
  */
 export const documents: CollectionConfig = {
 	slug: "documents",
