@@ -18,19 +18,19 @@
 	"prettier": "@abinnovision/prettier-config",
 	"dependencies": {
 		"@abinnovision/payloadcms-flue": "workspace:*",
-		"@flue/runtime": "2.3.0",
-		"hono": "^4.13.16",
-		"papaparse": "5.7.1",
-		"read-excel-file": "9.3.17",
-		"unpdf": "2.2.1",
-		"valibot": "^1.1.0"
+		"@flue/runtime": "2.3.1",
+		"hono": "^5.0.3",
+		"papaparse": "5.7.2",
+		"read-excel-file": "9.3.29",
+		"unpdf": "3.1.0",
+		"valibot": "^1.6.0"
 	},
 	"devDependencies": {
 		"@abinnovision/eslint-config-base": "^3.4.2",
 		"@abinnovision/prettier-config": "^2.2.0",
 		"@flue/vite": "2.3.1",
 		"@types/node": "^26.6.12",
-		"@types/papaparse": "^5.5.2",
+		"@types/papaparse": "^5.5.3",
 		"eslint": "^10.17.0",
 		"prettier": "^3.10.3",
 		"typescript": "^6.0.3",
