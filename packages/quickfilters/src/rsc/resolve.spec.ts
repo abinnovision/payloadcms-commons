@@ -109,6 +109,27 @@ describe("resolveQuickFilters", () => {
 		expect(filtered.initial).toEqual({ where: undefined, strip: false });
 	});
 
+	it("leaves out hidden filters, their default and their deep link", async () => {
+		const where = vi.fn(() => open);
+		const {
+			filters: resolved,
+			defaultKey,
+			initial,
+		} = await resolveQuickFilters(
+			[
+				{ key: "open", label: "Open", where, default: true, hidden: true },
+				{ ...(filters[1] as QuickFilter), hidden: () => Promise.resolve(true) },
+				{ ...(filters[2] as QuickFilter), hidden: () => false },
+			],
+			args({ quickFilter: "mine" }),
+		);
+
+		expect(resolved.map((filter) => filter.key)).toEqual(["de"]);
+		expect(where).not.toHaveBeenCalled();
+		expect(defaultKey).toBeUndefined();
+		expect(initial).toEqual({ where: undefined, strip: true });
+	});
+
 	it("applies nothing without a default", async () => {
 		const { initial, defaultKey } = await resolveQuickFilters(
 			filters,
