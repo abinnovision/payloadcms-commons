@@ -23,6 +23,9 @@ export interface QuickFilter {
 	where: Where | ((args: QuickFilterWhereArgs) => Promise<Where> | Where);
 	/** Applied when the list opens unfiltered. At most one per collection. */
 	default?: boolean;
+	/** Leaves the button out. Not access control: the same `where` still works from the URL. */
+	hidden?:
+		boolean | ((args: QuickFilterWhereArgs) => Promise<boolean> | boolean);
 }
 
 declare module "payload" {

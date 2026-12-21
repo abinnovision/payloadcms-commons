@@ -34,6 +34,15 @@ export const resolveQuickFilters = async (
 	const settled = await Promise.all(
 		filters.map(async (filter): Promise<ResolvedQuickFilter | undefined> => {
 			try {
+				const hidden =
+					typeof filter.hidden === "function"
+						? await filter.hidden(whereArgs)
+						: filter.hidden;
+
+				if (hidden) {
+					return undefined;
+				}
+
 				return {
 					key: filter.key,
 					label: getTranslation(filter.label, args.i18n),

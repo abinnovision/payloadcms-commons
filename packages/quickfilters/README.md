@@ -79,6 +79,7 @@ Then run `payload generate:importmap`, which picks up the bar component. Collect
 | `label`   | Payload's `StaticLabel` or `LabelFunction` | A string, a record per language, or a function receiving `{ i18n, t }`. |
 | `where`   | `Where` or a function returning one        | The function may be async.                                              |
 | `default` | `boolean`                                  | At most one per collection.                                             |
+| `hidden`  | `boolean` or a function returning one      | Leaves the button out. See [Hidden filters](#hidden-filters).           |
 
 The plugin validates this when the config loads and throws with the collection's slug for an
 empty or duplicate key, a missing label, or two defaults.
@@ -106,6 +107,25 @@ again after a reload. Round to the start of the day:
   },
 }
 ```
+
+## Hidden filters
+
+`hidden` leaves a button out, for example for users without a role. A function receives the same
+arguments as a `where` function, may be async, and runs first, so a hidden filter's `where` is
+never built. A function that throws is logged and the button is left out.
+
+```ts
+{
+  key: "review",
+  label: "In review",
+  hidden: ({ user }) => !user?.roles?.includes("editor"),
+  where: { _status: { equals: "review" } },
+}
+```
+
+A hidden filter is treated like a missing one: its deep link is dropped, and if it is the default,
+that user gets no default. This only hides the button. The same `where` still works from the URL,
+so restrict the data itself through the collection's `access`.
 
 ## Deep links
 
