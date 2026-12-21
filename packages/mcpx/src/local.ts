@@ -17,14 +17,15 @@ import type { Payload } from "payload";
 /**
  * An MCP client connected in process to the tools of the plugin installed on
  * `payload`, acting as `user` with `scopes`, capped by the plugin config.
- * Implied scopes are added and names the server does not know are dropped. The caller vouches for
- * `user`: no connection is checked, and Payload's access control runs as that
- * user. Without a connection there is nothing to upload against, so uploads
- * are unavailable. `allow` limits the client to the exposed slugs it lists;
- * every other slug is denied, in both namespaces. With `changes` on, a client
+ * Implied scopes are added and names the server does not know are dropped;
+ * without a known scope it throws. The caller vouches for `user`: no
+ * connection is checked, and Payload's access control runs as that user.
+ * Without a connection there is nothing to upload against, so uploads are
+ * unavailable. `allow` limits the client to the exposed slugs it lists; every
+ * other slug is denied, in both namespaces. With `changes` on, a client
  * holding `propose` hands its change sets to `onPropose` instead of the
- * plugin's sink, each stamped with `context` as `origin.context`. `close`
- * also closes the server.
+ * plugin's sink, each stamped with `context` as `origin.context`. `close` also
+ * closes the server.
  */
 export const createMcpxClient = async (
 	payload: Payload,
@@ -56,9 +57,17 @@ export const createMcpxClient = async (
 		);
 	}
 
+	const { scopes } = parseScopes(args.scopes, knownScopes(options));
+
+	if (scopes.size === 0) {
+		throw new Error(
+			"[payloadcms-mcpx] createMcpxClient got no scope this server knows.",
+		);
+	}
+
 	const req = await createLocalRequest(payload, user);
 	const scope = await actAs(req, options, user, {
-		scopes: parseScopes(args.scopes, knownScopes(options)).scopes,
+		scopes,
 		...(allow && { allow }),
 		...(args.onPropose && { onPropose: args.onPropose }),
 		...(args.context && { context: { ...args.context } }),
