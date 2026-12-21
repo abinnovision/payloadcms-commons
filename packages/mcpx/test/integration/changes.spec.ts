@@ -518,7 +518,7 @@ describe("change sets", () => {
 			expect(await mcp.names()).not.toContain("patchDocument");
 		});
 
-		it("checks an existing connection again at apply", async () => {
+		it("checks the connection again at apply and refuses a revoked one", async () => {
 			const proposer = await seedConnection(booted.payload, {
 				scopes: "read propose",
 			});
@@ -547,37 +547,63 @@ describe("change sets", () => {
 				return pluginSets.at(-1)!;
 			};
 
-			const revoked = await propose("Revoked");
-			const removed = await propose("Removed");
+			const narrowed = await propose("Narrowed");
+			const trashed = await propose("Trashed");
+			const live = await propose("Live");
+			const deleted = await propose("Deleted");
+			const apply = async (id: string, changeSet: McpxChangeSet) =>
+				await applyChangeSet(booted.payload, {
+					id,
+					changeSet,
+					user: reviewer,
+				});
+			const setScopes = async (scopes: string) =>
+				await booted.payload.update({
+					collection: MCPX_CONNECTIONS_SLUG as never,
+					id: proposer.connectionId,
+					data: { scopes },
+					trash: true,
+					overrideAccess: true,
+				});
+			const forbidden = {
+				status: "failed",
+				problems: [{ reason: "forbidden" }],
+			};
 
+			expect(await apply("live-1", live)).toMatchObject({
+				status: "applied",
+			});
+
+			await setScopes("read");
+
+			expect(await apply("narrowed-1", narrowed)).toMatchObject(forbidden);
+
+			await setScopes("read propose");
+			await trashConnection(booted.payload, proposer.connectionId);
+
+			expect(await apply("trashed-1", trashed)).toMatchObject(forbidden);
+
+			// A restored native-key row starts at `read`, so its owner grants `propose` again.
 			await booted.payload.update({
 				collection: MCPX_CONNECTIONS_SLUG as never,
 				id: proposer.connectionId,
-				data: { scopes: "read" },
+				data: { deletedAt: null },
+				trash: true,
+				overrideAccess: true,
+			});
+			await setScopes("read propose");
+
+			expect(await apply("trashed-2", trashed)).toMatchObject({
+				status: "applied",
+			});
+
+			await booted.payload.delete({
+				collection: MCPX_CONNECTIONS_SLUG as never,
+				id: proposer.connectionId,
 				overrideAccess: true,
 			});
 
-			expect(
-				await applyChangeSet(booted.payload, {
-					id: "revoked-1",
-					changeSet: revoked,
-					user: reviewer,
-				}),
-			).toMatchObject({
-				status: "failed",
-				problems: [{ reason: "forbidden" }],
-			});
-
-			// A removed connection falls back to the stored scopes.
-			await trashConnection(booted.payload, proposer.connectionId);
-
-			expect(
-				await applyChangeSet(booted.payload, {
-					id: "removed-1",
-					changeSet: removed,
-					user: reviewer,
-				}),
-			).toMatchObject({ status: "applied" });
+			expect(await apply("deleted-1", deleted)).toMatchObject(forbidden);
 		});
 	});
 });
