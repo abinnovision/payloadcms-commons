@@ -105,7 +105,10 @@ the server.
   never a wider grant.
 
 Anyone signed in can raise their own connections to any scope the server offers, `delete`
-included. The user's Payload access still caps what each tool does.
+included. Scopes are not capped per user; rules cap their effect. The user's Payload access and
+config or tool `access` rules that read `req.user` cap what each tool does, while consent still
+offers and stores the grant. Entities and tools without such a rule stay open to it. See
+[Scopes and access](#scopes-and-access).
 
 ### Who can manage connections
 
@@ -222,6 +225,15 @@ effective scopes. A server-side `allow` limits a request to the listed collectio
 slug it does not list is denied in both namespaces, and an unset list counts as empty. OAuth never
 sets it. `allow` does not limit standalone custom tools or upstreams, so gate them with app scopes
 (`access: ({ req }) => hasScope(req, "crm")`).
+
+Per-entity and per-user policies are `Access` functions, with no extra option:
+
+- An app scope as an entity's rule grants that entity by scope:
+  `customers: { access: { read: crm, update: crm } }` with `crm = ({ req }) => hasScope(req, "crm")`.
+  Without `crm` the slug is not listed and every call is denied.
+- A rule that reads `req.user`, such as `publish: ({ req }) => req.user?.role === "editor"`, caps
+  what a scope does for that user. A publish rule that depends on `id` or `data` sees neither while
+  the tools are listed, so the listing can show a slug whose publish the call then refuses.
 
 ## Access control
 

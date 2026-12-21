@@ -113,6 +113,33 @@ not capped: the tool owns those cases. A tool that does such a call must check t
 with `access` or `hasScope`, and decide what the acting user may do. The same holds for tools that
 reach other systems, such as an upstream or an external API.
 
+The cap follows `req.context.mcpx`, so a tool that needs a fresh `req` keeps it by passing the MCP
+request's user and context to the request factory of its Payload major:
+
+```ts
+// Payload 3
+import { createLocalReq } from "payload";
+
+const fresh = await createLocalReq(
+  { user: req.user, context: req.context },
+  req.payload,
+);
+
+// Payload 4
+import { createPayloadRequest } from "payload";
+
+const fresh = await createPayloadRequest({
+  payload: req.payload,
+  user: req.user,
+  context: req.context,
+});
+```
+
+Calls on `fresh` with `overrideAccess: false` are then capped like calls on `req`. The context
+object is shared, so a hook that writes to it writes to the MCP request's context as well; pass
+`{ ...req.context }` to keep them apart. A tool that only needs the user's scopes, for example
+before reaching an outside system, checks `hasScope(req, "crm")` instead.
+
 ## Reads
 
 The builtin read tools populate relations only into collections the connection can read, and send
