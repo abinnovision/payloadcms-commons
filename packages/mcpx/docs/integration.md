@@ -463,10 +463,11 @@ await client.close();
 ```
 
 `scopes` and `allow` take the same shape as a strategy's. The config caps them as it caps a
-connection, so anything the config does not expose is ignored. Writes are drafts where a
-connection's would be, and `req.context.mcpx` is stamped without a principal. The `delete` scope
-offers `deleteDocument` where a collection's `access.delete` allows it, and it deletes without an
-approval step.
+connection, so anything the config does not expose is ignored. Unknown scope names are dropped,
+and a list without a known scope throws, so guard a computed list that can end up empty. Writes
+are drafts where a connection's would be, and `req.context.mcpx` is stamped without a principal.
+The `delete` scope offers `deleteDocument` where a collection's `access.delete` allows it, and it
+deletes without an approval step.
 
 The caller vouches for `user`: nothing authenticates it, and Payload's access control runs as that
 user. `user` must be from the user collection, carry its `collection` and have an `id`. Without a

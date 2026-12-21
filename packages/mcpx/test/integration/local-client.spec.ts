@@ -116,6 +116,28 @@ describe("createMcpxClient", () => {
 		}
 	});
 
+	it("refuses a scope list without a known scope", async () => {
+		await expect(
+			createMcpxClient(booted.payload, { user, scopes: ["typo"] }),
+		).rejects.toThrow(/no scope this server knows/);
+		await expect(
+			createMcpxClient(booted.payload, { user, scopes: [] }),
+		).rejects.toThrow(/no scope this server knows/);
+
+		const typo = await createMcpxClient(booted.payload, {
+			user,
+			scopes: ["read", "typo"],
+		});
+
+		try {
+			expect((await typo.listTools()).tools.map((tool) => tool.name)).toContain(
+				"getDocument",
+			);
+		} finally {
+			await typo.close();
+		}
+	});
+
 	it("acts as the user without a key", async () => {
 		const result = await call("echo", { message: "hi" });
 
