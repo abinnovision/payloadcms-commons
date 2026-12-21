@@ -146,6 +146,44 @@ export const buildScope = (
 };
 
 /**
+ * The `slugs` whose config publish rule allows the request. Payload's access
+ * results never run that rule. It runs without `id` or `data`, so a `Where`
+ * counts as allowed, as for the other operations.
+ */
+const publishableOf = async (
+	req: PayloadRequest,
+	entities: McpxExposedEntity[],
+	slugs: string[],
+): Promise<string[]> => {
+	const allowed = await Promise.all(
+		slugs.map(async (slug) => {
+			const rule = entities.find((entity) => entity.slug === slug)?.access
+				.publish;
+			// v4's `Access` takes `slug`; v3 ignores the extra key.
+			const accessArgs = { req, data: {}, slug };
+
+			if (typeof rule !== "function") {
+				return true;
+			}
+
+			// A throwing rule denies this slug only, as `executeAccess` does at publish time.
+			try {
+				return Boolean(await rule(accessArgs));
+			} catch (error) {
+				req.payload.logger.error({
+					err: error,
+					msg: `[payloadcms-mcpx] The publish rule of "${slug}" threw while listing tools.`,
+				});
+
+				return false;
+			}
+		}),
+	);
+
+	return slugs.filter((_, index) => allowed[index]);
+};
+
+/**
  * Makes `req` act as `user`: wraps the access of the exposed entities where
  * this config is not yet wrapped, sets `req.user`, replacing any user Payload
  * resolved from cookies, and stamps `req.context.mcpx`. Returns the env the
@@ -179,6 +217,22 @@ export const actAs = async (
 
 	return {
 		...env,
+		collections: {
+			...env.collections,
+			publishable: await publishableOf(
+				req,
+				options.collections,
+				env.collections.publishable,
+			),
+		},
+		globals: {
+			...env.globals,
+			publishable: await publishableOf(
+				req,
+				options.globals,
+				env.globals.publishable,
+			),
+		},
 		exposure: {
 			...env.exposure,
 			actions: options.actions.filter((_, index) => actions[index]),

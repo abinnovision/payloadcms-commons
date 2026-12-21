@@ -1,7 +1,7 @@
 import { handleEndpoints } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createMcpClient } from "./helpers/mcp.js";
+import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection, USER } from "./helpers/payload.js";
 import { ensureAccessWrapped } from "../../src/access.js";
 import { actAs } from "../../src/endpoint/handler.js";
@@ -45,6 +45,13 @@ const notices = authored("notices", { versions: { drafts: true } });
 
 const bins = authored("bins", { trash: true });
 
+const EDITOR = "editor@access.test";
+
+// Drafts only the editor may publish, and drafts nobody may publish.
+const bulletins = authored("bulletins", { versions: { drafts: true } });
+const frozen = authored("frozen", { versions: { drafts: true } });
+const broken = authored("broken", { versions: { drafts: true } });
+
 // Versioned; a connection reads only its own logs.
 const logs = authored("logs", { versions: true });
 
@@ -65,6 +72,17 @@ const plugin: Partial<McpxPluginOptions> = {
 		memos: { access: { read: own, update: own } },
 		tags: { access: { update: () => true } },
 		notices: { access: { publish: own } },
+		bulletins: {
+			access: { publish: ({ req }) => req.user?.email === EDITOR },
+		},
+		frozen: { access: { publish: false } },
+		broken: {
+			access: {
+				publish: () => {
+					throw new Error("broken rule");
+				},
+			},
+		},
 		bins: { access: { delete: true } },
 		cards: { access: { update: own } },
 		logs: { access: { read: own } },
@@ -125,7 +143,16 @@ describe("scopes enforced through Payload access", () => {
 	beforeAll(async () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
-			collections: [memos, notices, bins, cards, logs],
+			collections: [
+				memos,
+				notices,
+				bins,
+				cards,
+				logs,
+				bulletins,
+				frozen,
+				broken,
+			],
 			plugin,
 		});
 
@@ -228,7 +255,16 @@ describe("scopes enforced through Payload access", () => {
 			collections: payload.collections,
 		};
 		const config = await buildFixtureConfig({
-			collections: [memos, notices, bins, cards, logs],
+			collections: [
+				memos,
+				notices,
+				bins,
+				cards,
+				logs,
+				bulletins,
+				frozen,
+				broken,
+			],
 			plugin,
 		});
 
@@ -279,6 +315,44 @@ describe("scopes enforced through Payload access", () => {
 				false,
 			);
 			expect((await publish(await notice(reader.userId))).isError).toBe(true);
+		});
+
+		it("lists a collection as publishable only where its publish rule allows the user", async () => {
+			const publishable = async (key: string) => {
+				const mcp = createMcpClient(booted, key);
+				const capabilities = await mcp.call("listCapabilities");
+
+				return {
+					listed: collectionEnumOf(
+						(await mcp.list()).find((t) => t.name === "publishDocument"),
+					),
+					flagged: (
+						capabilities.data["collections"] as {
+							slug: string;
+							publish: boolean;
+						}[]
+					)
+						.filter((entry) => entry.publish)
+						.map((entry) => entry.slug),
+				};
+			};
+
+			const editor = await publishable(
+				(await seedConnection(booted.payload, { user: { email: EDITOR } })).key,
+			);
+			const other = await publishable(
+				(await seedConnection(booted.payload)).key,
+			);
+
+			for (const { listed, flagged } of [editor, other]) {
+				expect(listed).toEqual(flagged);
+				expect(listed).toContain("notices");
+				expect(listed).not.toContain("frozen");
+				expect(listed).not.toContain("broken");
+			}
+
+			expect(editor.listed).toContain("bulletins");
+			expect(other.listed).not.toContain("bulletins");
 		});
 	});
 
