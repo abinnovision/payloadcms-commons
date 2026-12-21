@@ -1,0 +1,121 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { resolveQuickFilters } from "./resolve.js";
+
+import type { ResolveArgs } from "./resolve.js";
+import type { QuickFilter } from "../types.js";
+
+const error = vi.fn();
+
+// Only what the resolver reads is provided.
+
+const args = (searchParams?: ResolveArgs["searchParams"]): ResolveArgs =>
+	({
+		payload: { logger: { error } },
+		user: null,
+		i18n: { language: "en", t: (key: string) => `t:${key}` },
+		collectionSlug: "posts",
+		searchParams,
+	}) as unknown as ResolveArgs;
+
+const open = { status: { equals: "open" } };
+const mine = { owner: { equals: "7" } };
+
+const filters: QuickFilter[] = [
+	{ key: "open", label: "Open", where: open },
+	{
+		key: "mine",
+		label: ({ t }) => `${t("mine" as never)}!`,
+		where: ({ collectionSlug }) => ({ owner: { equals: collectionSlug } }),
+	},
+	{ key: "de", label: { en: "English", de: "Deutsch" }, where: mine },
+];
+
+describe("resolveQuickFilters", () => {
+	it("resolves static and dynamic wheres and the three label forms", async () => {
+		const { filters: resolved } = await resolveQuickFilters(filters, args());
+
+		expect(resolved).toEqual([
+			{ key: "open", label: "Open", where: open },
+			{ key: "mine", label: "t:mine!", where: { owner: { equals: "posts" } } },
+			{ key: "de", label: "English", where: mine },
+		]);
+	});
+
+	it("logs and skips a filter whose where throws", async () => {
+		const broken: QuickFilter = {
+			key: "broken",
+			label: "Broken",
+			where: () => {
+				throw new Error("boom");
+			},
+		};
+		const { filters: resolved } = await resolveQuickFilters(
+			[broken, filters[0] as QuickFilter],
+			args(),
+		);
+
+		expect(resolved.map((filter) => filter.key)).toEqual(["open"]);
+		expect(error).toHaveBeenCalledWith(
+			expect.objectContaining({ err: expect.any(Error) }),
+			expect.stringContaining('"broken"'),
+		);
+	});
+
+	it("applies a static deep link and strips the param", async () => {
+		const { initial } = await resolveQuickFilters(
+			filters,
+			args({ quickFilter: "open" }),
+		);
+
+		expect(initial).toEqual({ where: open, strip: true });
+	});
+
+	it("applies a dynamic deep link, which wins over a where in the URL", async () => {
+		const { initial } = await resolveQuickFilters(
+			filters,
+			args({ quickFilter: "mine", "where[a][equals]": "1" }),
+		);
+
+		expect(initial).toEqual({
+			where: { owner: { equals: "posts" } },
+			strip: true,
+		});
+	});
+
+	const withDefault: QuickFilter[] = [
+		{ ...(filters[0] as QuickFilter), default: true },
+		filters[1] as QuickFilter,
+	];
+
+	it("falls back to the default for an unknown key when unfiltered", async () => {
+		const result = await resolveQuickFilters(
+			withDefault,
+			args({ quickFilter: "nope" }),
+		);
+
+		expect(result.defaultKey).toBe("open");
+		expect(result.initial).toEqual({ where: open, strip: true });
+	});
+
+	it("applies the default only when the URL has no where", async () => {
+		const unfiltered = await resolveQuickFilters(withDefault, args());
+		const filtered = await resolveQuickFilters(
+			withDefault,
+			args({ "where[a][equals]": "1" }),
+		);
+
+		expect(unfiltered.initial).toEqual({ where: open, strip: false });
+		expect(filtered.initial).toEqual({ where: undefined, strip: false });
+	});
+
+	it("applies nothing without a default", async () => {
+		const { initial, defaultKey } = await resolveQuickFilters(
+			filters,
+			args({ quickFilter: "nope" }),
+		);
+
+		expect(defaultKey).toBeUndefined();
+		expect(initial).toEqual({ where: undefined, strip: true });
+	});
+});

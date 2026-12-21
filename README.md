@@ -13,18 +13,19 @@ mcpx.
 
 ## Packages
 
-| Package                                                                    | Description                                                                                |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [`@abinnovision/payloadcms-colophon`](./packages/colophon)                 | System metadata in the admin sidebar, read from the environment at request time.           |
-| [`@abinnovision/payloadcms-dummy`](./packages/dummy)                       | Declarative, idempotent seeding: ordered seed units, natural-key upsert and references.    |
-| [`@abinnovision/payloadcms-email-lettermint`](./packages/email-lettermint) | Email adapter sending transactional mail through the Lettermint API.                       |
-| [`@abinnovision/payloadcms-flue`](./packages/flue)                         | Flue agents in the Payload 4 admin, acting through mcpx: chat, hook and scheduled runs.    |
-| [`@abinnovision/payloadcms-hatchet`](./packages/hatchet)                   | Runs Payload jobs on Hatchet: Hatchet triggers, Payload executes.                          |
-| [`@abinnovision/payloadcms-mcpx`](./packages/mcpx)                         | MCP server over the content model, with a fixed tool surface and per-API-key capabilities. |
-| [`@abinnovision/payloadcms-montage`](./packages/montage)                   | Typed block registry and RSC renderer for Payload blocks.                                  |
-| [`@abinnovision/payloadcms-oidc`](./packages/oidc)                         | Single sign-on through one OpenID Connect provider, with claim-mapped roles. Payload 4.    |
-| [`@abinnovision/payloadcms-viewfinder`](./packages/viewfinder)             | Two-way block addressing between a rendered frontend and the Payload admin form.           |
-| [`@abinnovision/payloadcms-wayfinder`](./packages/wayfinder)               | Editor-authored URL routing: collection-to-path patterns, hrefs and a link field.          |
+| Package                                                                    | Description                                                                                   |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [`@abinnovision/payloadcms-colophon`](./packages/colophon)                 | System metadata in the admin sidebar, read from the environment at request time.              |
+| [`@abinnovision/payloadcms-dummy`](./packages/dummy)                       | Declarative, idempotent seeding: ordered seed units, natural-key upsert and references.       |
+| [`@abinnovision/payloadcms-email-lettermint`](./packages/email-lettermint) | Email adapter sending transactional mail through the Lettermint API.                          |
+| [`@abinnovision/payloadcms-flue`](./packages/flue)                         | Flue agents in the Payload 4 admin, acting through mcpx: chat, hook and scheduled runs.       |
+| [`@abinnovision/payloadcms-hatchet`](./packages/hatchet)                   | Runs Payload jobs on Hatchet: Hatchet triggers, Payload executes.                             |
+| [`@abinnovision/payloadcms-mcpx`](./packages/mcpx)                         | MCP server over the content model, with a fixed tool surface and per-API-key capabilities.    |
+| [`@abinnovision/payloadcms-montage`](./packages/montage)                   | Typed block registry and RSC renderer for Payload blocks.                                     |
+| [`@abinnovision/payloadcms-oidc`](./packages/oidc)                         | Single sign-on through one OpenID Connect provider, with claim-mapped roles. Payload 4.       |
+| [`@abinnovision/payloadcms-quickfilters`](./packages/quickfilters)         | Code-defined quick filter buttons above the list view, declared on the collection. Payload 4. |
+| [`@abinnovision/payloadcms-viewfinder`](./packages/viewfinder)             | Two-way block addressing between a rendered frontend and the Payload admin form.              |
+| [`@abinnovision/payloadcms-wayfinder`](./packages/wayfinder)               | Editor-authored URL routing: collection-to-path patterns, hrefs and a link field.             |
 
 ## Names
 

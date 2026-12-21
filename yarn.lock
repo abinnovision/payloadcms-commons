@@ -317,6 +317,39 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@abinnovision/payloadcms-quickfilters@workspace:*, @abinnovision/payloadcms-quickfilters@workspace:packages/quickfilters":
+  version: 0.0.0-use.local
+  resolution: "@abinnovision/payloadcms-quickfilters@workspace:packages/quickfilters"
+  dependencies:
+    "@abinnovision/eslint-config-base": "npm:^3.4.2"
+    "@abinnovision/prettier-config": "npm:^2.2.0"
+    "@arethetypeswrong/core": "npm:^0.18.5"
+    "@internal/test-utils": "workspace:*"
+    "@payloadcms/translations": "npm:4.0.0-beta.7"
+    "@payloadcms/ui": "npm:4.0.0-beta.7"
+    "@swc/core": "npm:^1.16.31"
+    "@types/node": "npm:^26.6.12"
+    "@types/react": "npm:^19.3.0"
+    "@vitest/coverage-v8": "npm:^5.1.2"
+    eslint: "npm:^10.17.0"
+    payload: "npm:4.0.0-beta.7"
+    prettier: "npm:^3.10.3"
+    publint: "npm:^0.3.25"
+    qs-esm: "npm:8.0.1"
+    react: "npm:^19.3.0"
+    react-dom: "npm:^19.3.0"
+    tsdown: "npm:^0.23.10"
+    typescript: "npm:^6.0.3"
+    unplugin-swc: "npm:^2.0.0"
+    vitest: "npm:^5.1.2"
+  peerDependencies:
+    "@payloadcms/translations": ">=4.0.0-beta.7 <5"
+    "@payloadcms/ui": ">=4.0.0-beta.7 <5"
+    payload: ">=4.0.0-beta.7 <5"
+    react: ^19
+  languageName: unknown
+  linkType: soft
+
 "@abinnovision/payloadcms-viewfinder@workspace:*, @abinnovision/payloadcms-viewfinder@workspace:packages/viewfinder":
   version: 0.0.0-use.local
   resolution: "@abinnovision/payloadcms-viewfinder@workspace:packages/viewfinder"
@@ -2758,6 +2791,7 @@ __metadata:
     "@abinnovision/payloadcms-mcpx": "workspace:*"
     "@abinnovision/payloadcms-montage": "workspace:*"
     "@abinnovision/payloadcms-oidc": "workspace:*"
+    "@abinnovision/payloadcms-quickfilters": "workspace:*"
     "@abinnovision/payloadcms-wayfinder": "workspace:*"
     "@abinnovision/prettier-config": "npm:^2.2.0"
     "@assistant-ui/react": "npm:0.15.32"
