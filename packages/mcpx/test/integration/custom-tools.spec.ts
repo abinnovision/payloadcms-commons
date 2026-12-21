@@ -1,3 +1,4 @@
+import * as payloadModule from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -9,6 +10,7 @@ import { echoTool, reachAccess } from "../fixtures/config.js";
 
 import type { Booted } from "./helpers/payload.js";
 import type { McpxUser } from "../../src/types.js";
+import type { Payload, PayloadRequest, RequestContext } from "payload";
 
 const TAGS_READER = "tags-reader@custom-tools.test";
 
@@ -48,6 +50,43 @@ const siteReportTool = defineMcpxTool({
 	handler: empty,
 });
 
+// Each major exports one of the two factories, with its own signature.
+const factories = payloadModule as unknown as {
+	createLocalReq: (
+		options: { user: PayloadRequest["user"]; context: RequestContext },
+		payload: Payload,
+	) => Promise<PayloadRequest>;
+	createPayloadRequest: (args: {
+		payload: Payload;
+		user: PayloadRequest["user"];
+		context: RequestContext;
+	}) => Promise<PayloadRequest>;
+};
+
+/**
+ * Reads tags on a fresh request that carries the MCP request's context.
+ */
+const freshReadTool = defineMcpxTool({
+	name: "freshRead",
+	description: "Reads tags on a fresh request.",
+	access: () => true,
+	handler: async ({ req }) => {
+		const { payload, user, context } = req;
+		const fresh =
+			"createLocalReq" in payloadModule
+				? await factories.createLocalReq({ user, context }, payload)
+				: await factories.createPayloadRequest({ payload, user, context });
+		const allowed = await payload
+			.find({ collection: "tags", overrideAccess: false, req: fresh })
+			.then(
+				() => true,
+				() => false,
+			);
+
+		return { content: [{ type: "text", text: String(allowed) }] };
+	},
+});
+
 describe("custom tools", () => {
 	let booted: Booted;
 	let seeded: Awaited<ReturnType<typeof seedConnection>>;
@@ -63,7 +102,13 @@ describe("custom tools", () => {
 					tags: { access: { update: false } },
 				},
 				scopes: { reports: { label: "Run site reports" } },
-				tools: [echoTool, whichCollectionTool, touchPageTool, siteReportTool],
+				tools: [
+					echoTool,
+					whichCollectionTool,
+					touchPageTool,
+					siteReportTool,
+					freshReadTool,
+				],
 			},
 		});
 		seeded = await seedConnection(booted.payload);
@@ -113,6 +158,31 @@ describe("custom tools", () => {
 
 		expect(await namesFor(["read", "reports"])).toContain("siteReport");
 		expect(await namesFor(["read"])).not.toContain("siteReport");
+	});
+
+	it("keeps the scope cap on a fresh request that carries the context", async () => {
+		const found = await booted.payload.findByID({
+			collection: "users",
+			id: seeded.userId,
+			overrideAccess: true,
+		});
+		const user: McpxUser = { ...found, collection: "users" };
+		const freshRead = async (scopes: string[]): Promise<unknown> => {
+			const client = await createMcpxClient(booted.payload, { user, scopes });
+
+			try {
+				return await client.callTool({ name: "freshRead", arguments: {} });
+			} finally {
+				await client.close();
+			}
+		};
+
+		expect(await freshRead(["reports"])).toMatchObject({
+			content: [{ text: "false" }],
+		});
+		expect(await freshRead(["read"])).toMatchObject({
+			content: [{ text: "true" }],
+		});
 	});
 
 	it("hands the handler the acting user and the connection principal", async () => {

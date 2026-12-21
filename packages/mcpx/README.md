@@ -170,10 +170,11 @@ A connection holds scopes, and a token or connection row stores only their names
 | `write`   | Also create and update, saved as drafts where the entity has drafts.       |
 | `publish` | Also publish drafts. Offered only where an entity can publish.             |
 | `delete`  | Also delete, or move to trash. Opt-in per collection with `access.delete`. |
+| `propose` | Also propose change sets for review. Opt-in with `changes`.                |
 
-`publish` implies `write`, `write` and `delete` imply `read`. Add your own under `scopes`. A name
-matches `^[a-z][a-z0-9-]*$` and cannot be one of the four above. Tools, actions and upstreams
-check them with `hasScope`:
+`publish` implies `write`, `write`, `delete` and `propose` imply `read`. Add your own under
+`scopes`. A name matches `^[a-z][a-z0-9-]*$` and cannot be a built-in name. Tools, actions and
+upstreams check them with `hasScope`:
 
 ```ts
 mcpxPlugin({
@@ -219,6 +220,30 @@ mcpxPlugin({
 
 A `write` connection then edits only its user's pages, and a `read` connection edits none.
 
+An app scope used as a rule gates one entity, which is how to grant a collection by scope. Without
+`crm` the collection is not listed and every call on it is denied; OAuth consent offers `crm` as a
+checkbox:
+
+```ts
+const crm: Access = ({ req }) => hasScope(req, "crm");
+
+mcpxPlugin({
+  scopes: { crm: { label: "Customer records" } },
+  collections: {
+    customers: { access: { read: crm, create: crm, update: crm } },
+  },
+});
+```
+
+A rule that reads `req.user` caps what a scope does for one user, because a connection never
+acts past its user:
+
+```ts
+collections: {
+  posts: { access: { publish: ({ req }) => req.user?.role === "editor" } },
+},
+```
+
 The user's Payload access narrows a connection's rights per request: `read` needs the collection's
 or global's `read` access, `write` needs `create` or `update`, `publish` needs `update`, and
 `delete` needs `delete`. Access that answers with a query counts as allowed, and the query still
@@ -232,8 +257,10 @@ exposed entities. They do not cap a custom tool that calls with `overrideAccess:
 fresh `req`, touches an entity mcpx does not expose or reaches an outside system. Such a tool
 checks scopes itself, see [`docs/custom-tools.md`](./docs/custom-tools.md#what-the-cap-reaches).
 
-Any signed-in user can raise their own connections to any scope the server offers; there is no
-option to restrict that yet. See
+Scopes are not capped per user; rules cap their effect. Any signed-in user can raise their own
+connections to any scope the server offers, and consent stores the grant. A rule on `req.user`,
+like the `publish` rule above, makes that grant do nothing for the users it denies, while
+entities and tools without such a rule stay open to it. See
 [who can manage connections](./docs/security.md#who-can-manage-connections).
 
 ## Security

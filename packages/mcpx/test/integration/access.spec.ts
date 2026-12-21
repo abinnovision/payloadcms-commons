@@ -5,6 +5,7 @@ import { collectionEnumOf, createMcpClient } from "./helpers/mcp.js";
 import { bootPayload, seedConnection, USER } from "./helpers/payload.js";
 import { ensureAccessWrapped } from "../../src/access.js";
 import { actAs } from "../../src/endpoint/handler.js";
+import { hasScope } from "../../src/index.js";
 import { createMcpxClient } from "../../src/local.js";
 import { optionsOf } from "../../src/plugin.js";
 import { createLocalRequest } from "../../src/request.js";
@@ -45,6 +46,11 @@ const notices = authored("notices", { versions: { drafts: true } });
 
 const bins = authored("bins", { trash: true });
 
+// Granted by the `crm` app scope alone.
+const accounts = authored("accounts");
+
+const crm: Access = ({ req }) => hasScope(req, "crm");
+
 const EDITOR = "editor@access.test";
 
 // Drafts only the editor may publish, and drafts nobody may publish.
@@ -83,11 +89,16 @@ const plugin: Partial<McpxPluginOptions> = {
 				},
 			},
 		},
+		accounts: { access: { read: crm, create: crm, update: crm } },
 		bins: { access: { delete: true } },
 		cards: { access: { update: own } },
 		logs: { access: { read: own } },
 	},
 	actions: true,
+	scopes: {
+		reports: { label: "Run site reports" },
+		crm: { label: "Customer records" },
+	},
 };
 
 describe("scopes enforced through Payload access", () => {
@@ -152,6 +163,7 @@ describe("scopes enforced through Payload access", () => {
 				bulletins,
 				frozen,
 				broken,
+				accounts,
 			],
 			plugin,
 		});
@@ -223,6 +235,53 @@ describe("scopes enforced through Payload access", () => {
 		expect(await titleOf(theirsId)).toBe("Theirs");
 	});
 
+	it("grants a collection by app scope through its access rules", async () => {
+		const { payload } = booted;
+		const { id } = await payload.create({
+			collection: "accounts" as never,
+			data: { title: "Acme" },
+			overrideAccess: true,
+		});
+		const reach = async (scopes: string) => {
+			const seeded = await seedConnection(payload, { scopes });
+			const user: McpxUser = {
+				...(await payload.findByID({
+					collection: "users",
+					id: seeded.userId,
+					overrideAccess: true,
+				})),
+				collection: "users",
+			};
+			const req = await createLocalRequest(payload, user);
+
+			await actAs(req, optionsOf(payload), user, {
+				scopes: new Set(scopes.split(" ")),
+			});
+
+			return {
+				listed: collectionEnumOf(
+					(await createMcpClient(booted, seeded.key).list()).find(
+						(tool) => tool.name === "findDocuments",
+					),
+				).includes("accounts"),
+				read: await payload
+					.findByID({
+						collection: "accounts" as never,
+						id,
+						overrideAccess: false,
+						req,
+					})
+					.then(
+						() => true,
+						() => false,
+					),
+			};
+		};
+
+		expect(await reach("read")).toEqual({ listed: false, read: false });
+		expect(await reach("read crm")).toEqual({ listed: true, read: true });
+	});
+
 	it("leaves REST unchanged for a signed-in user and refuses an anonymous one", async () => {
 		const { token } = await booted.payload.login({
 			collection: "users",
@@ -264,6 +323,7 @@ describe("scopes enforced through Payload access", () => {
 				bulletins,
 				frozen,
 				broken,
+				accounts,
 			],
 			plugin,
 		});
