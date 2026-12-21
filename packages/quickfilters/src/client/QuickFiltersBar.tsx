@@ -62,6 +62,7 @@ export const QuickFiltersBar = ({
 	const activeKey =
 		matched?.key ??
 		(settled || isInDrawer || hasActiveFilters ? undefined : defaultKey);
+	const allActive = !hasActiveFilters && activeKey === undefined;
 
 	useEffect(() => {
 		if (applied.current || isInDrawer) {
@@ -104,18 +105,16 @@ export const QuickFiltersBar = ({
 				style={GROUP_STYLE}
 				ref={groupRef}
 			>
-				{!defaultKey && (
-					<Button
-						buttonStyle="secondary"
-						size="medium"
-						margin={false}
-						selected={!hasActiveFilters}
-						aria-pressed={!hasActiveFilters}
-						onClick={() => void handleWhereChange?.({})}
-					>
-						{allLabel}
-					</Button>
-				)}
+				<Button
+					buttonStyle="secondary"
+					size="medium"
+					margin={false}
+					selected={allActive}
+					aria-pressed={allActive}
+					onClick={() => void handleWhereChange?.({})}
+				>
+					{allLabel}
+				</Button>
 				{filters.map((filter) => (
 					<Button
 						key={filter.key}
