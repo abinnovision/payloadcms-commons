@@ -31,6 +31,17 @@ const validate = (slug: string, filters: QuickFilter[]): void => {
 		if (!filter.label) {
 			fail(slug, `quick filter "${filter.key}" needs a \`label\`.`);
 		}
+
+		if (
+			filter.groupBy !== undefined &&
+			(typeof filter.groupBy !== "string" ||
+				filter.groupBy.replace(/^-/, "") === "")
+		) {
+			fail(
+				slug,
+				`quick filter "${filter.key}" needs a non-empty field path as \`groupBy\`.`,
+			);
+		}
 	}
 
 	if (filters.filter((filter) => filter.default).length > 1) {

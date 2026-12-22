@@ -80,9 +80,10 @@ Then run `payload generate:importmap`, which picks up the bar component. Collect
 | `where`   | `Where` or a function returning one        | The function may be async.                                              |
 | `default` | `boolean`                                  | At most one per collection.                                             |
 | `hidden`  | `boolean` or a function returning one      | Leaves the button out. See [Hidden filters](#hidden-filters).           |
+| `groupBy` | `string`                                   | Groups the list by a field. See [Grouping](#grouping).                  |
 
 The plugin validates this when the config loads and throws with the collection's slug for an
-empty or duplicate key, a missing label, or two defaults.
+empty or duplicate key, a missing label, two defaults, or an empty `groupBy`.
 
 ## Dynamic filters
 
@@ -127,10 +128,49 @@ A hidden filter is treated like a missing one: its deep link is dropped, and if 
 that user gets no default. This only hides the button. The same `where` still works from the URL,
 so restrict the data itself through the collection's `access`.
 
+## Grouping
+
+A filter with `groupBy` also groups the list by a field. It takes the same value as Payload's
+`groupBy` URL parameter: a field path, with a `-` prefix for descending order. A button that only
+groups uses `where: {}`.
+
+```ts
+{
+  key: "by-status",
+  label: "By status",
+  where: {},
+  groupBy: "_status",
+}
+```
+
+Once any filter the current user can see has a `groupBy`, every click also sets the grouping:
+
+- A button with `groupBy` groups by it, and a button without one removes the grouping.
+- "All" removes both the filter and the grouping. It is active only when the list is neither
+  filtered nor grouped.
+- A button is active only when both its `where` and its grouping match the list.
+- An active query preset stays selected, as it does for other clicks.
+
+Filters hidden from a user don't count, so one user can get this behavior and another not. When no
+visible filter has a `groupBy`, the buttons leave the grouping alone. The same goes for list
+drawers, though a drawer can still open grouped from the user's saved grouping.
+
+Payload saves the grouping in the user's preferences. A default or deep link with `groupBy`
+replaces any grouping the user picked by hand, and the default does so every time the list opens
+without a filter. Once the bar sets the grouping, a default without `groupBy` removes the user's
+grouping the same way.
+
+Payload can group by most field types, but not by `id` or by fields with `admin.disabled.groupBy`.
+A `groupBy` on a field that doesn't exist, is hidden, or the user can't read makes the list throw.
+The value is saved before the error, so the list keeps throwing on later visits until it is opened
+once with `?groupBy=`. Use `hidden` to leave such a filter out for users who can't read the field,
+since a default or deep link applies the grouping as soon as the list opens.
+
 ## Deep links
 
 `/admin/collections/posts?quickFilter=problem` opens the list with that filter applied. The
-parameter is removed from the URL once the filter is set.
+parameter is removed from the URL once the filter is set. The filter's `groupBy`, if any, is
+applied in the same update.
 
 - It wins over a `where` already in the URL.
 - An unknown key is dropped, and the list falls back to the default filter if it is unfiltered.
@@ -141,7 +181,7 @@ parameter is removed from the URL once the filter is set.
 
 The default is applied when the list opens without a filter, outside drawers. The "All" button
 stays visible and clears it. Reloading the page applies the default again, since the URL is
-unfiltered once more.
+unfiltered once more. A default with [`groupBy`](#grouping) applies its grouping again too.
 
 The list renders once unfiltered and then again with the default applied.
 

@@ -91,6 +91,23 @@ describe("quickFiltersPlugin", () => {
 		).rejects.toThrow(/\[payloadcms-quickfilters\] posts:/);
 	});
 
+	it.each(["status", "-status"])("accepts groupBy %s", async (groupBy) => {
+		await expect(
+			run({ collections: [collection("posts", [filter("a", { groupBy })])] }),
+		).resolves.toBeDefined();
+	});
+
+	it.each(["", "-", 123 as never])(
+		"rejects groupBy %j and names the filter",
+		async (groupBy) => {
+			await expect(
+				run({
+					collections: [collection("posts", [filter("a", { groupBy })])],
+				}),
+			).rejects.toThrow(/\[payloadcms-quickfilters\] posts: .*"a".*groupBy/);
+		},
+	);
+
 	it("rejects a missing label", async () => {
 		// @ts-expect-error `label` is required
 		const noLabel: QuickFilter = { key: "a", where: {} };
