@@ -260,6 +260,16 @@ describe("runJob", () => {
 		expect((await findJob(jobId))?.error).toEqual({ cancelled: true });
 	});
 
+	it("cancels the job when Hatchet reports the cancellation late", async () => {
+		getStatus.mockResolvedValueOnce("RUNNING");
+		const jobId = await queue("wait", undefined, { ms: 600 });
+
+		await expect(abortWhileRunning(jobId)).resolves.toEqual({
+			status: "skipped",
+		});
+		expect((await findJob(jobId))?.error).toEqual({ cancelled: true });
+	});
+
 	it("does not cancel a job another run took over", async () => {
 		const jobId = await queue("wait", undefined, { ms: 300 });
 		const abortController = new AbortController();
