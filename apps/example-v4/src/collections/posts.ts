@@ -19,6 +19,12 @@ export const posts: CollectionConfig = {
 				where: { _status: { equals: "published" } },
 			},
 			{
+				key: "by-status",
+				label: "By status",
+				where: {},
+				groupBy: "_status",
+			},
+			{
 				key: "with-image",
 				label: "With image",
 				where: { image: { exists: true } },

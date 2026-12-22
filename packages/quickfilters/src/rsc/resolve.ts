@@ -7,13 +7,18 @@ export interface ResolvedQuickFilter {
 	key: string;
 	label: string;
 	where: Where;
+	groupBy?: string;
 }
 
 export interface ResolvedQuickFilters {
 	filters: ResolvedQuickFilter[];
 	defaultKey?: string | undefined;
-	/** `where` to apply on mount, and whether to drop an unknown `quickFilter` param. */
-	initial: { where?: Where | undefined; strip: boolean };
+	/** `where` and `groupBy` to apply on mount, and whether to drop an unknown `quickFilter` param. */
+	initial: {
+		where?: Where | undefined;
+		groupBy?: string | undefined;
+		strip: boolean;
+	};
 }
 
 export interface ResolveArgs extends QuickFilterWhereArgs {
@@ -50,6 +55,7 @@ export const resolveQuickFilters = async (
 						typeof filter.where === "function"
 							? await filter.where(whereArgs)
 							: filter.where,
+					...(filter.groupBy !== undefined && { groupBy: filter.groupBy }),
 				};
 			} catch (error) {
 				args.payload.logger.error(
@@ -80,6 +86,7 @@ export const resolveQuickFilters = async (
 			: undefined,
 		initial: {
 			where: (linked ?? fallback)?.where,
+			groupBy: (linked ?? fallback)?.groupBy,
 			strip: linkKey !== undefined,
 		},
 	};

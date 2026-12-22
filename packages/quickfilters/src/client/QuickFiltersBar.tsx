@@ -8,17 +8,26 @@ import {
 } from "@payloadcms/ui";
 import { useEffect, useRef, useState } from "react";
 
-import { isSameWhere } from "../match.js";
+import { isActiveQuickFilter, quickFilterQuery } from "../match.js";
 
 import type { Where } from "payload";
 import type { CSSProperties } from "react";
 
 export interface QuickFiltersBarProps {
-	filters: { key: string; label: string; where: Where }[];
+	filters: {
+		key: string;
+		label: string;
+		where: Where;
+		groupBy?: string | undefined;
+	}[];
 	defaultKey?: string | undefined;
 	allLabel: string;
 	ariaLabel: string;
-	initial: { where?: Where | undefined; strip: boolean };
+	initial: {
+		where?: Where | undefined;
+		groupBy?: string | undefined;
+		strip: boolean;
+	};
 }
 
 /*
@@ -48,21 +57,26 @@ export const QuickFiltersBar = ({
 	ariaLabel,
 	initial,
 }: QuickFiltersBarProps) => {
-	const { query, hasActiveFilters, handleWhereChange, refineListData } =
-		useListQuery();
+	const { query, hasActiveFilters, refineListData } = useListQuery();
 	const { isInDrawer } = useListDrawerContext();
 	const groupRef = useRef<HTMLDivElement>(null);
 	const applied = useRef(false);
 	const [settled, setSettled] = useState(false);
 
+	// A bar with a grouped filter owns grouping; drawers stay where-only.
+	const grouping = !isInDrawer && filters.some((f) => f.groupBy !== undefined);
+
 	const matched = filters.find((filter) =>
-		isSameWhere(filter.where, query.where),
+		isActiveQuickFilter(filter, query, grouping),
 	);
 	// Until the default is applied, the unfiltered list stands for it.
 	const activeKey =
 		matched?.key ??
 		(settled || isInDrawer || hasActiveFilters ? undefined : defaultKey);
-	const allActive = !hasActiveFilters && activeKey === undefined;
+	const allActive =
+		!hasActiveFilters &&
+		activeKey === undefined &&
+		!(grouping && query.groupBy);
 
 	useEffect(() => {
 		if (applied.current || isInDrawer) {
@@ -79,7 +93,13 @@ export const QuickFiltersBar = ({
 
 			// `quickFilter` is cleared in the same URL update that sets the where.
 			const refinement = initial.where
-				? refineListData({ where: initial.where, quickFilter: undefined })
+				? refineListData({
+						...quickFilterQuery(
+							{ where: initial.where, groupBy: initial.groupBy },
+							grouping,
+						),
+						quickFilter: undefined,
+					})
 				: initial.strip
 					? refineListData({ quickFilter: undefined })
 					: Promise.resolve();
@@ -94,7 +114,7 @@ export const QuickFiltersBar = ({
 		return () => {
 			clearTimeout(timer);
 		};
-	}, [initial, isInDrawer, matched, refineListData]);
+	}, [grouping, initial, isInDrawer, matched, refineListData]);
 
 	return (
 		<ListControlsBar className="quick-filters">
@@ -111,7 +131,9 @@ export const QuickFiltersBar = ({
 					margin={false}
 					selected={allActive}
 					aria-pressed={allActive}
-					onClick={() => void handleWhereChange?.({})}
+					onClick={() =>
+						void refineListData(quickFilterQuery({ where: {} }, grouping))
+					}
 				>
 					{allLabel}
 				</Button>
@@ -123,7 +145,9 @@ export const QuickFiltersBar = ({
 						margin={false}
 						selected={filter.key === activeKey}
 						aria-pressed={filter.key === activeKey}
-						onClick={() => void handleWhereChange?.(filter.where)}
+						onClick={() =>
+							void refineListData(quickFilterQuery(filter, grouping))
+						}
 					>
 						{filter.label}
 					</Button>

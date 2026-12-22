@@ -49,3 +49,21 @@ export const isSameWhere = (
 	a: Where | undefined,
 	b: Where | undefined,
 ): boolean => canonical(a) === canonical(b);
+
+/** The list query update for a filter; only a grouping bar touches `groupBy`, and `""` clears it. */
+export const quickFilterQuery = (
+	filter: { where: Where; groupBy?: string | undefined },
+	grouping: boolean,
+): { where: Where; groupBy?: string } =>
+	grouping
+		? { where: filter.where, groupBy: filter.groupBy ?? "" }
+		: { where: filter.where };
+
+/** Compares `groupBy` only in a grouping bar, treating `""` and absent as equal. */
+export const isActiveQuickFilter = (
+	filter: { where: Where; groupBy?: string | undefined },
+	query: { where?: Where | undefined; groupBy?: string | undefined },
+	grouping: boolean,
+): boolean =>
+	isSameWhere(filter.where, query.where) &&
+	(!grouping || (filter.groupBy ?? "") === (query.groupBy ?? ""));

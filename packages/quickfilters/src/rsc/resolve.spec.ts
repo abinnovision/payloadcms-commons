@@ -83,6 +83,45 @@ describe("resolveQuickFilters", () => {
 		});
 	});
 
+	const grouped: QuickFilter = {
+		key: "grouped",
+		label: "Grouped",
+		where: open,
+		groupBy: "status",
+	};
+
+	it("carries groupBy on a grouped filter and omits it otherwise", async () => {
+		const { filters: resolved } = await resolveQuickFilters(
+			[grouped, filters[0] as QuickFilter],
+			args(),
+		);
+
+		expect(resolved[0]).toHaveProperty("groupBy", "status");
+		expect(resolved[1]).not.toHaveProperty("groupBy");
+	});
+
+	it("applies the grouping of a deep link", async () => {
+		const { initial } = await resolveQuickFilters(
+			[grouped],
+			args({ quickFilter: "grouped" }),
+		);
+
+		expect(initial).toEqual({ where: open, groupBy: "status", strip: true });
+	});
+
+	it("applies the grouping of the default only when the URL has no where", async () => {
+		const groupedDefault = [{ ...grouped, default: true }];
+		const unfiltered = await resolveQuickFilters(groupedDefault, args());
+		const filtered = await resolveQuickFilters(
+			groupedDefault,
+			args({ "where[a][equals]": "1" }),
+		);
+
+		expect(unfiltered.initial.groupBy).toBe("status");
+		expect(filtered.initial.where).toBeUndefined();
+		expect(filtered.initial.groupBy).toBeUndefined();
+	});
+
 	const withDefault: QuickFilter[] = [
 		{ ...(filters[0] as QuickFilter), default: true },
 		filters[1] as QuickFilter,
