@@ -19,22 +19,20 @@ when a site takes several of them: where they touch, and what stays separate.
 ```bash
 cp .env.example .env
 yarn install
-yarn workspace @internal/example-v3 generate:importmap
+yarn workspace @internal/example-v3 generate
 yarn workspace @internal/example-v3 seed
 yarn workspace @internal/example-v3 dev
 ```
 
-`generate:importmap` is required: three packages contribute admin components
-(viewfinder's form bridge, wayfinder's link-label plugin, mcpx's OAuth consent view),
-and Payload resolves those through the generated import map. Re-run it whenever
-the set of plugins that contribute components changes.
+`generate` writes the import map and `src/payload-types.ts`. Both are gitignored,
+and the turbo tasks (`yarn dev`, `yarn build`, `yarn check`) run `generate` first.
+The import map is required: three packages contribute admin components
+(viewfinder's form bridge, wayfinder's link-label plugin, mcpx's OAuth consent
+view), and Payload resolves those through it. Re-run `generate` after changing
+plugins or the content model.
 
 `seed` fills a fresh database and prints the sign-in it created
 (`editor@example.com` / `password`).
-
-Changing the content model means `yarn generate:types` too, and then `yarn fix`:
-Payload writes `src/payload-types.ts` with its own formatting, which is not this
-repo's.
 
 | Variable         | Required | Purpose                                                            |
 | ---------------- | -------- | ------------------------------------------------------------------ |

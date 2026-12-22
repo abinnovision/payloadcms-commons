@@ -3,7 +3,13 @@
 	"extends": ["//"],
 	"tasks": {
 		"build": {
-			"inputs": ["src/**/*", "next.config.mjs", "tsconfig.json"],
+			"inputs": [
+				"src/**/*",
+				"!src/payload-types.ts",
+				"!src/**/importMap.js",
+				"next.config.mjs",
+				"tsconfig.json"
+			],
 			"outputs": [".next/**", "!.next/cache/**"],
 			"env": [
 				"PAYLOAD_SECRET",
