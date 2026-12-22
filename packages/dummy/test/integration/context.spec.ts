@@ -49,7 +49,7 @@ describe("isDummyWrite", () => {
 
 		// The first run creates, the second updates.
 		await runDummySeeds({ payload, seeds });
-		await runDummySeeds({ payload, seeds });
+		await runDummySeeds({ payload, seeds, force: true });
 		await payload.create({
 			collection: "hooked" as never,
 			data: { slug: "b" },

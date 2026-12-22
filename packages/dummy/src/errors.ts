@@ -4,8 +4,8 @@ import { ValidationError } from "payload";
 const PREFIX = "[payloadcms-dummy]";
 
 /** Throws a message the operator can act on, prefixed so its source is clear. */
-export const fail = (message: string): never => {
-	throw new Error(`${PREFIX} ${message}`);
+export const fail = (message: string, options?: ErrorOptions): never => {
+	throw new Error(`${PREFIX} ${message}`, options);
 };
 
 /**

@@ -18,6 +18,16 @@ import type {
 export type DummyDocumentId = number | string;
 
 /**
+ * What identifies a document across runs: the value of its natural key field,
+ * or a value per field where `naturalKeys` names several.
+ */
+export type DummyKey =
+	| string
+	| {
+			readonly [field: string]: DummyRef | boolean | number | string | null;
+	  };
+
+/**
  * A document addressed by its natural key rather than its id. Built by
  * {@link dummyRef} or {@link dummyPolyRef} and substituted at write time, so a
  * data file can name a document before it exists.
@@ -26,7 +36,38 @@ export interface DummyRef {
 	/** `"polymorphic"` resolves to `{ relationTo, value }` instead of a bare id. */
 	readonly __dummyRef: "id" | "polymorphic";
 	readonly collection: CollectionSlug;
-	readonly key: string;
+	readonly key: DummyKey;
+}
+
+/** A document or global as the Local API answers it at depth 0. */
+export interface DummyStored {
+	/** Absent for a global. */
+	id?: DummyDocumentId | undefined;
+	createdAt?: string | undefined;
+	updatedAt?: string | undefined;
+	deletedAt?: string | null | undefined;
+	[field: string]: unknown;
+}
+
+/** What the seed knows about one document or global it wrote. */
+export interface DummyRecord {
+	slug: string;
+	/** The natural key as the seed declares it, or the global's slug. */
+	key: string;
+	/** Absent for a global. */
+	id?: DummyDocumentId | undefined;
+	/** Tells a recreated document with a reused id from the original. */
+	createdAt?: string | undefined;
+	/** `updatedAt` after the last write of a seed run. */
+	savedAt?: string | undefined;
+	/** Hash of the stored content, where a save may leave `updatedAt` as it was. */
+	content?: string | undefined;
+	/** Hash of the data, locales and file the seed passed, refs resolved. */
+	input: string;
+	/** Uploads: hash of the file last sent. */
+	file?: string | undefined;
+	/** Hashes of the calls that are not finished, refs by name. */
+	pending?: readonly string[] | undefined;
 }
 
 /**
@@ -84,13 +125,16 @@ export interface DummyLocalizedData<T> {
 }
 
 /**
- * The field that identifies a seeded document across runs, per collection.
+ * The field, or the combination of fields, that identifies a seeded document
+ * across runs, per collection.
  *
  * Only needed where it cannot be derived: a collection with no unique field, or
  * with more than one.
  */
 export type DummyNaturalKeys = {
-	[K in CollectionSlug]?: keyof RequiredDataFromCollectionSlug<K> & string;
+	[K in CollectionSlug]?:
+		| (keyof RequiredDataFromCollectionSlug<K> & string)
+		| readonly (keyof RequiredDataFromCollectionSlug<K> & string)[];
 };
 
 export interface DummyDocOptions<TSlug extends CollectionSlug> {
@@ -136,10 +180,17 @@ export interface DummyGlobalOptions<TSlug extends GlobalSlug> {
 		| undefined;
 }
 
-/** What a seed's `run` is handed. Every write goes through it. */
-export interface DummyContext {
+/** One write a seed declares, built by a {@link DummyEntriesContext}. */
+export interface DummyEntry {
+	readonly write: "doc" | "global" | "upload";
+	/** The collection or global, then whatever else the call was given. */
+	readonly args: readonly [slug: string, ...rest: unknown[]];
+}
+
+/** The writes a seed can make, which only differ in what they answer. */
+interface DummyWrites<TDocument, TGlobal> {
 	/**
-	 * Upserts a document by its natural key and answers its id.
+	 * Upserts a document by its natural key.
 	 *
 	 * A ref naming something not yet written is pruned from this write, and the
 	 * whole call is replayed once every seed has run.
@@ -148,7 +199,7 @@ export interface DummyContext {
 		collection: TSlug,
 		data: DummyDocData<TSlug> | DummyLocalizedData<DummyDocData<TSlug>>,
 		options?: DummyDocOptions<TSlug>,
-	) => Promise<DummyDocumentId>;
+	) => TDocument;
 	/**
 	 * Uploads a local file, reusing an existing document for the same basename.
 	 * The basename is the upload's natural key, so `ref(collection, basename)`
@@ -158,32 +209,72 @@ export interface DummyContext {
 		collection: TSlug,
 		filePath: string,
 		data?: DummyData<Partial<RequiredDataFromCollectionSlug<TSlug>>>,
-	) => Promise<DummyDocumentId>;
-	/** Overwrites a global, unless `keepIfSet` says an editor has claimed it. */
+	) => TDocument;
+	/** Writes a global, unless `keepIfSet` says an editor has claimed it. */
 	global: <TSlug extends GlobalSlug>(
 		slug: TSlug,
 		data: DummyGlobalData<TSlug> | DummyLocalizedData<DummyGlobalData<TSlug>>,
 		options?: DummyGlobalOptions<TSlug>,
-	) => Promise<void>;
+	) => TGlobal;
 	/** {@link dummyRef}, so a seed does not have to import it. */
-	ref: (collection: CollectionSlug, key: string) => DummyRef;
+	ref: (collection: CollectionSlug, key: DummyKey) => DummyRef;
 	/** {@link dummyPolyRef}, for a polymorphic relationship or a link node. */
-	polyRef: (collection: CollectionSlug, key: string) => DummyRef;
+	polyRef: (collection: CollectionSlug, key: DummyKey) => DummyRef;
 	/** {@link dummyLocalized}, for data written once per locale. */
 	localized: <T>(build: (t: DummyTranslate) => T) => DummyLocalizedData<T>;
+}
+
+/**
+ * What a seed's `run` is handed. Every write goes through it, and answers the
+ * document's id.
+ */
+export interface DummyContext extends DummyWrites<
+	Promise<DummyDocumentId>,
+	Promise<void>
+> {
+	/**
+	 * The id of the document with a natural key, from this run or the database,
+	 * or undefined where there is none yet.
+	 */
+	lookup: (
+		collection: CollectionSlug,
+		key: DummyKey,
+	) => Promise<DummyDocumentId | undefined>;
 	/** The escape hatch for an operation the writer does not cover. */
 	payload: Payload;
 }
 
 /**
+ * What a seed's `entries` is handed. It takes the same arguments as
+ * {@link DummyContext} but writes nothing: the runner does, with what
+ * `entries` returned.
+ */
+export type DummyEntriesContext = DummyWrites<DummyEntry, DummyEntry>;
+
+/**
  * One unit of seeding. `id` is how other seeds name it and how `--only`
  * selects it; `dependsOn` only orders the run, a ref does not need an edge.
  */
-export interface DummySeed {
+export type DummySeed = {
 	id: string;
 	dependsOn?: readonly string[] | undefined;
-	run: (ctx: DummyContext) => Promise<void>;
-}
+} & (
+	| {
+			/** Writes as it goes, for a seed that needs ids or raw Payload calls. */
+			run: (ctx: DummyContext) => Promise<void>;
+			entries?: undefined;
+	  }
+	| {
+			/**
+			 * Answers what the seed writes, in order. Called before the first write
+			 * of the run, which is what lets `plan` show the outcome.
+			 */
+			entries: (
+				d: DummyEntriesContext,
+			) => Promise<readonly DummyEntry[]> | readonly DummyEntry[];
+			run?: undefined;
+	  }
+);
 
 export interface DummyRunOptions {
 	payload: Payload;
@@ -193,6 +284,31 @@ export interface DummyRunOptions {
 	/** Emptied before the first seed when `fresh`, in reverse dependency order. */
 	resetCollections?: readonly CollectionSlug[] | undefined;
 	fresh?: boolean | undefined;
+	/**
+	 * Writes documents and globals the seed does not own, and sends the files of
+	 * uploads again. A document's keep options still apply. Implied by `fresh`.
+	 */
+	force?: boolean | undefined;
+	/**
+	 * Deletes documents an earlier run wrote that no seed declares any more and
+	 * nobody has saved since. Links from other documents to a deleted one become
+	 * empty.
+	 *
+	 * A `ctx.doc` behind a condition counts as undeclared when the condition is
+	 * false. Refused together with `only`, because the seeds that did not run may
+	 * declare more.
+	 */
+	prune?: boolean | undefined;
+	/**
+	 * Reports what a run would do and writes nothing. Covers seeds with
+	 * `entries`; one with `run` is named in a warning, and undeclared documents
+	 * are then left out, because what it declares is not known. The result
+	 * counts what the run would do.
+	 *
+	 * Decides from the stored state alone. Validation, hooks and the row counts
+	 * of locales show only in a run. Refused together with `fresh`.
+	 */
+	plan?: boolean | undefined;
 	/** Runs only these seeds, without pulling in their dependencies. */
 	only?: readonly string[] | undefined;
 	reporter?: DummyReporter | undefined;
@@ -201,6 +317,8 @@ export interface DummyRunOptions {
 export interface DummyWriteTally {
 	created: number;
 	updated: number;
+	/** Already in line with the seed, so nothing was written. */
+	unchanged: number;
 	skipped: number;
 	deleted: number;
 }

@@ -1,11 +1,9 @@
 # Recipes
 
-Each of these is a real case from this package's test suite or from `apps/example-v3`.
-
 ## Two collections that reference each other
 
-A menu links to pages, and every page renders the menu. `dependsOn` cannot express that, and does
-not need to: the reference pointing forward is written on the replay pass.
+An author has a featured book, and every book has an author. The reference that points forward is
+written on the [replay pass](./concepts.md#the-replay-pass):
 
 ```ts
 defineDummySeed({
@@ -30,11 +28,8 @@ defineDummySeed({
 });
 ```
 
-`authors` is written first without `featuredBook`, `books` resolves its own reference
-immediately, and the replay completes the author. Both documents end up linked.
-
-Keep the `dependsOn` edge in one direction anyway. It is what decides which of the two gets
-replayed, and without it the order is just declaration order.
+`authors` is written first without `featuredBook`, and the replay completes it. `dependsOn` in one
+direction decides which of the two is replayed. Without it, declaration order does.
 
 ## Circular required references
 
@@ -77,13 +72,13 @@ defineDummySeed({
 });
 ```
 
-`keepIfExists` creates the placeholder on the first run and skips it on every later one, so a
-re-run never empties the header the last unit wrote. A skipped document counts as `skipped` and
-is not replayed. One that is created with refs pointing forward is still completed by the replay.
+`keepIfExists` creates the placeholder on the first run and skips it on later ones, so a second run
+does not empty the header the last unit wrote.
 
 ## A reference inside a blocks field
 
-The walk is structural, so nothing special is needed:
+A reference works in a block as it does anywhere else. A link field stores
+`{ relationTo, value }`, so it takes `polyRef`:
 
 ```ts
 await ctx.doc("pages", {
@@ -108,15 +103,13 @@ await ctx.doc("pages", {
 });
 ```
 
-`polyRef` rather than `ref`, because a link field stores `{ relationTo, value }`.
-
-If that reference points forward, the enclosing block is dropped from the first write and
-restored by the replay. The rest of `layout` is written as normal.
+If that reference points forward, the first write leaves out the enclosing block and the replay adds
+it. The rest of `layout` is written at once.
 
 ## A reference inside a Lexical state
 
-The `./lexical` entry builds an editor state from small helpers, so a seed does not spell out
-`version`, `format` or `indent` on every node:
+The `./lexical` entrypoint builds an editor state without spelling out `version`, `format` or
+`indent` on every node:
 
 ```ts
 import * as rt from "@abinnovision/payloadcms-dummy/lexical";
@@ -143,10 +136,8 @@ await ctx.doc("pages", {
 });
 ```
 
-`link` and `upload` take either `ctx.ref` or `ctx.polyRef` and store the shape each node needs: a
-link to a document becomes `fields: { linkType: "internal", doc: { relationTo, value } }`, an
-upload becomes `{ relationTo, value }`. A string passed to `link` is a custom URL. Refs inside
-`block` fields are resolved like refs in any other field.
+`link` and `upload` take either `ctx.ref` or `ctx.polyRef` and store the shape the node needs. A
+string passed to `link` is a custom URL.
 
 `br()` and `tab()` are the line break and tab nodes. `align("center", rt.h("h1", "Title"))` sets
 the alignment on any element node.
@@ -163,13 +154,10 @@ const buttonLink = rt.createLink((to) => ({
 }));
 ```
 
-Wherever a builder takes content it also accepts a plain node object, so a quote, a horizontal
-rule or any custom node goes in as written. The result of `richText` is assignable to the
-generated rich text field type without a cast.
+Builders also accept a plain node object as content, for a quote, a horizontal rule or a custom
+node. The result of `richText` needs no cast to the generated field type.
 
-A rich text state is treated as one value: if any reference inside it is unresolved, the whole
-field waits for the replay rather than being written with a link node missing. A paragraph never
-loses its visible text.
+If any reference in the state points forward, the whole field waits for the replay.
 
 ## Uploads from a directory
 
@@ -189,34 +177,33 @@ defineDummySeed({
 });
 ```
 
-The basename is the natural key, so a later unit addresses the upload with
-`ctx.ref("media", "hero.png")` and the second run updates the metadata without re-uploading the
-bytes.
+The basename is the natural key, so another unit refers to the upload with
+`ctx.ref("media", "hero.png")`. A changed file is sent again to the same document, and a changed
+`alt` updates the metadata only.
 
-If the collection rewrites filenames in a hook, the basename no longer matches what is stored.
-Add an indexed text field holding the original name and set `naturalKeys: { media: "name" }`.
+On Payload 4, and where a hook renames files, give the collection
+[a key of its own](./limitations.md#known-gaps).
 
-Resolve the directory from `import.meta.dirname`, not from `process.cwd()`, so the assets travel
-with the seed and `yarn seed` works from anywhere.
+`import.meta.dirname` makes `yarn seed` work from any directory, which `process.cwd()` does not.
 
 ## A document or global an editor is allowed to own
 
 ```ts
 await ctx.global(
   "site-settings",
-  { title: "Example", tagline: "Placeholder copy" },
+  { title: "Example" },
   { keepIfSet: "tagline" },
 );
 ```
 
-Once `tagline` carries a value the seed stops writing the global at all, so prose somebody
-actually wrote survives every later run. The run reports it as skipped.
+An edited global is [already kept](./concepts.md#what-the-seed-owns). With `keepIfSet`, the seed
+stops writing it once `tagline` has a value, also under `--force`. Only `--fresh` ignores that.
 
 `ctx.doc` takes the same option. A document that does not exist yet is always written.
 
 ## A localized site
 
-Build the data once and pick each localized value with `t`:
+Pick each localized value with `t`:
 
 ```ts
 import { dummyLocalized } from "@abinnovision/payloadcms-dummy";
@@ -233,16 +220,12 @@ await ctx.doc(
 );
 ```
 
-The builder runs once per locale in `localization.localeCodes`. The default locale's result is
-written first, every other locale's result is written over it. `t` answers the value for the
-locale being built and falls back to the default locale's, so a value only one locale overrides
-needs only that entry. `ctx.localized` is the same function, and `ctx.global` accepts the result
-too.
+The builder runs once per configured locale, and the default locale is written first. `t` falls back
+to the default locale's value, so name only the ones that differ. `ctx.localized` is the same
+function, and `ctx.global` accepts the result too. The write is refused if the Payload config has
+localization disabled, or if `locales` is passed as well.
 
-Because every locale comes from the same structure, arrays line up by construction. It fails if
-the Payload config has localization disabled, or if `locales` is passed as well.
-
-The lower-level form names the overrides directly:
+Or name the overrides directly:
 
 ```ts
 await ctx.doc(
@@ -252,8 +235,8 @@ await ctx.doc(
 );
 ```
 
-For an array whose rows carry a localized field, give both locales the same rows in the same
-order and let the writer graft the ids:
+For an array whose rows have a localized field, give both locales the same rows in the same order.
+The writer [matches them by position](./concepts.md#localized-writes-and-shared-rows):
 
 ```ts
 await ctx.global(
@@ -277,12 +260,92 @@ await ctx.global(
 );
 ```
 
-Without the grafted ids the German write would replace the rows and take the English patterns
-with them. That is the hand-written read-back-and-rewrite pass this replaces.
+## A key made of several fields
+
+A chapter number is only unique within its book:
+
+```ts
+await runDummySeeds({
+  payload,
+  seeds,
+  naturalKeys: { chapters: ["book", "number"] },
+});
+```
+
+A reference then names a value per field, and a part can itself be a reference:
+
+```ts
+defineDummySeed({
+  id: "chapters",
+  dependsOn: ["books"],
+  run: async (ctx) => {
+    await ctx.doc("chapters", {
+      book: ctx.ref("books", "Notes"),
+      number: 1,
+      title: "Beginnings",
+    });
+    await ctx.doc("authors", {
+      name: "Ada",
+      favouriteChapter: ctx.ref("chapters", {
+        book: ctx.ref("books", "Notes"),
+        number: 1,
+      }),
+    });
+  },
+});
+```
+
+The target of a reference inside a key has to exist already, hence the `dependsOn`. The data has to
+carry every key field, with `null` for an empty one. An upload takes one field only.
+
+## Relative dates
+
+A date computed from the current time changes on every run, so the document is written every time.
+Counted from the start of the day, it changes once a day:
+
+```ts
+const today = new Date();
+today.setUTCHours(0, 0, 0, 0);
+
+const daysFromToday = (days: number): string =>
+  new Date(today.getTime() + days * 86_400_000).toISOString();
+
+await ctx.doc("posts", {
+  title: "Next week",
+  publishedAt: daysFromToday(7),
+});
+```
+
+## A unit as entries
+
+```ts
+const tags = ["news", "guides", "releases"];
+
+defineDummySeed({
+  id: "tags",
+  entries: (d) => tags.map((name) => d.doc("tags", { name })),
+});
+```
+
+`--plan` can preview a unit with `entries`. Use `run` where a unit needs an id back, reads with
+`ctx.lookup`, or calls `ctx.payload`.
+
+## Checking a change with `--plan`
+
+```sh
+yarn seed --plan
+```
+
+It writes nothing. It prints a line for each document a run would create, write, keep or delete, a
+line for each undeclared one, and a tally with the number of unchanged ones. Add `--force` or
+`--prune` to see what those would do.
+
+`run` units are not executed. A warning names them, and undeclared documents are then not reported.
+A reference that only a `run` unit could satisfy is a warning too.
+
+Validation errors, hooks and mismatched locale rows show only in a real run.
 
 ## A seed set that differs per environment
-
-`seeds` is an array, so compose it:
 
 ```ts
 const base = [usersSeed, sectionsSeed, articlesSeed];
@@ -291,5 +354,5 @@ export const seeds =
   process.env.SEED_DEMO === "1" ? [...base, ...demoSeeds] : base;
 ```
 
-Prefer this to a flag inside a unit's `run`. A unit that writes different content depending on
-the environment is a unit whose `--only` behaviour nobody can predict.
+Do not use `--prune` with a smaller set than the database was seeded with. It deletes the documents
+of the units left out.

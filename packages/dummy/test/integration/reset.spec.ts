@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootPayload, storedState } from "./helpers/payload.js";
+import {
+	bootPayload,
+	findAll,
+	recorder,
+	storedState,
+} from "./helpers/payload.js";
 import { defineDummySeed } from "../../src/define-seed.js";
 import { runDummySeeds } from "../../src/run.js";
+import { content } from "../builders/seeds.js";
 
 import type { Payload } from "payload";
 
@@ -98,6 +104,48 @@ describe("fresh runs", () => {
 		});
 
 		expect(result.writes.get("pages")).toMatchObject({ deleted: before });
+	});
+
+	it("names how many documents could not be deleted and keeps their records", async () => {
+		const shelfSeeds = (...names: string[]) =>
+			content(async (ctx) => {
+				for (const name of names) {
+					// eslint-disable-next-line no-await-in-loop -- one write at a time
+					await ctx.doc("shelves", { name });
+				}
+			});
+		const { reporter, undeclared, warnings } = recorder();
+
+		await runDummySeeds({
+			payload,
+			seeds: shelfSeeds("Fixed left", "Fixed right", "Movable"),
+		});
+
+		const result = await runDummySeeds({
+			payload,
+			seeds: shelfSeeds(),
+			fresh: true,
+			resetCollections: ["shelves"],
+			reporter,
+		});
+
+		expect(
+			(await findAll(payload, "shelves")).map((it) => it["name"]).sort(),
+		).toEqual(["Fixed left", "Fixed right"]);
+		expect(result.writes.get("shelves")).toMatchObject({ deleted: 1 });
+		expect(warnings).toEqual([
+			expect.stringMatching(
+				/"shelves".*could not be deleted: 2\..*fixed to the wall/,
+			),
+		]);
+		/* Without their records nothing would tell that the seed wrote them. */
+		expect(undeclared).toEqual(
+			expect.arrayContaining([
+				{ slug: "shelves", key: "Fixed left" },
+				{ slug: "shelves", key: "Fixed right" },
+			]),
+		);
+		expect(undeclared).not.toContainEqual({ slug: "shelves", key: "Movable" });
 	});
 
 	it("clears a trashed document too", async () => {

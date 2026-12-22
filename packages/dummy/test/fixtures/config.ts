@@ -10,8 +10,10 @@ import {
 	media,
 	pages,
 	posts,
+	shelves,
 	snippets,
 	tags,
+	untimed,
 	users,
 } from "./collections.js";
 import { banner, menus, routes, siteSettings } from "./globals.js";
@@ -19,6 +21,7 @@ import { banner, menus, routes, siteSettings } from "./globals.js";
 import type {
 	CollectionConfig,
 	DatabaseAdapterObj,
+	GlobalConfig,
 	SanitizedConfig,
 } from "payload";
 
@@ -28,12 +31,13 @@ import type {
  * `sqliteAdapter` only connects in `init`, so this is safe for a unit spec that
  * never calls `getPayload`.
  *
- * @param overrides Extra collections, or a different adapter.
+ * @param overrides Extra collections and globals, or a different adapter.
  */
 export const buildFixtureConfig = (
 	overrides: {
 		collections?: CollectionConfig[];
 		db?: DatabaseAdapterObj;
+		globals?: GlobalConfig[];
 	} = {},
 ): Promise<SanitizedConfig> =>
 	buildConfig({
@@ -52,9 +56,17 @@ export const buildFixtureConfig = (
 			books,
 			ambiguous,
 			keyless,
+			untimed,
+			shelves,
 			...(overrides.collections ?? []),
 		],
-		globals: [siteSettings, banner, routes, menus],
+		globals: [
+			siteSettings,
+			banner,
+			routes,
+			menus,
+			...(overrides.globals ?? []),
+		],
 		typescript: { autoGenerate: false },
 		graphQL: { disable: true },
 	});

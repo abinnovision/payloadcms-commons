@@ -9,7 +9,7 @@ import type { Payload } from "payload";
 
 export interface DummyCliOptions extends Omit<
 	DummyRunOptions,
-	"fresh" | "only" | "payload" | "reporter"
+	"force" | "fresh" | "only" | "payload" | "plan" | "prune" | "reporter"
 > {
 	/**
 	 * A thunk rather than an instance, so `--help` does not connect to a
@@ -24,9 +24,21 @@ export interface DummyCliOptions extends Omit<
 
 const USAGE = `Usage: payload run <seed script> [options]
 
-  --fresh            Delete the reset collections before seeding.
+  --force            Write every declared document, also one the seed does not
+                     own or that is unchanged, and send the files of uploads
+                     again. Keep options still apply.
+  --fresh            Delete the reset collections before seeding. Implies --force.
+  --prune            Delete documents an earlier run wrote that no seed declares
+                     any more, unless somebody saved them since. A document
+                     behind a condition that is false now counts as undeclared,
+                     and links from other documents to a deleted one become
+                     empty. Not available with --only.
+  --plan             Show what a run would do and write nothing. Combines with
+                     --force and --prune, not with --fresh. Seeds with run
+                     instead of entries are not planned.
   --only <id>        Run only this seed. Repeatable.
-  --quiet            Print the tally and warnings only.
+  --quiet            Print the tally, the warnings, what was kept and the lines
+                     of a plan only.
   --help             Print this and exit.`;
 
 /**
@@ -50,7 +62,10 @@ export const runDummyCli = async (
 	};
 
 	let flags: {
+		force?: boolean | undefined;
 		fresh?: boolean | undefined;
+		prune?: boolean | undefined;
+		plan?: boolean | undefined;
 		only?: string[] | undefined;
 		quiet?: boolean | undefined;
 		help?: boolean | undefined;
@@ -60,7 +75,10 @@ export const runDummyCli = async (
 		({ values: flags } = parseArgs({
 			args: [...(options.argv ?? process.argv.slice(2))],
 			options: {
+				force: { type: "boolean", default: false },
 				fresh: { type: "boolean", default: false },
+				prune: { type: "boolean", default: false },
+				plan: { type: "boolean", default: false },
 				only: { type: "string", multiple: true },
 				quiet: { type: "boolean", default: false },
 				help: { type: "boolean", default: false },
@@ -83,13 +101,17 @@ export const runDummyCli = async (
 		return 0;
 	}
 
-	const payload = await options.payload();
+	let payload: Payload | undefined;
 
 	try {
+		payload = await options.payload();
 		await runDummySeeds({
 			...options,
 			payload,
+			force: flags.force ?? false,
 			fresh: flags.fresh ?? false,
+			prune: flags.prune ?? false,
+			plan: flags.plan ?? false,
 			...(flags.only === undefined ? {} : { only: flags.only }),
 			reporter:
 				options.reporter ??
@@ -111,7 +133,7 @@ export const runDummyCli = async (
 			cause = cause.cause;
 		}
 
-		if (/ECONNREFUSED|ETIMEDOUT|ServerSelection|ENOENT/i.test(String(error))) {
+		if (/ECONNREFUSED|ETIMEDOUT|ServerSelection/i.test(String(error))) {
 			write("[payloadcms-dummy]   is the database reachable?");
 		}
 
@@ -119,6 +141,6 @@ export const runDummyCli = async (
 
 		return 1;
 	} finally {
-		await payload.destroy();
+		await payload?.destroy();
 	}
 };

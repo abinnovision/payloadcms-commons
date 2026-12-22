@@ -5,7 +5,16 @@ import { getPayload } from "payload";
 
 import { buildFixtureConfig } from "../../fixtures/config.js";
 
-import type { CollectionConfig, Payload, SanitizedConfig } from "payload";
+import type {
+	CollectionConfig,
+	DatabaseAdapterObj,
+	GlobalConfig,
+	Payload,
+	SanitizedConfig,
+	Where,
+} from "payload";
+
+type StoredFields = Record<string, unknown> & { id: number | string };
 
 /**
  * A valid one-pixel PNG.
@@ -19,15 +28,23 @@ export const PIXEL =
 
 const scratch: string[] = [];
 
-/** Writes {@link PIXEL} to a throwaway directory and answers its path. */
-export const writePixelFile = (name = "pixel.png"): string => {
+/**
+ * Writes {@link PIXEL} to a throwaway directory and answers its path.
+ *
+ * @param name The file's basename.
+ * @param trailer Appended after the image, for the same picture in other bytes.
+ */
+export const writePixelFile = (name = "pixel.png", trailer = ""): string => {
 	const dir = mkdtempSync(path.join(tmpdir(), "payloadcms-dummy-"));
 
 	scratch.push(dir);
 
 	const file = path.join(dir, name);
 
-	writeFileSync(file, Buffer.from(PIXEL, "base64"));
+	writeFileSync(
+		file,
+		Buffer.concat([Buffer.from(PIXEL, "base64"), Buffer.from(trailer)]),
+	);
 
 	return file;
 };
@@ -45,21 +62,24 @@ export interface Booted {
 }
 
 /**
- * Boots Payload on an in-memory database.
+ * Boots Payload on an in-memory database, unless the spec brings its own.
  *
  * `getPayload` caches by `key`, so a spec that boots a different config must
  * pass its own or it silently reuses another spec's instance.
  *
- * @param args A cache key, and any extra collections the spec needs.
+ * @param args A cache key, and what the spec needs besides the fixture config.
  */
-export const bootPayload = async (args: {
+export const bootPayload = async ({
+	key,
+	...overrides
+}: {
 	key: string;
 	collections?: CollectionConfig[];
+	db?: DatabaseAdapterObj;
+	globals?: GlobalConfig[];
 }): Promise<Booted> => {
-	const config = await buildFixtureConfig(
-		args.collections === undefined ? {} : { collections: args.collections },
-	);
-	const payload = await getPayload({ config, key: args.key });
+	const config = await buildFixtureConfig(overrides);
+	const payload = await getPayload({ config, key });
 
 	return { config, payload };
 };
@@ -120,20 +140,78 @@ export const storedState = async (
 export const recorder = (): {
 	reporter: {
 		wrote: (event: unknown) => void;
+		undeclared: (event: unknown) => void;
 		warned: (event: unknown) => void;
 	};
 	events: unknown[];
+	undeclared: unknown[];
 	warnings: string[];
 } => {
 	const events: unknown[] = [];
+	const undeclared: unknown[] = [];
 	const warnings: string[] = [];
 
 	return {
 		reporter: {
 			wrote: (event) => events.push(event),
+			undeclared: (event) => undeclared.push(event),
 			warned: (event) => warnings.push((event as { message: string }).message),
 		},
 		events,
+		undeclared,
 		warnings,
 	};
+};
+
+/** The documents matching a query, live or trashed, as Payload stores them. */
+export const findAll = async (
+	payload: Payload,
+	collection: string,
+	where: Where = {},
+	locale = "en",
+): Promise<StoredFields[]> => {
+	const found = await payload.find({
+		collection,
+		where,
+		locale,
+		depth: 0,
+		pagination: false,
+		trash: true,
+		overrideAccess: true,
+	});
+
+	return found.docs;
+};
+
+/** The first of {@link findAll}, for a query that must match one document. */
+export const findOne = async (
+	...args: Parameters<typeof findAll>
+): Promise<StoredFields> => {
+	const [first] = await findAll(...args);
+
+	if (first === undefined) {
+		throw new Error(
+			`nothing in "${args[1]}" matches ${JSON.stringify(args[2])}`,
+		);
+	}
+
+	return first;
+};
+
+/** Saves a document the way a person does in the admin panel. */
+export const edit = async (
+	payload: Payload,
+	collection: string,
+	id: number | string,
+	data: Record<string, unknown>,
+	args: { draft?: boolean; locale?: string } = {},
+): Promise<void> => {
+	await payload.update({
+		collection,
+		id,
+		data,
+		depth: 0,
+		overrideAccess: true,
+		...args,
+	});
 };

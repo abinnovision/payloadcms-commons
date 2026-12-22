@@ -1,28 +1,69 @@
+import { identityOf } from "./ledger.js";
 import { describeRef } from "./ref.js";
+import { applyRefs, collectRefs } from "./resolve.js";
 
-import type { DummyDocumentId, DummyRef } from "./types.js";
+import type {
+	DummyDocumentId,
+	DummyKey,
+	DummyRecord,
+	DummyRef,
+	DummyStored,
+} from "./types.js";
 import type { CollectionSlug, Payload, Where } from "payload";
 
-/** Resolves a natural key to a document id, from the run or the database. */
+/** Resolves a natural key to a document, from the run or the database. */
 export interface DummyIndexStore {
-	/** Remembers that a write landed, so a later ref resolves without a query. */
+	/** Remembers the document of a call, so a later ref needs no query. */
 	record: (
 		collection: CollectionSlug,
 		key: string,
 		id: DummyDocumentId,
+		createdAt?: string,
 	) => void;
+	/**
+	 * Tells that a plan would write a stored document. A run gives it back the
+	 * key its seed declares, so the key it has in the database finds it no more.
+	 */
+	supersede: (collection: string, stored: DummyStored) => void;
+	/** The stored document a natural key names, a trashed one included. */
+	locate: (
+		collection: CollectionSlug,
+		key: unknown,
+	) => Promise<DummyStored | undefined>;
 	/** Looks up the keys a walk is about to need. */
 	warm: (refs: readonly DummyRef[]) => Promise<void>;
 	/** The id for a ref, if known. Synchronous, so a walk can stay structural. */
 	get: (ref: DummyRef) => DummyDocumentId | undefined;
-	/** What this run wrote to a collection, for an unresolved-ref message. */
+	/** The same with the target's `createdAt`, which a reused id does not share. */
+	target: (ref: DummyRef) => unknown;
+	/** Whether a call, a ref or a lookup of this run found a record's document. */
+	located: (record: DummyRecord) => boolean;
+	/** The keys this run's calls named, for an unresolved-ref message. */
 	keysIn: (collection: CollectionSlug) => readonly string[];
-	/** Whether this run wrote anything to a collection at all. */
+	/** Whether a call of this run named a document of the collection. */
 	touched: (collection: CollectionSlug) => boolean;
 }
 
-const cacheKey = (collection: string, key: string): string =>
-	`${collection}:${key}`;
+const PLANNED = "planned:";
+
+/** Stands in for the id of a document a plan would create. */
+export const plannedId = (key: string): DummyDocumentId => `${PLANNED}${key}`;
+
+export interface IndexStoreDeps {
+	payload: Payload;
+	/** Answers the query that finds a document by its natural key. */
+	keyWhere: (collection: CollectionSlug, key: unknown) => Where;
+	/** A natural key as one string that does not depend on ids. */
+	identify: (collection: CollectionSlug, key: unknown) => string;
+	/** Whether Payload picks the key itself, as it does an upload's filename. */
+	renames: (collection: CollectionSlug) => boolean;
+	/** The record an earlier run left for a key. */
+	recorded: (
+		collection: CollectionSlug,
+		key: string,
+	) => DummyRecord | undefined;
+	records: () => readonly DummyRecord[];
+}
 
 /**
  * Creates the natural-key index for one run.
@@ -30,19 +71,36 @@ const cacheKey = (collection: string, key: string): string =>
  * `warm` falls back to the database so a run with `--only`, or a re-run without
  * `--fresh`, resolves against what an earlier run wrote. Only positive lookups
  * are cached: a key missing now may be written by a later seed.
- *
- * @param payload The initialised Payload instance.
- * @param keyWhere Answers the query that finds a document by its natural key.
  */
-export const createIndexStore = (
-	payload: Payload,
-	keyWhere: (collection: CollectionSlug, key: string) => Where,
-): DummyIndexStore => {
-	const ids = new Map<string, DummyDocumentId>();
+export const createIndexStore = (deps: IndexStoreDeps): DummyIndexStore => {
+	const { payload, identify } = deps;
+	const found = new Map<
+		string,
+		{ id: DummyDocumentId; createdAt: string | undefined }
+	>();
+	const seen = new Set<string>();
+	const superseded = new Set<string>();
 	const written = new Map<string, Set<string>>();
 
-	const record: DummyIndexStore["record"] = (collection, key, id) => {
-		ids.set(cacheKey(collection, key), id);
+	const slotOf = (ref: { collection: string; key: DummyKey }): string =>
+		`${ref.collection}:${identify(ref.collection, ref.key)}`;
+
+	const remember = (
+		collection: string,
+		key: string,
+		target: { id: DummyDocumentId; createdAt: string | undefined },
+	): void => {
+		found.set(`${collection}:${key}`, target);
+		seen.add(identityOf(collection, target));
+	};
+
+	const record: DummyIndexStore["record"] = (
+		collection,
+		key,
+		id,
+		createdAt,
+	) => {
+		remember(collection, key, { id, createdAt });
 
 		const keys = written.get(collection) ?? new Set<string>();
 
@@ -50,42 +108,128 @@ export const createIndexStore = (
 		written.set(collection, keys);
 	};
 
-	const get: DummyIndexStore["get"] = (ref) =>
-		ids.get(cacheKey(ref.collection, ref.key));
+	const get: DummyIndexStore["get"] = (ref) => found.get(slotOf(ref))?.id;
 
-	const warm: DummyIndexStore["warm"] = async (refs) => {
-		const missing = new Map<string, DummyRef>();
+	const query = async (
+		collection: CollectionSlug,
+		where: Where,
+	): Promise<DummyStored[]> => {
+		const { docs } = await payload.find({
+			collection,
+			where,
+			depth: 0,
+			pagination: false,
+			trash: true,
+			overrideAccess: true,
+		});
 
-		for (const ref of refs) {
-			const slot = cacheKey(ref.collection, ref.key);
+		return docs;
+	};
 
-			if (!ids.has(slot)) {
-				missing.set(slot, ref);
+	const findByKey = async (
+		collection: CollectionSlug,
+		key: unknown,
+		recorded: DummyRecord | undefined,
+	): Promise<DummyStored | undefined> => {
+		/* No query can name a document a plan would create, and none refers to it. */
+		const { value, unresolved } = applyRefs(key, (ref) => {
+			const id = get(ref);
+
+			return String(id).startsWith(PLANNED) ? undefined : id;
+		});
+
+		if (unresolved.length > 0) {
+			return undefined;
+		}
+
+		const taken = new Set(superseded);
+
+		/* A name Payload picked for one upload may be the key of another. */
+		if (deps.renames(collection)) {
+			for (const it of deps.records()) {
+				if (it.slug === collection && it.key !== recorded?.key) {
+					taken.add(identityOf(collection, it));
+				}
 			}
 		}
 
-		for (const ref of missing.values()) {
-			// eslint-disable-next-line no-await-in-loop -- one lookup per unknown key, and the set is small
-			const found = await payload.find({
-				collection: ref.collection,
-				where: keyWhere(ref.collection, ref.key),
-				limit: 1,
-				depth: 0,
-				pagination: false,
-				overrideAccess: true,
-			});
-			const id = found.docs.at(0)?.id;
+		const ownIdentity = recorded && identityOf(collection, recorded);
+		/* Live before trashed, then the seed's own before a copy of it. */
+		const rank = (it: DummyStored): number =>
+			(it.deletedAt ? 2 : 0) +
+			(identityOf(collection, it) === ownIdentity ? 0 : 1);
+		const found = await query(collection, deps.keyWhere(collection, value));
 
-			if (id !== undefined) {
-				ids.set(cacheKey(ref.collection, ref.key), id);
+		return found
+			.filter((it) => !taken.has(identityOf(collection, it)))
+			.sort((a, b) => rank(a) - rank(b))[0];
+	};
+
+	/*
+	 * Finds the document a record names, whatever its key is now. Without
+	 * `createdAt`, its id may have been given to somebody else's document.
+	 */
+	const findRecorded = async (
+		record: DummyRecord | undefined,
+	): Promise<DummyStored | undefined> => {
+		if (record?.createdAt === undefined) {
+			return undefined;
+		}
+
+		const [found] = await query(record.slug, { id: { equals: record.id } });
+
+		return found?.createdAt === record.createdAt ? found : undefined;
+	};
+
+	const locate: DummyIndexStore["locate"] = async (collection, key) => {
+		const name = identify(collection, key);
+		const recorded = deps.recorded(collection, name);
+
+		await warm(collectRefs(key));
+
+		const own = deps.renames(collection)
+			? await findRecorded(recorded)
+			: undefined;
+		/*
+		 * A person may have changed the key field or replaced the file. The record
+		 * still names the document, so it is neither written a second time nor lost
+		 * to the refs that point at it.
+		 */
+		const stored =
+			own && !own.deletedAt
+				? own
+				: ((await findByKey(collection, key, recorded)) ??
+					(await findRecorded(recorded)));
+
+		if (stored?.id !== undefined) {
+			remember(collection, name, {
+				id: stored.id,
+				createdAt: stored.createdAt,
+			});
+		}
+
+		return stored;
+	};
+
+	const warm: DummyIndexStore["warm"] = async (refs) => {
+		for (const [slot, ref] of new Map(refs.map((it) => [slotOf(it), it]))) {
+			if (!found.has(slot)) {
+				// eslint-disable-next-line no-await-in-loop -- one lookup per unknown key, and the set is small
+				await locate(ref.collection, ref.key);
 			}
 		}
 	};
 
 	return {
 		record,
+		supersede: (collection, stored) => {
+			superseded.add(identityOf(collection, stored));
+		},
+		locate,
 		warm,
 		get,
+		target: (ref) => found.get(slotOf(ref)),
+		located: (it) => seen.has(identityOf(it.slug, it)),
 		keysIn: (collection) => [...(written.get(collection) ?? [])],
 		touched: (collection) => written.has(collection),
 	};

@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import { dummyPolyRef, dummyRef } from "./ref.js";
 import { applyRefs, collectRefs } from "./resolve.js";
 
+import type { DummyRef } from "./types.js";
+
 /* Resolves anything in the map and leaves everything else pointing forward. */
 const resolver =
 	(known: Record<string, string>) =>
-	(ref: { collection: string; key: string }): string | undefined =>
-		known[`${ref.collection}:${ref.key}`];
+	({ collection, key }: DummyRef): string | undefined =>
+		typeof key === "string" ? known[`${collection}:${key}`] : undefined;
 
 const KNOWN = resolver({ "authors:ada": "a1", "pages:/": "p1" });
 const NONE = resolver({});
@@ -40,11 +42,11 @@ describe("collectRefs", () => {
 			layout: [{ blockType: "card", link: dummyRef("pages", "/") }],
 		});
 
-		expect(found.map((ref) => `${ref.collection}:${ref.key}`)).toEqual([
-			"authors:ada",
-			"tags:x",
-			"tags:y",
-			"pages:/",
+		expect(found).toEqual([
+			dummyRef("authors", "ada"),
+			dummyRef("tags", "x"),
+			dummyRef("tags", "y"),
+			dummyRef("pages", "/"),
 		]);
 	});
 

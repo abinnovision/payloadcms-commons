@@ -117,3 +117,41 @@ export const keyless: CollectionConfig = {
 	slug: "keyless",
 	fields: [{ name: "note", type: "text" }],
 };
+
+/**
+ * Nothing tells when a document of this collection was saved. Payload 4 has
+ * versions on unless they are turned off, and refuses them without timestamps.
+ */
+export const untimed: CollectionConfig = {
+	slug: "untimed",
+	timestamps: false,
+	versions: false,
+	fields: [
+		{ name: "name", type: "text", required: true, unique: true, index: true },
+		{ name: "note", type: "text" },
+	],
+};
+
+/** Refuses to be deleted while its name says so. */
+export const shelves: CollectionConfig = {
+	slug: "shelves",
+	fields: [
+		{ name: "name", type: "text", required: true, unique: true, index: true },
+	],
+	hooks: {
+		beforeDelete: [
+			async ({ id, req }) => {
+				const shelf = await req.payload.findByID({
+					collection: "shelves",
+					id,
+					overrideAccess: true,
+					req,
+				});
+
+				if (String(shelf["name"]).startsWith("Fixed")) {
+					throw new Error("the shelf is fixed to the wall");
+				}
+			},
+		],
+	},
+};

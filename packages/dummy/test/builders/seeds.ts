@@ -1,6 +1,25 @@
 import { defineDummySeed } from "../../src/define-seed.js";
 
-import type { DummySeed } from "../../src/types.js";
+import type {
+	DummyContext,
+	DummyEntriesContext,
+	DummyEntry,
+	DummySeed,
+} from "../../src/types.js";
+
+/** A run's only seed, for a spec about what one unit writes. */
+export const content = (
+	run: (ctx: DummyContext) => Promise<void>,
+	id = "content",
+): readonly DummySeed[] => [defineDummySeed({ id, run })];
+
+/** The same for a seed that declares its writes. */
+export const entries = (
+	declare: (
+		d: DummyEntriesContext,
+	) => Promise<readonly DummyEntry[]> | readonly DummyEntry[],
+	id = "content",
+): readonly DummySeed[] => [defineDummySeed({ id, entries: declare })];
 
 /** A seed that records the order it ran in, without writing anything. */
 export const tracer = (

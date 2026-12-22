@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { normalizeOptions } from "./options.js";
+import { dummyRef } from "./ref.js";
 import { buildFixtureConfig } from "../test/fixtures/config.js";
 
-import type { DummyRunOptions } from "./types.js";
+import type { DummyRunOptions, DummySeed } from "./types.js";
 import type { Payload, SanitizedConfig } from "payload";
 
 /*
@@ -35,16 +36,8 @@ describe("normalizeOptions", () => {
 		expect((await normalize()).keyFor("users")).toBe("email");
 	});
 
-	it("answers undefined for a keyless collection when the key is optional", async () => {
-		expect((await normalize()).optionalKeyFor("keyless")).toBeUndefined();
-	});
-
-	it("still refuses an ambiguous collection when the key is optional", async () => {
-		const options = await normalize();
-
-		expect(() => options.optionalKeyFor("ambiguous")).toThrow(
-			/more than one unique field/,
-		);
+	it("identifies an upload without a unique field by its filename", async () => {
+		expect((await normalize()).keyFor("media")).toBe("filename");
 	});
 
 	it("prefers an override to the derived key", async () => {
@@ -65,6 +58,14 @@ describe("normalizeOptions", () => {
 		const options = await normalize();
 
 		expect(() => options.keyFor("keyless")).toThrow(/has no unique field/);
+	});
+
+	it("refuses an empty list in naturalKeys, which would match any document", async () => {
+		const options = await normalize({ naturalKeys: { pages: [] } });
+
+		expect(() => options.keyFor("pages")).toThrow(
+			/naturalKeys names no field for "pages"/,
+		);
 	});
 
 	it("does not refuse at normalize time, only at first use", async () => {
@@ -127,6 +128,101 @@ describe("normalizeOptions", () => {
 		expect(options([]).keyWhere("media", "alt", "Hero")).toEqual({
 			alt: { equals: "Hero" },
 		});
+	});
+
+	it("queries every field of a combined key, a null one as missing", async () => {
+		const key = ["title", "hero"] as const;
+		const options = await normalize({ naturalKeys: { posts: key } });
+
+		expect(options.keyFor("posts")).toEqual(key);
+		expect(
+			options.keyWhere("posts", key, { title: "Intro", hero: null }),
+		).toEqual({
+			and: [{ title: { equals: "Intro" } }, { hero: { exists: false } }],
+		});
+	});
+
+	it("identifies a combined key by its parts in declared order, refs by key", async () => {
+		const options = await normalize({
+			naturalKeys: { posts: ["title", "hero"] },
+		});
+		const hero = dummyRef("media", "hero.png");
+
+		expect(options.identify("posts", { hero, title: "Intro" })).toBe(
+			'["Intro",["media","hero.png"]]',
+		);
+		expect(options.identify("pages", "/")).toBe("/");
+	});
+
+	it("refuses a key that does not carry exactly the declared fields", async () => {
+		const options = await normalize({
+			naturalKeys: { posts: ["title", "hero"] },
+		});
+
+		expect(() =>
+			options.identify("posts", { title: "Intro", subtitle: "x" }),
+		).toThrow(/made of title, hero\. Missing: hero\. Unknown: subtitle\./);
+		expect(() =>
+			options.identify("posts", { title: "Intro", hero: 1, subtitle: "x" }),
+		).toThrow(/hero\. Unknown: subtitle\./);
+		expect(() => options.identify("posts", "Intro")).toThrow(
+			/Missing: title, hero\./,
+		);
+		expect(() => options.identify("pages", { slug: "/" })).toThrow(
+			/the one field "slug"/,
+		);
+	});
+
+	it("turns force on for a fresh run", async () => {
+		expect((await normalize()).force).toBe(false);
+		expect((await normalize({ force: true })).force).toBe(true);
+		expect((await normalize({ fresh: true })).force).toBe(true);
+	});
+
+	it("refuses to prune while only leaves seeds out", async () => {
+		await expect(normalize({ prune: true, only: ["pages"] })).rejects.toThrow(
+			/prune cannot be combined with only/,
+		);
+		await expect(normalize({ prune: true, only: [] })).resolves.toMatchObject({
+			prune: true,
+		});
+	});
+
+	it("refuses a seed without exactly one of run and entries, naming it", async () => {
+		const run = () => Promise.resolve();
+
+		await expect(
+			normalize({
+				// @ts-expect-error -- the type admits one of the two
+				seeds: [{ id: "both", run, entries: () => [] }],
+			}),
+		).rejects.toThrow(/Seed "both" has both run and entries/);
+		await expect(
+			normalize({
+				// @ts-expect-error -- the type asks for one of the two
+				seeds: [{ id: "none" }],
+			}),
+		).rejects.toThrow(/Seed "none" has neither run nor entries/);
+	});
+
+	it("refuses to plan a fresh run", async () => {
+		await expect(normalize({ plan: true, fresh: true })).rejects.toThrow(
+			/plan cannot be combined with fresh/,
+		);
+	});
+
+	it("leaves seeds with run out of a plan, and out of a plan only", async () => {
+		const seeds: DummySeed[] = [
+			{ id: "written", run: () => Promise.resolve() },
+			{ id: "declared", entries: () => [] },
+		];
+		const planned = await normalize({ seeds, plan: true });
+		const run = await normalize({ seeds });
+
+		expect(planned.seeds.map((it) => it.id)).toEqual(["declared"]);
+		expect(planned).toMatchObject({ unplanned: ["written"], partial: true });
+		expect(run.seeds.map((it) => it.id)).toEqual(["written", "declared"]);
+		expect(run).toMatchObject({ unplanned: [], partial: false });
 	});
 
 	it("defaults fresh, the reset list and the reporter", async () => {

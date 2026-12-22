@@ -1,18 +1,55 @@
+import { rmSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootPayload, recorder } from "./helpers/payload.js";
 import { defineDummySeed } from "../../src/define-seed.js";
 import { runDummySeeds } from "../../src/run.js";
+import { MEDIA_DIR } from "../fixtures/collections.js";
+import {
+	bootPayload,
+	cleanScratch,
+	findOne,
+	recorder,
+	writePixelFile,
+} from "./helpers/payload.js";
 
-import type { Payload } from "payload";
+import type { DummyContext, DummySeed } from "../../src/types.js";
+import type { CollectionConfig, Payload } from "payload";
+
+/** An upload whose own data carries a relationship. */
+const portraits: CollectionConfig = {
+	slug: "portraits",
+	upload: { staticDir: MEDIA_DIR, mimeTypes: ["image/*"] },
+	fields: [{ name: "author", type: "relationship", relationTo: "authors" }],
+};
+
+/** Rows shared across locales that carry a ref next to a localized label. */
+const guides: CollectionConfig = {
+	slug: "guides",
+	fields: [
+		{ name: "name", type: "text", required: true, unique: true, index: true },
+		{
+			name: "steps",
+			type: "array",
+			fields: [
+				{ name: "label", type: "text", localized: true },
+				{ name: "page", type: "relationship", relationTo: "pages" },
+			],
+		},
+	],
+};
 
 let payload: Payload;
 
 beforeAll(async () => {
-	({ payload } = await bootPayload({ key: "replay" }));
+	({ payload } = await bootPayload({
+		key: "replay",
+		collections: [portraits, guides],
+	}));
 });
 
 afterAll(async () => {
+	cleanScratch();
+	rmSync(MEDIA_DIR, { recursive: true, force: true });
 	await payload.destroy();
 });
 
@@ -205,5 +242,140 @@ describe("the replay pass", () => {
 				],
 			}),
 		).rejects.toThrow(/no seed wrote to "media"/);
+	});
+});
+
+/* A write that carries a ref, then the document the ref names. */
+const forward = (
+	run: (ctx: DummyContext) => Promise<void>,
+	target: (ctx: DummyContext) => Promise<void>,
+): readonly DummySeed[] => [
+	defineDummySeed({ id: "source", run }),
+	defineDummySeed({ id: "target", dependsOn: ["source"], run: target }),
+];
+
+describe("a forward ref outside a document's own data", () => {
+	it("is stored in an upload's data", async () => {
+		const file = writePixelFile("portrait.png");
+
+		await runDummySeeds({
+			payload,
+			seeds: forward(
+				async (ctx) => {
+					await ctx.upload("portraits", file, {
+						author: ctx.ref("authors", "Portrayed"),
+					});
+				},
+				async (ctx) => {
+					await ctx.doc("authors", { name: "Portrayed" });
+				},
+			),
+		});
+
+		const author = await findOne(payload, "authors", {
+			name: { equals: "Portrayed" },
+		});
+		const portrait = await findOne(payload, "portraits", {
+			filename: { contains: "portrait" },
+		});
+
+		expect(portrait["author"]).toBe(author.id);
+	});
+
+	it("is stored when only a locale override carries it", async () => {
+		await runDummySeeds({
+			payload,
+			seeds: forward(
+				async (ctx) => {
+					await ctx.doc(
+						"posts",
+						{ title: "Overridden" },
+						{
+							locales: { de: { tags: [ctx.ref("tags", "Override target")] } },
+						},
+					);
+				},
+				async (ctx) => {
+					await ctx.doc("tags", { name: "Override target" });
+				},
+			),
+		});
+
+		const tag = await findOne(payload, "tags", {
+			name: { equals: "Override target" },
+		});
+		const post = await findOne(
+			payload,
+			"posts",
+			{ title: { equals: "Overridden" } },
+			"de",
+		);
+
+		expect(post["tags"]).toEqual([tag.id]);
+	});
+
+	it("is stored in a shared row together with the row's translation", async () => {
+		await runDummySeeds({
+			payload,
+			seeds: forward(
+				async (ctx) => {
+					const page = ctx.ref("pages", "/step-target");
+
+					await ctx.doc(
+						"guides",
+						{ name: "Translated", steps: [{ label: "Go", page }] },
+						{ locales: { de: { steps: [{ label: "Los", page }] } } },
+					);
+				},
+				async (ctx) => {
+					await ctx.doc("pages", { slug: "/step-target", title: "Target" });
+				},
+			),
+		});
+
+		const page = await findOne(payload, "pages", {
+			slug: { equals: "/step-target" },
+		});
+		const where = { name: { equals: "Translated" } };
+
+		expect(await findOne(payload, "guides", where, "en")).toMatchObject({
+			steps: [{ label: "Go", page: page.id }],
+		});
+		expect(await findOne(payload, "guides", where, "de")).toMatchObject({
+			steps: [{ label: "Los", page: page.id }],
+		});
+	});
+});
+
+describe("a mistyped ref outside a document's own data", () => {
+	/* The row it leaves out must not surface as a row count that does not match. */
+	it("fails the run from a locale override, naming the keys that exist", async () => {
+		await expect(
+			runDummySeeds({
+				payload,
+				seeds: forward(
+					async (ctx) => {
+						await ctx.doc(
+							"guides",
+							{ name: "Mistyped", steps: [{ label: "Go" }] },
+							{
+								locales: {
+									de: {
+										steps: [
+											{ label: "Los", page: ctx.ref("pages", "/mistypd") },
+										],
+									},
+								},
+							},
+						);
+					},
+					async (ctx) => {
+						await ctx.doc("pages", { slug: "/mistyped", title: "Target" });
+					},
+				),
+			}),
+		).rejects.toThrow(
+			/guides "Mistyped" \(seed "source"\) -> pages:"\/mistypd"[\s\S]*has: \/mistyped/,
+		);
 	});
 });
