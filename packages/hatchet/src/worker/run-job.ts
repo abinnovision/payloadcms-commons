@@ -1,4 +1,5 @@
 import { APIContracts, NonRetryableError } from "@hatchet-dev/typescript-sdk";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { isLeased, notLeased } from "../dispatch.js";
 
@@ -13,6 +14,12 @@ import type { Payload } from "payload";
 export interface RunJobOutput extends JsonObject {
 	status: "retry-dispatched" | "scheduled" | "skipped" | "success";
 }
+
+const { CANCELLED, RUNNING } = APIContracts.V1TaskStatus;
+
+// Bounds the wait for Hatchet to report an aborted run's final status.
+const abortStatusAttempts = 25;
+const abortStatusIntervalMs = 200;
 
 /**
  * Returns the slug of the job a run is for. The run input is not trusted, so a
@@ -80,20 +87,28 @@ export const runJob = async (args: {
 
 	/*
 	 * Hatchet aborts both on cancellation and on its own timeout. Only a
-	 * cancellation cancels the job, at Payload's next task boundary.
+	 * cancellation cancels the job, at Payload's next task boundary. The abort
+	 * arrives before Hatchet reports the run as cancelled, so a run still
+	 * reported as running is checked again.
 	 */
 	const onAbort = () => {
-		hatchet.runs
-			.get_status(runId)
-			.then((status) =>
-				status === APIContracts.V1TaskStatus.CANCELLED ? cancel() : undefined,
-			)
-			.catch((err: unknown) => {
-				payload.logger.error({
-					err,
-					msg: `Failed to cancel Payload job ${jobId} after its Hatchet run was cancelled.`,
-				});
+		const settle = async (attempt = 1): Promise<void> => {
+			const status = await hatchet.runs.get_status(runId);
+
+			if (status === CANCELLED) {
+				await cancel();
+			} else if (status === RUNNING && attempt < abortStatusAttempts) {
+				await sleep(abortStatusIntervalMs, undefined, { ref: false });
+				await settle(attempt + 1);
+			}
+		};
+
+		settle().catch((err: unknown) => {
+			payload.logger.error({
+				err,
+				msg: `Failed to cancel Payload job ${jobId} after its Hatchet run was cancelled.`,
 			});
+		});
 	};
 
 	const slug = await verifySlug(payload, args.input);
