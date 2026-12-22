@@ -7,7 +7,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "next build",
-		"dev": "next dev -p 3001",
+		"dev": "NEXT_EXIT_TIMEOUT_MS=35000 NEXT_MANUAL_SIG_HANDLE=true next dev -p 3001",
 		"format:check": "prettier --check 'src/**/*.{ts,tsx,css}' '*.{json{,5},md,y{,a}ml,mjs}'",
 		"format:fix": "prettier --write 'src/**/*.{ts,tsx,css}' '*.{json{,5},md,y{,a}ml,mjs}'",
 		"generate": "NODE_OPTIONS=--preserve-symlinks payload generate:importmap && NODE_OPTIONS=--preserve-symlinks payload generate:types",
@@ -15,13 +15,15 @@
 		"lint:check": "eslint 'src/**/*.{ts,tsx}'",
 		"lint:fix": "eslint 'src/**/*.{ts,tsx}' --fix",
 		"seed": "NODE_OPTIONS=--preserve-symlinks payload run src/seed.ts --",
-		"start": "next start -p 3001",
-		"typecheck": "tsc --noEmit"
+		"start": "NEXT_MANUAL_SIG_HANDLE=true next start -p 3001",
+		"typecheck": "tsc --noEmit",
+		"worker": "NODE_OPTIONS=--preserve-symlinks payload run src/worker.ts"
 	},
 	"prettier": "@abinnovision/prettier-config",
 	"dependencies": {
 		"@abinnovision/payloadcms-colophon": "workspace:*",
 		"@abinnovision/payloadcms-dummy": "workspace:*",
+		"@abinnovision/payloadcms-hatchet": "workspace:*",
 		"@abinnovision/payloadcms-mcpx": "workspace:*",
 		"@abinnovision/payloadcms-montage": "workspace:*",
 		"@abinnovision/payloadcms-oidc": "workspace:*",

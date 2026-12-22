@@ -23,6 +23,7 @@ export const resolveArticleURLTask: TaskConfig<"resolve-article-url"> = {
 			id: input.articleId,
 			// Populates the section, whose slug the pattern takes.
 			depth: 1,
+			overrideAccess: true,
 			req,
 		});
 

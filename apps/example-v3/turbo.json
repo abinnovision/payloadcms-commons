@@ -17,8 +17,7 @@
 				"PAYLOAD_URL",
 				"APP_VERSION",
 				"APP_COMMIT",
-				"APP_ENVIRONMENT",
-				"HATCHET_CLIENT_TOKEN"
+				"APP_ENVIRONMENT"
 			]
 		}
 	}

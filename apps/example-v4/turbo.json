@@ -20,7 +20,8 @@
 				"APP_ENVIRONMENT",
 				"OIDC_ISSUER",
 				"OIDC_CLIENT_ID",
-				"OIDC_CLIENT_SECRET"
+				"OIDC_CLIENT_SECRET",
+				"HATCHET_CLIENT_TOKEN"
 			]
 		},
 		"generate": {

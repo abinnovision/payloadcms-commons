@@ -4,11 +4,13 @@ import {
 	createDispatch,
 	defaultDispatchTimeoutMs,
 	defaultTaskName,
+	isLeased,
 } from "./dispatch.js";
 
 import type { Dispatcher, HatchetJob } from "./dispatch.js";
 import type {
-	Collection,
+	CollectionAfterChangeHook,
+	CollectionAfterDeleteHook,
 	Field,
 	Job,
 	Payload,
@@ -43,6 +45,13 @@ export interface HatchetPluginOptions {
 	dispatchTimeoutMs?: number | undefined;
 }
 
+/*
+ * Payload renews a job's lease every third of its duration, and a crashed
+ * worker's job is claimable again once it lapses. Payload's 20 minutes would
+ * outlast the worker's Hatchet retries.
+ */
+const defaultLeaseDurationMs = 60_000;
+
 const admin = { position: "sidebar", readOnly: true } as const;
 
 // Top-level rather than a group, so partial updates never replace sibling values.
@@ -50,26 +59,30 @@ const hatchetFields: Field[] = [
 	{ name: "hatchetRunId", type: "text", admin },
 	{ name: "hatchetScheduledId", type: "text", admin },
 	{ name: "hatchetDispatchedAt", type: "date", admin },
-	{ name: "hatchetHeartbeatAt", type: "date", admin },
 ];
+
+/**
+ * Dispatches a job, or holds it until the request's transaction commits.
+ */
+type DispatchWithReq = (
+	job: HatchetJob,
+	req: Partial<PayloadRequest> | undefined,
+) => Promise<void>;
 
 /**
  * Dispatches every queued job to Hatchet. Jobs dispatched inside a transaction
  * are held until it commits and dropped when it rolls back, so Hatchet never
- * runs a job that is not visible yet or never existed. Deleting or cancelling
- * a job also deletes its booked run.
+ * runs a job that is not visible yet or never existed. Cancelling a job also
+ * deletes its booked run.
  */
-export const installDispatch = (
+const installDispatch = (
 	payload: Payload,
 	{ dispatch, unschedule }: Dispatcher,
-): void => {
+): DispatchWithReq => {
 	const pending = new Map<number | string, Job[]>();
 	const { cancel, cancelByID, queue } = payload.jobs;
 
-	const dispatchWithReq = async (
-		job: HatchetJob,
-		req: Partial<PayloadRequest> | undefined,
-	): Promise<void> => {
+	const dispatchWithReq: DispatchWithReq = async (job, req) => {
 		const txID = await req?.transactionID;
 
 		if (txID) {
@@ -85,44 +98,6 @@ export const installDispatch = (
 
 		return job;
 	}) as typeof queue;
-
-	/*
-	 * Added after sanitization: Payload warns about hooks returned by
-	 * jobsCollectionOverrides, although Local API operations run them.
-	 */
-	const { hooks } = (payload.collections["payload-jobs"] as Collection).config;
-
-	/*
-	 * A runnable job whose waitUntil moved earlier is dispatched again; one moved
-	 * later is rescheduled by its early run. The runner only moves waitUntil
-	 * later, so `jobs.runHooks` does not dispatch twice.
-	 */
-	hooks.afterChange.push(async ({ doc, previousDoc, req }) => {
-		const job = doc as HatchetJob;
-		const next = job.waitUntil ? Date.parse(job.waitUntil) : 0;
-		// NaN when unset, which fails the check below.
-		const previous = Date.parse(
-			(previousDoc as HatchetJob | undefined)?.waitUntil ?? "",
-		);
-
-		if (
-			!job.completedAt &&
-			!job.hasError &&
-			!job.processing &&
-			previous > Date.now() &&
-			next < previous
-		) {
-			await dispatchWithReq(job, req);
-		}
-	});
-
-	hooks.afterDelete.push(async ({ doc }) => {
-		const scheduledId = (doc as HatchetJob).hatchetScheduledId;
-
-		if (scheduledId) {
-			await unschedule(scheduledId);
-		}
-	});
 
 	// Payload cancels without collection hooks, so the booked runs go here.
 	payload.jobs.cancelByID = async (args) => {
@@ -187,6 +162,8 @@ export const installDispatch = (
 		pending.delete(await id);
 		await rollback(id);
 	};
+
+	return dispatchWithReq;
 };
 
 /**
@@ -196,6 +173,44 @@ export const installDispatch = (
  */
 export const hatchetPlugin = (options: HatchetPluginOptions = {}): Plugin => {
 	const enabled = options.enabled ?? true;
+	const installed = new WeakMap<
+		Payload,
+		{ dispatchWithReq: DispatchWithReq; unschedule: Dispatcher["unschedule"] }
+	>();
+
+	/*
+	 * A runnable job whose waitUntil moved earlier is dispatched again; one moved
+	 * later is rescheduled by its early run. The runner writes without
+	 * collection hooks, so it never dispatches here.
+	 */
+	const afterChange: CollectionAfterChangeHook<HatchetJob> = async ({
+		doc,
+		previousDoc,
+		req,
+	}) => {
+		const next = doc.waitUntil ? Date.parse(doc.waitUntil) : 0;
+		// NaN when unset, which fails the check below.
+		const previous = Date.parse(previousDoc.waitUntil ?? "");
+
+		if (
+			!doc.completedAt &&
+			!doc.hasError &&
+			!isLeased(doc) &&
+			previous > Date.now() &&
+			next < previous
+		) {
+			await installed.get(req.payload)?.dispatchWithReq(doc, req);
+		}
+	};
+
+	const afterDelete: CollectionAfterDeleteHook<HatchetJob> = async ({
+		doc,
+		req,
+	}) => {
+		if (doc.hatchetScheduledId) {
+			await installed.get(req.payload)?.unschedule(doc.hatchetScheduledId);
+		}
+	};
 
 	const plugin: Plugin = (config) => {
 		const jobs = { ...config.jobs };
@@ -205,6 +220,10 @@ export const hatchetPlugin = (options: HatchetPluginOptions = {}): Plugin => {
 			// Hatchet is the only trigger, so Payload's cron runner and run endpoint stay off.
 			delete jobs.autoRun;
 			jobs.access = { ...jobs.access, run: jobs.access?.run ?? (() => false) };
+			jobs.processingLease = {
+				...jobs.processingLease,
+				duration: jobs.processingLease?.duration ?? defaultLeaseDurationMs,
+			};
 		}
 
 		return {
@@ -219,24 +238,39 @@ export const hatchetPlugin = (options: HatchetPluginOptions = {}): Plugin => {
 					return {
 						...collection,
 						fields: [...collection.fields, ...hatchetFields],
+						...(enabled && {
+							hooks: {
+								...collection.hooks,
+								afterChange: [
+									...(collection.hooks?.afterChange ?? []),
+									afterChange as CollectionAfterChangeHook,
+								],
+								afterDelete: [
+									...(collection.hooks?.afterDelete ?? []),
+									afterDelete as CollectionAfterDeleteHook,
+								],
+							},
+						}),
 					};
 				},
 			},
 			onInit: async (payload) => {
-				if (enabled && !payload.collections["payload-jobs"]) {
+				if (enabled && !payload.config.jobs.enabled) {
 					payload.logger.debug(
 						"Skipped installing the hatchet plugin: no jobs are configured.",
 					);
 				} else if (enabled) {
-					installDispatch(
+					const dispatcher = createDispatch({
 						payload,
-						createDispatch({
-							payload,
-							client: options.client ?? (() => HatchetClient.init()),
-							taskName: options.taskName ?? defaultTaskName,
-							timeoutMs: options.dispatchTimeoutMs ?? defaultDispatchTimeoutMs,
-						}),
-					);
+						client: options.client ?? (() => HatchetClient.init()),
+						taskName: options.taskName ?? defaultTaskName,
+						timeoutMs: options.dispatchTimeoutMs ?? defaultDispatchTimeoutMs,
+					});
+
+					installed.set(payload, {
+						dispatchWithReq: installDispatch(payload, dispatcher),
+						unschedule: dispatcher.unschedule,
+					});
 				}
 
 				await config.onInit?.(payload);
