@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { exitOnSignal } from "./exit-on-signal.js";
-import { registerHatchetWorker } from "./index.js";
-import { runHatchetWorker } from "../worker/index.js";
+import { registerHatchetWorker } from "./register.js";
+import { runHatchetWorker } from "../worker/worker.js";
 
-import type { RegisterHatchetWorkerOptions } from "./index.js";
+import type { RegisterHatchetWorkerOptions } from "./register.js";
 
 vi.mock("./exit-on-signal.js", () => ({ exitOnSignal: vi.fn() }));
-vi.mock("../worker/index.js", () => ({
+vi.mock("../worker/worker.js", () => ({
 	runHatchetWorker: vi.fn(() => Promise.resolve()),
 }));
 

@@ -136,17 +136,13 @@ export interface Config {
 	user: User;
 	jobs: {
 		tasks: {
-			"resolve-article-url": TaskResolveArticleUrl;
-			"announce-article": TaskAnnounceArticle;
 			schedulePublish: TaskSchedulePublish;
 			inline: {
 				input: unknown;
 				output: unknown;
 			};
 		};
-		workflows: {
-			"article-published": WorkflowArticlePublished;
-		};
+		workflows: unknown;
 	};
 }
 export interface UserAuthOperations {
@@ -542,11 +538,7 @@ export interface PayloadJob {
 		| {
 				executedAt: string;
 				completedAt: string;
-				taskSlug:
-					| "inline"
-					| "resolve-article-url"
-					| "announce-article"
-					| "schedulePublish";
+				taskSlug: "inline" | "schedulePublish";
 				taskID: string;
 				input?:
 					| {
@@ -579,22 +571,10 @@ export interface PayloadJob {
 				id?: string | null;
 		  }[]
 		| null;
-	workflowSlug?: "article-published" | null;
-	taskSlug?:
-		| (
-				| "inline"
-				| "resolve-article-url"
-				| "announce-article"
-				| "schedulePublish"
-		  )
-		| null;
+	taskSlug?: ("inline" | "schedulePublish") | null;
 	queue?: string | null;
 	waitUntil?: string | null;
 	processing?: boolean | null;
-	hatchetRunId?: string | null;
-	hatchetScheduledId?: string | null;
-	hatchetDispatchedAt?: string | null;
-	hatchetHeartbeatAt?: string | null;
 	updatedAt: string;
 	createdAt: string;
 }
@@ -872,15 +852,10 @@ export interface PayloadJobsSelect<T extends boolean = true> {
 				error?: T;
 				id?: T;
 		  };
-	workflowSlug?: T;
 	taskSlug?: T;
 	queue?: T;
 	waitUntil?: T;
 	processing?: T;
-	hatchetRunId?: T;
-	hatchetScheduledId?: T;
-	hatchetDispatchedAt?: T;
-	hatchetHeartbeatAt?: T;
 	updatedAt?: T;
 	createdAt?: T;
 }
@@ -992,28 +967,6 @@ export interface CollectionsWidget {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskResolve-article-url".
- */
-export interface TaskResolveArticleUrl {
-	input: {
-		articleId: number;
-	};
-	output: {
-		url: string;
-	};
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskAnnounce-article".
- */
-export interface TaskAnnounceArticle {
-	input: {
-		url: string;
-	};
-	output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TaskSchedulePublish".
  */
 export interface TaskSchedulePublish {
@@ -1036,15 +989,6 @@ export interface TaskSchedulePublish {
 		} | null;
 	};
 	output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "WorkflowArticle-published".
- */
-export interface WorkflowArticlePublished {
-	input: {
-		articleId: number;
-	};
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

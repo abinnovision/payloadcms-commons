@@ -2,7 +2,7 @@ import { ConcurrencyLimitStrategy } from "@hatchet-dev/typescript-sdk";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createHatchetWorker } from "./index.js";
+import { createHatchetWorker } from "./worker.js";
 import { bootPayload, createFakeHatchet } from "../../test/payload.js";
 
 import type { HatchetJob } from "../dispatch.js";
@@ -63,13 +63,23 @@ describe("createHatchetWorker", () => {
 		expect(tasks[1]?.on).toEqual({ cron: "*/5 * * * *" });
 	});
 
-	it("releases stale jobs and re-dispatches them across all queues", async () => {
+	it("re-dispatches stale jobs across all queues, including lapsed leases", async () => {
 		const ids = await Promise.all(
 			["default", "other", "stuck"].map(async (queue) =>
-				String((await payload.jobs.queue({ task: "ok", input: {}, queue })).id),
+				String(
+					(
+						await payload.jobs.queue({
+							overrideAccess: true,
+							task: "ok",
+							input: {},
+							queue,
+						})
+					).id,
+				),
 			),
 		);
 		await payload.jobs.queue({
+			overrideAccess: true,
 			task: "ok",
 			input: {},
 			waitUntil: new Date(Date.now() + 60_000),
@@ -77,8 +87,7 @@ describe("createHatchetWorker", () => {
 		await payload.db.updateJobs({
 			id: ids[2] as string,
 			data: {
-				processing: true,
-				hatchetHeartbeatAt: "2000-01-01T00:00:00.000Z",
+				processingUntil: "2000-01-01T00:00:00.000Z",
 			},
 			returning: false,
 		});
@@ -97,7 +106,11 @@ describe("createHatchetWorker", () => {
 	});
 
 	it("skips a stale job whose Hatchet run is still queued", async () => {
-		const { id } = await payload.jobs.queue({ task: "ok", input: {} });
+		const { id } = await payload.jobs.queue({
+			overrideAccess: true,
+			task: "ok",
+			input: {},
+		});
 		await payload.db.updateJobs({
 			id,
 			data: {
@@ -113,6 +126,7 @@ describe("createHatchetWorker", () => {
 
 		await tasks[1]?.fn();
 		const job = (await payload.findByID({
+			overrideAccess: true,
 			collection: "payload-jobs",
 			id,
 		})) as HatchetJob;

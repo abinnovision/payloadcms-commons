@@ -11,6 +11,7 @@ import {
 
 import { runJob } from "./run-job.js";
 import { bootPayload, createFakeHatchet } from "../../test/payload.js";
+import { isLeased } from "../dispatch.js";
 
 import type { HatchetJob } from "../dispatch.js";
 import type { HatchetClient } from "@hatchet-dev/typescript-sdk";
@@ -42,6 +43,7 @@ describe("runJob", () => {
 		input: object = {},
 	): Promise<string> => {
 		const job = (await payload.jobs.queue({
+			overrideAccess: true,
 			task: task as never,
 			input,
 			...(waitUntil ? { waitUntil } : {}),
@@ -52,6 +54,7 @@ describe("runJob", () => {
 
 	const findJob = async (jobId: string) =>
 		(await payload.findByID({
+			overrideAccess: true,
 			collection: "payload-jobs",
 			id: jobId,
 			disableErrors: true,
@@ -90,17 +93,20 @@ describe("runJob", () => {
 			maxDurationMs: ctx.maxDurationMs,
 		});
 
+	const leased = async (jobId: string) =>
+		isLeased((await findJob(jobId)) as HatchetJob);
+
 	const hold = async (
 		jobId: string,
 		runId: string,
-		heartbeatAt?: Date,
+		until = new Date(Date.now() + 60_000),
 	): Promise<void> => {
 		await payload.db.updateJobs({
 			id: jobId,
 			data: {
-				processing: true,
+				processingUntil: until.toISOString(),
+				processingToken: "other",
 				hatchetRunId: runId,
-				hatchetHeartbeatAt: heartbeatAt?.toISOString() ?? null,
 			},
 			returning: false,
 		});
@@ -161,12 +167,12 @@ describe("runJob", () => {
 
 	it("skips a job held by another runner", async () => {
 		const jobId = await queue("ok");
-		await hold(jobId, "run-other", new Date());
+		await hold(jobId, "run-other");
 
 		await expect(run(jobId, { retryCount: 1 })).resolves.toEqual({
 			status: "skipped",
 		});
-		expect((await findJob(jobId))?.processing).toBe(true);
+		expect(await leased(jobId)).toBe(true);
 	});
 
 	it.each([
@@ -178,10 +184,8 @@ describe("runJob", () => {
 
 		await expect(run(jobId, ctx)).resolves.toEqual({ status: "skipped" });
 		expect(warn).toHaveBeenCalledOnce();
-		expect(await findJob(jobId)).toMatchObject({
-			processing: false,
-			totalTried: 0,
-		});
+		expect(await leased(jobId)).toBe(false);
+		expect(await findJob(jobId)).toMatchObject({ totalTried: 0 });
 		warn.mockRestore();
 	});
 
@@ -196,10 +200,8 @@ describe("runJob", () => {
 		await expect(run(jobId, { slug: "unknown" })).resolves.toEqual({
 			status: "skipped",
 		});
-		expect(await findJob(jobId)).toMatchObject({
-			processing: false,
-			hasError: false,
-		});
+		expect(await leased(jobId)).toBe(false);
+		expect(await findJob(jobId)).toMatchObject({ hasError: false });
 	});
 
 	it("cancels a job that exceeds maxDurationMs", async () => {
@@ -215,7 +217,7 @@ describe("runJob", () => {
 		const jobId = await queue("wait", undefined, { ms: 60_000 });
 		const result = run(jobId, { slug: "wait", maxDurationMs: 500 });
 		await vi.waitFor(async () => {
-			expect((await findJob(jobId))?.processing).toBe(true);
+			expect(await leased(jobId)).toBe(true);
 		});
 		await payload.db.updateJobs({
 			id: jobId,
@@ -230,11 +232,11 @@ describe("runJob", () => {
 		});
 	});
 
-	it("releases the job and retries when Payload's runner throws", async () => {
+	it("retries once the lease lapses when Payload's runner throws", async () => {
 		const jobId = await queue("crash");
 
 		await expectRetryable(run(jobId, { slug: "crash" }));
-		expect((await findJob(jobId))?.processing).toBe(false);
+		expect(await leased(jobId)).toBe(true);
 	});
 
 	// Aborts mid-task: SQLite cannot take the cancel's write while the claim writes.
@@ -242,7 +244,7 @@ describe("runJob", () => {
 		const abortController = new AbortController();
 		const result = run(jobId, { slug: "wait", abortController });
 		await vi.waitFor(async () => {
-			expect((await findJob(jobId))?.processing).toBe(true);
+			expect(await leased(jobId)).toBe(true);
 		});
 		abortController.abort();
 
@@ -263,7 +265,7 @@ describe("runJob", () => {
 		const abortController = new AbortController();
 		const result = run(jobId, { slug: "wait", abortController });
 		await vi.waitFor(async () => {
-			expect((await findJob(jobId))?.processing).toBe(true);
+			expect(await leased(jobId)).toBe(true);
 		});
 		await payload.db.updateJobs({
 			id: jobId,
@@ -284,17 +286,17 @@ describe("runJob", () => {
 		});
 	});
 
-	it("leaves a job whose earlier attempt still heartbeats", async () => {
-		const jobId = await queue("ok");
-		await hold(jobId, "run-1", new Date());
-
-		await expectRetryable(run(jobId, { retryCount: 1 }));
-		expect((await findJob(jobId))?.processing).toBe(true);
-	});
-
-	it("releases a job its own crashed attempt left processing", async () => {
+	it("waits for an earlier attempt that still holds the lease", async () => {
 		const jobId = await queue("ok");
 		await hold(jobId, "run-1");
+
+		await expectRetryable(run(jobId, { retryCount: 1 }));
+		expect(await leased(jobId)).toBe(true);
+	});
+
+	it("runs a job whose crashed attempt's lease lapsed", async () => {
+		const jobId = await queue("ok");
+		await hold(jobId, "run-1", new Date(Date.now() - 1_000));
 
 		await expect(run(jobId, { retryCount: 1 })).resolves.toEqual({
 			status: "success",

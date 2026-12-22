@@ -115,12 +115,12 @@ __metadata:
     "@abinnovision/prettier-config": "npm:^2.2.0"
     "@arethetypeswrong/core": "npm:^0.18.5"
     "@hatchet-dev/typescript-sdk": "npm:^1.34.0"
-    "@payloadcms/db-sqlite": "npm:3.90.2"
+    "@payloadcms/db-sqlite": "npm:4.0.0-beta.7"
     "@swc/core": "npm:^1.16.31"
     "@types/node": "npm:^26.6.12"
     "@vitest/coverage-v8": "npm:^5.1.2"
     eslint: "npm:^10.17.0"
-    payload: "npm:3.90.2"
+    payload: "npm:4.0.0-beta.7"
     prettier: "npm:^3.10.3"
     publint: "npm:^0.3.25"
     tsdown: "npm:^0.23.10"
@@ -128,7 +128,7 @@ __metadata:
     unplugin-swc: "npm:^2.0.0"
     vitest: "npm:^5.1.2"
   peerDependencies:
-    payload: ">=3.88.0 <4"
+    payload: ">=4.0.0-beta.7 <5"
   languageName: unknown
   linkType: soft
 
@@ -1931,7 +1931,6 @@ __metadata:
     "@abinnovision/eslint-config-base": "npm:^3.4.2"
     "@abinnovision/payloadcms-colophon": "workspace:*"
     "@abinnovision/payloadcms-dummy": "workspace:*"
-    "@abinnovision/payloadcms-hatchet": "workspace:*"
     "@abinnovision/payloadcms-mcpx": "workspace:*"
     "@abinnovision/payloadcms-montage": "workspace:*"
     "@abinnovision/payloadcms-viewfinder": "workspace:*"
@@ -1963,6 +1962,7 @@ __metadata:
     "@abinnovision/eslint-config-base": "npm:^3.4.2"
     "@abinnovision/payloadcms-colophon": "workspace:*"
     "@abinnovision/payloadcms-dummy": "workspace:*"
+    "@abinnovision/payloadcms-hatchet": "workspace:*"
     "@abinnovision/payloadcms-mcpx": "workspace:*"
     "@abinnovision/payloadcms-montage": "workspace:*"
     "@abinnovision/payloadcms-oidc": "workspace:*"

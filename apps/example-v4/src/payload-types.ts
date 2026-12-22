@@ -62,20 +62,20 @@ export type SupportedTimezones =
 	| "Pacific/Fiji";
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_26D97FD5".
+ * via the `definition` "LexicalNodes_B5328276".
  */
-export type LexicalNodes_26D97FD5 =
+export type LexicalNodes_B5328276 =
 	| SerializedTextNode
 	| SerializedTabNode
 	| SerializedLineBreakNode
-	| SerializedParagraphNode<LexicalNodes_26D97FD5>
-	| SerializedAutoLinkNode<LexicalNodes_26D97FD5, LexicalLinkFields_E469DC16>
-	| SerializedLinkNode<LexicalNodes_26D97FD5, LexicalLinkFields_E469DC16>
+	| SerializedParagraphNode<LexicalNodes_B5328276>
+	| SerializedAutoLinkNode<LexicalNodes_B5328276, LexicalLinkFields_E469DC16>
+	| SerializedLinkNode<LexicalNodes_B5328276, LexicalLinkFields_E469DC16>
 	| SerializedBlockNode<CalloutBlock>
 	| SerializedHorizontalRuleNode
 	| SerializedUploadNode<"media">
 	| SerializedUploadNode<"documents">
-	| SerializedQuoteNode<LexicalNodes_26D97FD5>
+	| SerializedQuoteNode<LexicalNodes_B5328276>
 	| SerializedRelationshipNode<
 			| "users"
 			| "pages"
@@ -85,26 +85,27 @@ export type LexicalNodes_26D97FD5 =
 			| "tags"
 			| "mcpx-connections"
 			| "payload-kv"
+			| "payload-jobs"
 			| "payload-locked-documents"
 			| "payload-preferences"
 			| "payload-migrations"
 	  >
-	| SerializedListNode<LexicalNodes_26D97FD5>
-	| SerializedListItemNode<LexicalNodes_26D97FD5>
-	| SerializedHeadingNode<LexicalNodes_26D97FD5>;
+	| SerializedListNode<LexicalNodes_B5328276>
+	| SerializedListItemNode<LexicalNodes_B5328276>
+	| SerializedHeadingNode<LexicalNodes_B5328276>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_EE76715C".
+ * via the `definition` "LexicalNodes_055ADB23".
  */
-export type LexicalNodes_EE76715C =
+export type LexicalNodes_055ADB23 =
 	| SerializedTextNode
 	| SerializedTabNode
 	| SerializedLineBreakNode
-	| SerializedParagraphNode<LexicalNodes_EE76715C>
+	| SerializedParagraphNode<LexicalNodes_055ADB23>
 	| SerializedHorizontalRuleNode
 	| SerializedUploadNode<"media">
 	| SerializedUploadNode<"documents">
-	| SerializedQuoteNode<LexicalNodes_EE76715C>
+	| SerializedQuoteNode<LexicalNodes_055ADB23>
 	| SerializedRelationshipNode<
 			| "users"
 			| "pages"
@@ -114,15 +115,16 @@ export type LexicalNodes_EE76715C =
 			| "tags"
 			| "mcpx-connections"
 			| "payload-kv"
+			| "payload-jobs"
 			| "payload-locked-documents"
 			| "payload-preferences"
 			| "payload-migrations"
 	  >
-	| SerializedAutoLinkNode<LexicalNodes_EE76715C, LexicalLinkFields>
-	| SerializedLinkNode<LexicalNodes_EE76715C, LexicalLinkFields>
-	| SerializedListNode<LexicalNodes_EE76715C>
-	| SerializedListItemNode<LexicalNodes_EE76715C>
-	| SerializedHeadingNode<LexicalNodes_EE76715C>;
+	| SerializedAutoLinkNode<LexicalNodes_055ADB23, LexicalLinkFields>
+	| SerializedLinkNode<LexicalNodes_055ADB23, LexicalLinkFields>
+	| SerializedListNode<LexicalNodes_055ADB23>
+	| SerializedListItemNode<LexicalNodes_055ADB23>
+	| SerializedHeadingNode<LexicalNodes_055ADB23>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -158,6 +160,7 @@ export interface Config {
 		documents: Document;
 		"mcpx-connections": McpxConnection;
 		"payload-kv": PayloadKv;
+		"payload-jobs": PayloadJob;
 		"payload-locked-documents": PayloadLockedDocument;
 		"payload-preferences": PayloadPreference;
 		"payload-migrations": PayloadMigration;
@@ -180,6 +183,7 @@ export interface Config {
 		"mcpx-connections":
 			McpxConnectionsSelect<false> | McpxConnectionsSelect<true>;
 		"payload-kv": PayloadKvSelect<false> | PayloadKvSelect<true>;
+		"payload-jobs": PayloadJobsSelect<false> | PayloadJobsSelect<true>;
 		"payload-locked-documents":
 			PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
 		"payload-preferences":
@@ -201,11 +205,14 @@ export interface Config {
 	globals: {
 		"site-settings": SiteSetting;
 		"collections-mapping": CollectionsMapping;
+		"payload-jobs-stats": PayloadJobsStat;
 	};
 	globalsSelect: {
 		"site-settings": SiteSettingsSelect<false> | SiteSettingsSelect<true>;
 		"collections-mapping":
 			CollectionsMappingSelect<false> | CollectionsMappingSelect<true>;
+		"payload-jobs-stats":
+			PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
 	};
 	locale: "en" | "de";
 	widgets: {
@@ -217,8 +224,18 @@ export interface Config {
 	};
 	user: User;
 	jobs: {
-		tasks: unknown;
-		workflows: unknown;
+		tasks: {
+			"resolve-article-url": TaskResolveArticleUrl;
+			"announce-article": TaskAnnounceArticle;
+			schedulePublish: TaskSchedulePublish;
+			inline: {
+				input: unknown;
+				output: unknown;
+			};
+		};
+		workflows: {
+			"article-published": WorkflowArticlePublished;
+		};
 	};
 }
 export interface UserAuthOperations {
@@ -256,7 +273,7 @@ export interface HeroModuleBlock {
  * via the `definition` "RichTextModuleBlock".
  */
 export interface RichTextModuleBlock {
-	content?: LexicalRichText<LexicalNodes_26D97FD5> | null;
+	content?: LexicalRichText<LexicalNodes_B5328276> | null;
 	id?: string | null;
 	blockName?: string | null;
 	blockType: "rich-text-module";
@@ -499,7 +516,7 @@ export interface Post {
 	id: number;
 	title: string;
 	excerpt?: string | null;
-	content?: LexicalRichText<LexicalNodes_EE76715C> | null;
+	content?: LexicalRichText<LexicalNodes_055ADB23> | null;
 	image?: (number | null) | Media;
 	tags?: (number | Tag)[] | null;
 	createdBy?: {
@@ -625,6 +642,138 @@ export interface PayloadKv {
 		| number
 		| boolean
 		| null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs".
+ */
+export interface PayloadJob {
+	id: number;
+	/**
+	 * Input data provided to the job
+	 */
+	input?:
+		| {
+				[k: string]: unknown;
+		  }
+		| unknown[]
+		| string
+		| number
+		| boolean
+		| null;
+	taskStatus?:
+		| {
+				[k: string]: unknown;
+		  }
+		| unknown[]
+		| string
+		| number
+		| boolean
+		| null;
+	meta?:
+		| {
+				[k: string]: unknown;
+		  }
+		| unknown[]
+		| string
+		| number
+		| boolean
+		| null;
+	completedAt?: string | null;
+	totalTried?: number | null;
+	/**
+	 * If hasError is true this job will not be retried
+	 */
+	hasError?: boolean | null;
+	/**
+	 * If hasError is true, this is the error that caused it
+	 */
+	error?:
+		| {
+				[k: string]: unknown;
+		  }
+		| unknown[]
+		| string
+		| number
+		| boolean
+		| null;
+	/**
+	 * Task execution log
+	 */
+	log?:
+		| {
+				executedAt: string;
+				completedAt: string;
+				taskSlug:
+					| "inline"
+					| "resolve-article-url"
+					| "announce-article"
+					| "schedulePublish";
+				taskID: string;
+				input:
+					| {
+							[k: string]: unknown;
+					  }
+					| unknown[]
+					| string
+					| number
+					| boolean
+					| null;
+				output?:
+					| {
+							[k: string]: unknown;
+					  }
+					| unknown[]
+					| string
+					| number
+					| boolean
+					| null;
+				state: "failed" | "succeeded";
+				error?:
+					| {
+							[k: string]: unknown;
+					  }
+					| unknown[]
+					| string
+					| number
+					| boolean
+					| null;
+				parent?: {
+					taskSlug?:
+						| (
+								| "inline"
+								| "resolve-article-url"
+								| "announce-article"
+								| "schedulePublish"
+						  )
+						| null;
+					taskID?: string | null;
+				};
+				id?: string | null;
+		  }[]
+		| null;
+	workflowSlug?: "article-published" | null;
+	taskSlug?:
+		| (
+				| "inline"
+				| "resolve-article-url"
+				| "announce-article"
+				| "schedulePublish"
+		  )
+		| null;
+	queue?: string | null;
+	waitUntil?: string | null;
+	processingUntil?: string | null;
+	processingToken?: string | null;
+	/**
+	 * Used for concurrency control. Jobs with the same key are subject to exclusive/supersedes rules.
+	 */
+	concurrencyKey?: string | null;
+	hatchetRunId?: string | null;
+	hatchetScheduledId?: string | null;
+	hatchetDispatchedAt?: string | null;
+	updatedAt: string;
+	createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -963,6 +1112,50 @@ export interface PayloadKvSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs_select".
+ */
+export interface PayloadJobsSelect<T extends boolean = true> {
+	input?: T;
+	taskStatus?: T;
+	meta?: T;
+	completedAt?: T;
+	totalTried?: T;
+	hasError?: T;
+	error?: T;
+	log?:
+		| T
+		| {
+				executedAt?: T;
+				completedAt?: T;
+				taskSlug?: T;
+				taskID?: T;
+				input?: T;
+				output?: T;
+				state?: T;
+				error?: T;
+				parent?:
+					| T
+					| {
+							taskSlug?: T;
+							taskID?: T;
+					  };
+				id?: T;
+		  };
+	workflowSlug?: T;
+	taskSlug?: T;
+	queue?: T;
+	waitUntil?: T;
+	processingUntil?: T;
+	processingToken?: T;
+	concurrencyKey?: T;
+	hatchetRunId?: T;
+	hatchetScheduledId?: T;
+	hatchetDispatchedAt?: T;
+	updatedAt?: T;
+	createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents_select".
  */
 export interface PayloadLockedDocumentsSelect<T extends boolean = true> {
@@ -1062,6 +1255,24 @@ export interface CollectionsMapping {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs-stats".
+ */
+export interface PayloadJobsStat {
+	id: number;
+	stats?:
+		| {
+				[k: string]: unknown;
+		  }
+		| unknown[]
+		| string
+		| number
+		| boolean
+		| null;
+	updatedAt?: string | null;
+	createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -1087,6 +1298,16 @@ export interface CollectionsMappingSelect<T extends boolean = true> {
 		  };
 	createdBy?: T;
 	updatedBy?: T;
+	updatedAt?: T;
+	createdAt?: T;
+	globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs-stats_select".
+ */
+export interface PayloadJobsStatsSelect<T extends boolean = true> {
+	stats?: T;
 	updatedAt?: T;
 	createdAt?: T;
 	globalType?: T;
@@ -1127,7 +1348,8 @@ export interface CollectionQueryWidget {
 			| "tags"
 			| "media"
 			| "documents"
-			| "mcpx-connections";
+			| "mcpx-connections"
+			| "payload-jobs";
 		where?:
 			| {
 					[k: string]: unknown;
@@ -1160,6 +1382,7 @@ export interface ActivityWidget {
 					| "media"
 					| "documents"
 					| "mcpx-connections"
+					| "payload-jobs"
 			  )[]
 			| null;
 	};
@@ -1174,6 +1397,62 @@ export interface UploadDropzoneWidget {
 		excludedCollections?: ("media" | "documents")[] | null;
 	};
 	width: "x-small" | "small" | "medium" | "large" | "x-large" | "full";
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskResolve-article-url".
+ */
+export interface TaskResolveArticleUrl {
+	input: {
+		articleId: number;
+	};
+	output: {
+		url: string;
+	};
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskAnnounce-article".
+ */
+export interface TaskAnnounceArticle {
+	input: {
+		url: string;
+	};
+	output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskSchedulePublish".
+ */
+export interface TaskSchedulePublish {
+	input: {
+		type?: ("publish" | "unpublish") | null;
+		locale?: string | null;
+		doc?:
+			| ({
+					relationTo: "pages";
+					value: number | Page;
+			  } | null)
+			| ({
+					relationTo: "articles";
+					value: number | Article;
+			  } | null);
+		global?: string | null;
+		user?: {
+			relationTo: "users";
+			value: number | User;
+		} | null;
+	};
+	output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "WorkflowArticle-published".
+ */
+export interface WorkflowArticlePublished {
+	input: {
+		articleId: number;
+	};
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

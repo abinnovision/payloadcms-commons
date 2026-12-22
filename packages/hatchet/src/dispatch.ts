@@ -1,5 +1,5 @@
 import type { HatchetClient, JsonObject } from "@hatchet-dev/typescript-sdk";
-import type { Job, Payload } from "payload";
+import type { Job, Payload, Where } from "payload";
 
 /**
  * Input of every Hatchet run that executes a Payload job.
@@ -18,8 +18,24 @@ export type HatchetJob = Job & {
 	hatchetRunId?: null | string;
 	hatchetScheduledId?: null | string;
 	hatchetDispatchedAt?: null | string;
-	hatchetHeartbeatAt?: null | string;
 };
+
+/**
+ * Whether a runner currently holds the job. An expired lease means its runner
+ * died, so the job can be claimed again.
+ */
+export const isLeased = (job: Job): boolean =>
+	Boolean(job.processingUntil && Date.parse(job.processingUntil) > Date.now());
+
+/**
+ * Matches the jobs `isLeased` rejects, as of `now`.
+ */
+export const notLeased = (now: string): Where => ({
+	or: [
+		{ processingUntil: { exists: false } },
+		{ processingUntil: { less_than_equal: now } },
+	],
+});
 
 /**
  * Hands a Payload job to Hatchet. Never throws.

@@ -1,5 +1,7 @@
 import { APIContracts, NonRetryableError } from "@hatchet-dev/typescript-sdk";
 
+import { isLeased, notLeased } from "../dispatch.js";
+
 import type { Dispatch, HatchetJob, JobRunInput } from "../dispatch.js";
 import type {
 	Context,
@@ -114,76 +116,32 @@ export const runJob = async (args: {
 	try {
 		signal.addEventListener("abort", onAbort, { once: true });
 
-		/*
-		 * A retry of this run means an earlier attempt died while holding the
-		 * job. It is released only once that attempt stopped heartbeating.
-		 */
-		if (ctx.retryCount() > 0) {
-			const staleAt = new Date(Date.now() - 3 * heartbeatMs).toISOString();
+		const now = new Date().toISOString();
 
-			await payload.db.updateJobs({
-				where: {
-					and: [
-						...ownRun,
-						{
-							or: [
-								{ hatchetHeartbeatAt: { exists: false } },
-								{ hatchetHeartbeatAt: { less_than: staleAt } },
-							],
-						},
-					],
-				},
-				data: { processing: false },
-				returning: false,
-			});
-		}
-
+		// Points cancellation and maintenance at this run while no runner holds the job.
 		await payload.db.updateJobs({
 			where: {
 				and: [
 					{ id: { equals: jobId } },
-					{ processing: { not_equals: true } },
 					{ completedAt: { exists: false } },
+					notLeased(now),
 				],
 			},
-			data: {
-				hatchetRunId: runId,
-				hatchetHeartbeatAt: new Date().toISOString(),
-			},
+			data: { hatchetRunId: runId },
 			returning: false,
 		});
 
-		// refreshTimeout extends the timeout by the given amount, so it matches the interval.
+		// Payload renews the job's lease itself; this keeps the Hatchet run alive.
 		heartbeat = setInterval(() => {
-			Promise.all([
-				ctx.refreshTimeout(heartbeatMs),
-				payload.db.updateJobs({
-					where: { and: ownRun },
-					data: { hatchetHeartbeatAt: new Date().toISOString() },
-					returning: false,
-				}),
-			]).catch((err: unknown) => {
+			ctx.refreshTimeout(heartbeatMs).catch((err: unknown) => {
 				payload.logger.warn({
 					err,
-					msg: `Failed to heartbeat Payload job ${jobId}.`,
+					msg: `Failed to refresh the Hatchet timeout of Payload job ${jobId}.`,
 				});
 			});
 		}, heartbeatMs);
 
-		const running = payload.jobs
-			.run({ allQueues: true, limit: 1, where: { id: { equals: jobId } } })
-			.catch(async (err: unknown) => {
-				// Released at once, so the Hatchet retry need not wait for the heartbeat to go stale.
-				await payload.db
-					.updateJobs({
-						where: { and: ownRun },
-						data: { processing: false },
-						returning: false,
-					})
-					.catch(() => undefined);
-
-				throw err;
-			});
+		const running = payload.jobs.runByID({ id: jobId, overrideAccess: true });
 		// A job cut off by maxDurationMs keeps running, so it must not reject unhandled.
 		running.catch(() => undefined);
 
@@ -268,10 +226,11 @@ export const runJob = async (args: {
 
 		/*
 		 * Another runner holds the job, e.g. Payload's own. Only an earlier attempt
-		 * of this run is waited for; maintenance re-dispatches a job left pending.
+		 * of this run is waited for, until its lease lapses; maintenance
+		 * re-dispatches a job left pending.
 		 */
 		if (
-			job.processing &&
+			isLeased(job) &&
 			(job.hatchetRunId !== runId || ctx.retryCount() === 0)
 		) {
 			return { status: "skipped" };

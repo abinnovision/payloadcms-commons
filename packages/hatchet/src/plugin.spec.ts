@@ -1,6 +1,6 @@
 import {
 	commitTransaction,
-	createLocalReq,
+	createPayloadRequest,
 	initTransaction,
 	killTransaction,
 } from "payload";
@@ -32,7 +32,11 @@ describe("hatchetPlugin", () => {
 			config: {
 				onInit: async (instance) => {
 					// The wrapper is in place before the app's own onInit runs.
-					await instance.jobs.queue({ task: "ok", input: {} });
+					await instance.jobs.queue({
+						overrideAccess: true,
+						task: "ok",
+						input: {},
+					});
 					dispatchedInAppOnInit = hatchet.runNoWait.mock.calls.length;
 				},
 				jobs: {
@@ -75,9 +79,12 @@ describe("hatchetPlugin", () => {
 				"hatchetRunId",
 				"hatchetScheduledId",
 				"hatchetDispatchedAt",
-				"hatchetHeartbeatAt",
 			]),
 		);
+	});
+
+	it("shortens Payload's job lease so crashed runs recover within Hatchet's retries", () => {
+		expect(payload.config.jobs.processingLease.duration).toBe(60_000);
 	});
 
 	it("denies Payload's run endpoint even to signed-in users", async () => {
@@ -87,7 +94,11 @@ describe("hatchetPlugin", () => {
 	});
 
 	it("dispatches a job queued outside a transaction immediately", async () => {
-		const job = await payload.jobs.queue({ task: "ok", input: {} });
+		const job = await payload.jobs.queue({
+			overrideAccess: true,
+			task: "ok",
+			input: {},
+		});
 		const jobId = String(job.id);
 
 		expect(hatchet.runNoWait).toHaveBeenCalledWith(
@@ -96,7 +107,11 @@ describe("hatchetPlugin", () => {
 			{ additionalMetadata: { payloadJobId: jobId, slug: "ok" } },
 		);
 		expect(
-			await payload.findByID({ collection: "payload-jobs", id: job.id }),
+			await payload.findByID({
+				overrideAccess: true,
+				collection: "payload-jobs",
+				id: job.id,
+			}),
 		).toMatchObject({
 			hatchetDispatchedAt: expect.any(String),
 			hatchetRunId: expect.stringMatching(/^run-/),
@@ -106,6 +121,7 @@ describe("hatchetPlugin", () => {
 	it("schedules a job that waits until a future date", async () => {
 		const waitUntil = new Date(Date.now() + 60_000);
 		await payload.jobs.queue({
+			overrideAccess: true,
 			task: "ok",
 			input: {},
 			queue: "mail",
@@ -120,9 +136,14 @@ describe("hatchetPlugin", () => {
 	});
 
 	it("holds a job queued in a transaction until it commits", async () => {
-		const req = await createLocalReq({}, payload);
+		const req = await createPayloadRequest({ payload });
 		await initTransaction(req);
-		await payload.jobs.queue({ task: "ok", input: {}, req });
+		await payload.jobs.queue({
+			overrideAccess: true,
+			task: "ok",
+			input: {},
+			req,
+		});
 
 		expect(hatchet.runNoWait).not.toHaveBeenCalled();
 
@@ -132,21 +153,36 @@ describe("hatchetPlugin", () => {
 	});
 
 	it("dispatches every job of a committed transaction", async () => {
-		const req = await createLocalReq({}, payload);
+		const req = await createPayloadRequest({ payload });
 		await initTransaction(req);
-		await payload.jobs.queue({ task: "ok", input: {}, req });
-		await payload.jobs.queue({ task: "ok", input: {}, req });
+		await payload.jobs.queue({
+			overrideAccess: true,
+			task: "ok",
+			input: {},
+			req,
+		});
+		await payload.jobs.queue({
+			overrideAccess: true,
+			task: "ok",
+			input: {},
+			req,
+		});
 		await commitTransaction(req);
 
 		expect(hatchet.runNoWait).toHaveBeenCalledTimes(2);
 	});
 
 	it("drops a job queued in a transaction that rolls back", async () => {
-		const req = await createLocalReq({}, payload);
+		const req = await createPayloadRequest({ payload });
 		await initTransaction(req);
-		await payload.jobs.queue({ task: "ok", input: {}, req });
+		await payload.jobs.queue({
+			overrideAccess: true,
+			task: "ok",
+			input: {},
+			req,
+		});
 		await killTransaction(req);
-		await commitTransaction(await createLocalReq({}, payload));
+		await commitTransaction(await createPayloadRequest({ payload }));
 
 		expect(hatchet.runNoWait).not.toHaveBeenCalled();
 	});
@@ -155,11 +191,19 @@ describe("hatchetPlugin", () => {
 		hatchet.runNoWait.mockRejectedValueOnce(new Error("unreachable"));
 		const error = vi.spyOn(payload.logger, "error");
 
-		const job = await payload.jobs.queue({ task: "ok", input: {} });
+		const job = await payload.jobs.queue({
+			overrideAccess: true,
+			task: "ok",
+			input: {},
+		});
 
 		expect(error).toHaveBeenCalledOnce();
 		expect(
-			await payload.findByID({ collection: "payload-jobs", id: job.id }),
+			await payload.findByID({
+				overrideAccess: true,
+				collection: "payload-jobs",
+				id: job.id,
+			}),
 		).toMatchObject({ hatchetDispatchedAt: expect.any(String) });
 	});
 
@@ -171,16 +215,25 @@ describe("hatchetPlugin", () => {
 		);
 		const warn = vi.spyOn(payload.logger, "warn");
 
-		const job = await payload.jobs.queue({ task: "ok", input: {} });
+		const job = await payload.jobs.queue({
+			overrideAccess: true,
+			task: "ok",
+			input: {},
+		});
 
 		expect(warn).toHaveBeenCalledOnce();
 		expect(
-			await payload.findByID({ collection: "payload-jobs", id: job.id }),
+			await payload.findByID({
+				overrideAccess: true,
+				collection: "payload-jobs",
+				id: job.id,
+			}),
 		).toMatchObject({ hatchetDispatchedAt: expect.any(String) });
 	});
 
 	const queueScheduled = async (): Promise<HatchetJob> => {
 		const job = await payload.jobs.queue({
+			overrideAccess: true,
 			task: "ok",
 			input: {},
 			waitUntil: new Date(Date.now() + 60_000),
@@ -188,6 +241,7 @@ describe("hatchetPlugin", () => {
 		hatchet.create.mockClear();
 
 		return (await payload.findByID({
+			overrideAccess: true,
 			collection: "payload-jobs",
 			id: job.id,
 		})) as HatchetJob;
@@ -195,6 +249,7 @@ describe("hatchetPlugin", () => {
 
 	const moveWaitUntil = (job: HatchetJob, ms: number, req?: PayloadRequest) =>
 		payload.update({
+			overrideAccess: true,
 			collection: "payload-jobs",
 			id: job.id,
 			data: { waitUntil: new Date(Date.now() + ms).toISOString() },
@@ -225,7 +280,7 @@ describe("hatchetPlugin", () => {
 
 	it("re-dispatches a moved job once its transaction commits", async () => {
 		const job = await queueScheduled();
-		const req = await createLocalReq({}, payload);
+		const req = await createPayloadRequest({ payload });
 		await initTransaction(req);
 		await moveWaitUntil(job, 10_000, req);
 
@@ -238,21 +293,28 @@ describe("hatchetPlugin", () => {
 
 	it("deletes the scheduled run of a deleted job", async () => {
 		const job = await queueScheduled();
-		await payload.delete({ collection: "payload-jobs", id: job.id });
+		await payload.delete({
+			overrideAccess: true,
+			collection: "payload-jobs",
+			id: job.id,
+		});
 
 		expect(hatchet.deleteSchedule).toHaveBeenCalledWith(job.hatchetScheduledId);
 	});
 
 	it("deletes the scheduled run of a cancelled job", async () => {
 		const job = await queueScheduled();
-		await payload.jobs.cancelByID({ id: job.id });
+		await payload.jobs.cancelByID({ overrideAccess: true, id: job.id });
 
 		expect(hatchet.deleteSchedule).toHaveBeenCalledWith(job.hatchetScheduledId);
 	});
 
 	it("deletes the scheduled runs of jobs cancelled by a query", async () => {
 		const job = await queueScheduled();
-		await payload.jobs.cancel({ where: { id: { equals: job.id } } });
+		await payload.jobs.cancel({
+			overrideAccess: true,
+			where: { id: { equals: job.id } },
+		});
 
 		expect(hatchet.deleteSchedule).toHaveBeenCalledExactlyOnceWith(
 			job.hatchetScheduledId,
@@ -299,13 +361,16 @@ describe("hatchetPlugin disabled", () => {
 			(field) => ("name" in field ? field.name : undefined),
 		);
 
-		await payload.jobs.queue({ task: "ok", input: {} });
+		await payload.jobs.queue({ overrideAccess: true, task: "ok", input: {} });
 
 		expect(names).toContain("hatchetRunId");
 		expect(payload.config.jobs.autoRun).toHaveLength(1);
 		expect(
 			await payload.config.jobs.access?.run?.({
-				req: { user: {} } as unknown as PayloadRequest,
+				req: {
+					payload,
+					user: { collection: payload.config.admin.user },
+				} as unknown as PayloadRequest,
 			}),
 		).toBe(true);
 		expect(hatchet.runNoWait).not.toHaveBeenCalled();

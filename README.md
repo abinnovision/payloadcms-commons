@@ -17,7 +17,7 @@ them. None of them depends on another.
 | [`@abinnovision/payloadcms-colophon`](./packages/colophon)                 | System metadata in the admin sidebar, read from the environment at request time.              |
 | [`@abinnovision/payloadcms-dummy`](./packages/dummy)                       | Declarative, idempotent seeding: ordered seed units, natural-key upsert and references.       |
 | [`@abinnovision/payloadcms-email-lettermint`](./packages/email-lettermint) | Email adapter sending transactional mail through the Lettermint API.                          |
-| [`@abinnovision/payloadcms-hatchet`](./packages/hatchet)                   | Runs Payload jobs on Hatchet: Hatchet triggers, Payload executes.                             |
+| [`@abinnovision/payloadcms-hatchet`](./packages/hatchet)                   | Runs Payload jobs on Hatchet: Hatchet triggers, Payload executes. Payload 4.                  |
 | [`@abinnovision/payloadcms-mcpx`](./packages/mcpx)                         | MCP server over the content model, with a fixed tool surface and per-API-key capabilities.    |
 | [`@abinnovision/payloadcms-montage`](./packages/montage)                   | Typed block registry and RSC renderer for Payload blocks.                                     |
 | [`@abinnovision/payloadcms-oidc`](./packages/oidc)                         | Single sign-on through one OpenID Connect provider, with claim-mapped roles. Payload 4.       |
@@ -49,12 +49,12 @@ wayfinder's glue is a short adapter over whatever context the app already has
 ([both paths](./packages/wayfinder/docs/recipes.md)). colophon, mcpx, oidc and
 the Lettermint adapter touch nothing else at all.
 
-[`apps/example-v3`](./apps/example-v3) mounts every package but the Lettermint adapter,
+[`apps/example-v3`](./apps/example-v3) mounts the packages that support Payload 3,
 with the seams wired and a seed, written with dummy, that leaves a routed,
 localized site to click through. It stays on Payload 3.
 [`apps/example-v4`](./apps/example-v4) runs Payload 4 and mounts the packages
 that support it so far: montage and wayfinder behind the same routed, localized
-site, colophon, mcpx, oidc, and a seed written with dummy. Viewfinder is not among
+site, colophon, mcpx, oidc, hatchet, and a seed written with dummy. Viewfinder is not among
 them yet, so its blocks are not addressable from live preview.
 
 ## Compatibility
