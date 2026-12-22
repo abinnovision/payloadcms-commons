@@ -3,6 +3,8 @@ import { hasDraftsEnabled } from "payload/shared";
 
 import { fail } from "./errors.js";
 import { selectSeeds, sortSeeds } from "./graph.js";
+import { isDummyRef } from "./ref.js";
+import { isPlainObject } from "./walk.js";
 
 import type { DummyLocalization } from "./localized.js";
 import type { DummyReporter } from "./reporter.js";
@@ -15,14 +17,24 @@ import type {
 	Where,
 } from "payload";
 
+/** The field that identifies a collection's documents, or several of them. */
+type NaturalKey = string | readonly string[];
+
 export interface NormalizedOptions {
 	payload: Payload;
-	/** Sorted, then narrowed by `only`. */
+	/** Sorted, then narrowed by `only` and, in a plan, to what can be planned. */
 	seeds: readonly DummySeed[];
+	/** The seeds a plan leaves out, because only running them shows their writes. */
+	unplanned: readonly string[];
+	/** Whether seeds were left out, so what they declare is not known. */
+	partial: boolean;
 	/** Answers a collection's natural key, deriving it the first time. */
-	keyFor: (collection: CollectionSlug) => string;
-	/** The same, but answers undefined where a collection declares none. */
-	optionalKeyFor: (collection: CollectionSlug) => string | undefined;
+	keyFor: (collection: CollectionSlug) => NaturalKey;
+	/**
+	 * A natural key's value as one string that does not depend on ids. Refuses
+	 * one that does not carry exactly the collection's key fields.
+	 */
+	identify: (collection: CollectionSlug, key: unknown) => string;
 	/** Whether a write to this collection needs `_status` and `draft: false`. */
 	collectionHasDrafts: (collection: CollectionSlug) => boolean;
 	globalHasDrafts: (slug: GlobalSlug) => boolean;
@@ -30,12 +42,24 @@ export interface NormalizedOptions {
 	isUpload: (collection: CollectionSlug) => boolean;
 	/** The `filename` values Payload may store an upload of this basename under. */
 	uploadFilenames: (collection: CollectionSlug, basename: string) => string[];
-	/** The query that finds a document by its natural key value. */
-	keyWhere: (collection: CollectionSlug, key: string, value: unknown) => Where;
+	/**
+	 * The query that finds a document by its natural key value, which is a value
+	 * per field where the key has several.
+	 */
+	keyWhere: (
+		collection: CollectionSlug,
+		key: NaturalKey,
+		value: unknown,
+	) => Where;
 	/** The configured locales, undefined when localization is off. */
 	localization: DummyLocalization | undefined;
 	resetCollections: readonly CollectionSlug[];
 	fresh: boolean;
+	/** Whether documents the seed does not own are written. Set by `fresh` too. */
+	force: boolean;
+	prune: boolean;
+	/** Whether the run only reports what it would do. */
+	plan: boolean;
 	reporter: DummyReporter;
 }
 
@@ -48,15 +72,17 @@ export interface NormalizedOptions {
  */
 const deriveKey = (
 	collection: SanitizedCollectionConfig,
-	override: string | undefined,
-	/*
-	 * An upload collection falls back to Payload's own `filename`, so having no
-	 * unique field is an answer there rather than a failure. Ambiguity never is.
-	 */
-	optional: boolean,
-): string | undefined => {
+	override: NaturalKey | undefined,
+	/* Every upload has a `filename`, whether or not Payload marks it unique. */
+	isUpload: boolean,
+): NaturalKey => {
 	if (override !== undefined) {
-		return override;
+		return override.length > 0
+			? override
+			: fail(
+					`naturalKeys names no field for "${collection.slug}". Name the field, ` +
+						"or the fields, that identify a document.",
+				);
 	}
 
 	const names = collection.flattenedFields.flatMap((field) =>
@@ -78,8 +104,8 @@ const deriveKey = (
 		);
 	}
 
-	return optional
-		? undefined
+	return isUpload
+		? "filename"
 		: fail(
 				`Collection "${collection.slug}" has no unique field, so a seed ` +
 					"cannot identify its documents across runs. Name one in " +
@@ -125,7 +151,7 @@ export const normalizeOptions = (
 ): NormalizedOptions => {
 	const { payload } = options;
 	const overrides: DummyNaturalKeys = options.naturalKeys ?? {};
-	const keys = new Map<string, string>();
+	const keys = new Map<string, NaturalKey>();
 	const { localization } = payload.config;
 
 	const collectionConfig = (
@@ -144,35 +170,99 @@ export const normalizeOptions = (
 		);
 	};
 
-	const resolveKey = (
-		collection: CollectionSlug,
-		optional: boolean,
-	): string | undefined => {
-		const cached = keys.get(collection);
+	const isUpload = (collection: CollectionSlug): boolean =>
+		Boolean(collectionConfig(collection).upload);
 
-		if (cached !== undefined) {
-			return cached;
-		}
+	const keyFor = (collection: CollectionSlug): NaturalKey => {
+		const key =
+			keys.get(collection) ??
+			deriveKey(
+				collectionConfig(collection),
+				overrides[collection],
+				isUpload(collection),
+			);
 
-		const derived = deriveKey(
-			collectionConfig(collection),
-			overrides[collection],
-			optional,
-		);
+		keys.set(collection, key);
 
-		if (derived !== undefined) {
-			keys.set(collection, derived);
-		}
-
-		return derived;
+		return key;
 	};
+
+	const identify: NormalizedOptions["identify"] = (collection, key) => {
+		const fields = keyFor(collection);
+
+		if (typeof fields === "string") {
+			return isPlainObject(key)
+				? fail(
+						`${collection}: the natural key is the one field "${fields}", so ` +
+							"name the document by that value instead of by several fields.",
+					)
+				: String(key);
+		}
+
+		const parts = isPlainObject(key) ? key : {};
+		const missing = fields.filter((field) => parts[field] === undefined);
+		const unknown = Object.keys(parts).filter((it) => !fields.includes(it));
+
+		if (missing.length > 0 || unknown.length > 0) {
+			fail(
+				`${collection}: the natural key is made of ${fields.join(", ")}.` +
+					(missing.length > 0 ? ` Missing: ${missing.join(", ")}.` : "") +
+					(unknown.length > 0 ? ` Unknown: ${unknown.join(", ")}.` : ""),
+			);
+		}
+
+		return JSON.stringify(
+			fields.map((field) => {
+				const part = parts[field];
+
+				return isDummyRef(part)
+					? [part.collection, identify(part.collection, part.key)]
+					: part;
+			}),
+		);
+	};
+
+	const narrowed = options.only !== undefined && options.only.length > 0;
+
+	if (options.prune === true && narrowed) {
+		fail(
+			"prune cannot be combined with only: the seeds left out may declare " +
+				"the documents it would delete. Run every seed to prune.",
+		);
+	}
+
+	if (options.plan === true && options.fresh === true) {
+		fail(
+			"plan cannot be combined with fresh: a plan decides from the stored " +
+				"state, which a fresh run empties first. Plan without fresh.",
+		);
+	}
+
+	const sorted = sortSeeds(options.seeds);
+
+	for (const { id, run, entries } of sorted) {
+		if ((run === undefined) === (entries === undefined)) {
+			fail(
+				`Seed "${id}" has ${run ? "both run and" : "neither run nor"} ` +
+					"entries. Give it exactly one of them.",
+			);
+		}
+	}
+
+	const selected = selectSeeds(sorted, options.only);
+	const plan = options.plan ?? false;
+	const seeds = plan ? selected.filter((it) => it.entries) : selected;
+	const unplanned = selected
+		.filter((it) => !seeds.includes(it))
+		.map((it) => it.id);
 
 	return {
 		payload,
-		seeds: selectSeeds(sortSeeds(options.seeds), options.only),
+		seeds,
+		unplanned,
 		/* Derived lazily, so an ambiguous collection a seed never touches is fine. */
-		keyFor: (collection) => resolveKey(collection, false) as string,
-		optionalKeyFor: (collection) => resolveKey(collection, true),
+		keyFor,
+		identify,
 		collectionHasDrafts: (collection) =>
 			hasDraftsEnabled(collectionConfig(collection)),
 		globalHasDrafts: (slug) => {
@@ -180,11 +270,24 @@ export const normalizeOptions = (
 
 			return found ? hasDraftsEnabled(found) : false;
 		},
-		isUpload: (collection) => Boolean(collectionConfig(collection).upload),
+		isUpload,
 		uploadFilenames: (collection, basename) =>
 			storedFilenames(collectionConfig(collection), basename),
 		keyWhere: (collection, key, value) => {
 			const config = collectionConfig(collection);
+
+			if (typeof key !== "string") {
+				const parts = value as Record<string, unknown>;
+
+				return {
+					and: key.map((field) => ({
+						[field]:
+							parts[field] === null
+								? { exists: false }
+								: { equals: parts[field] },
+					})),
+				};
+			}
 
 			return key === "filename" &&
 				Boolean(config.upload) &&
@@ -199,7 +302,11 @@ export const normalizeOptions = (
 				}
 			: undefined,
 		resetCollections: options.resetCollections ?? [],
+		partial: narrowed || unplanned.length > 0,
 		fresh: options.fresh ?? false,
+		force: (options.force ?? false) || (options.fresh ?? false),
+		prune: options.prune ?? false,
+		plan,
 		reporter: options.reporter ?? {},
 	};
 };

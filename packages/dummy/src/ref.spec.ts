@@ -48,4 +48,19 @@ describe("describeRef", () => {
 	it("reads as collection and quoted key", () => {
 		expect(describeRef(dummyRef("authors", "ada"))).toBe('authors:"ada"');
 	});
+
+	it("reads as every part of a key with several fields", () => {
+		expect(
+			describeRef(
+				dummyRef("rounds", {
+					kind: "fitting",
+					season: dummyRef("seasons", "ss27"),
+					number: 1,
+					venue: null,
+				}),
+			),
+		).toBe(
+			'rounds:(kind: "fitting", season: seasons:"ss27", number: 1, venue: null)',
+		);
+	});
 });

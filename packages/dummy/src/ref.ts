@@ -1,4 +1,4 @@
-import type { DummyRef } from "./types.js";
+import type { DummyKey, DummyRef } from "./types.js";
 import type { CollectionSlug } from "payload";
 
 /*
@@ -13,11 +13,11 @@ const BRAND = "__dummyRef";
  * the shape of a single or `hasMany` relationship and of an upload field.
  *
  * @param collection The collection holding the document.
- * @param key The document's natural key value.
+ * @param key The document's natural key value, or one value per key field.
  */
 export const dummyRef = (
 	collection: CollectionSlug,
-	key: string,
+	key: DummyKey,
 ): DummyRef => ({
 	[BRAND]: "id",
 	collection,
@@ -29,11 +29,11 @@ export const dummyRef = (
  * which both take `{ relationTo, value }` rather than a bare id.
  *
  * @param collection The collection holding the document.
- * @param key The document's natural key value.
+ * @param key The document's natural key value, or one value per key field.
  */
 export const dummyPolyRef = (
 	collection: CollectionSlug,
-	key: string,
+	key: DummyKey,
 ): DummyRef => ({ [BRAND]: "polymorphic", collection, key });
 
 /** Whether a value is a ref token. */
@@ -48,5 +48,15 @@ export const isDummyRef = (value: unknown): value is DummyRef => {
 };
 
 /** How a ref reads in an error message. */
-export const describeRef = (ref: DummyRef): string =>
-	`${ref.collection}:"${ref.key}"`;
+export const describeRef = ({ collection, key }: DummyRef): string => {
+	if (typeof key === "string") {
+		return `${collection}:"${key}"`;
+	}
+
+	const parts = Object.entries(key).map(
+		([field, part]) =>
+			`${field}: ${isDummyRef(part) ? describeRef(part) : JSON.stringify(part)}`,
+	);
+
+	return `${collection}:(${parts.join(", ")})`;
+};

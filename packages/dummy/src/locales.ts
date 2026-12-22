@@ -2,14 +2,14 @@ import { dummyContext } from "./context.js";
 import { DummyNamedError } from "./errors.js";
 import { DummyRowMismatchError, graftRowIds } from "./walk.js";
 
-import type { DummyDocumentId } from "./types.js";
+import type { DummyDocumentId, DummyStored } from "./types.js";
 import type { Payload } from "payload";
 
 /** Reads a document or global as one locale stores it, for its row ids. */
 type ReadBack = (locale: string) => Promise<Record<string, unknown>>;
 
 /** Writes one locale's override over an existing document or global. */
-type WriteLocale = (locale: string, data: unknown) => Promise<void>;
+type WriteLocale = (locale: string, data: unknown) => Promise<DummyStored>;
 
 /**
  * Writes the extra locales of a document that has already been written.
@@ -26,12 +26,15 @@ type WriteLocale = (locale: string, data: unknown) => Promise<void>;
  * @param locales The overrides, already resolved of refs.
  * @param subject How the document reads in a message, such as `pages "/about"`.
  * @param io How to read a locale back and how to write one.
+ * @returns What the last write answered, undefined where there was none.
  */
 const writeLocales = async (
 	locales: Record<string, unknown>,
 	subject: string,
 	io: { read: ReadBack; write: WriteLocale },
-): Promise<void> => {
+): Promise<DummyStored | undefined> => {
+	let saved: DummyStored | undefined;
+
 	for (const [locale, data] of Object.entries(locales)) {
 		// eslint-disable-next-line no-await-in-loop -- each locale is read and written in turn
 		const stored = await io.read(locale);
@@ -53,8 +56,10 @@ const writeLocales = async (
 		}
 
 		// eslint-disable-next-line no-await-in-loop -- each locale is read and written in turn
-		await io.write(locale, grafted);
+		saved = await io.write(locale, grafted);
 	}
+
+	return saved;
 };
 
 /**
@@ -81,7 +86,7 @@ export const writeDocLocales = async (
 		drafts: boolean;
 	},
 	locales: Record<string, unknown>,
-): Promise<void> => {
+): Promise<DummyStored | undefined> =>
 	await writeLocales(locales, target.subject, {
 		read: async (locale) =>
 			await payload.findByID({
@@ -92,26 +97,25 @@ export const writeDocLocales = async (
 				fallbackLocale: false,
 				overrideAccess: true,
 			}),
-		write: async (locale, data) => {
+		write: async (locale, data) =>
 			await payload.update({
 				collection: target.collection,
 				id: target.id,
 				locale,
 				data: published(data, target.drafts) as never,
 				draft: false,
+				depth: 0,
 				overrideAccess: true,
 				context: dummyContext(),
-			});
-		},
+			}),
 	});
-};
 
 /** Writes the extra locales of a global. */
 export const writeGlobalLocales = async (
 	payload: Payload,
 	target: { slug: string; subject: string; drafts: boolean },
 	locales: Record<string, unknown>,
-): Promise<void> => {
+): Promise<DummyStored | undefined> =>
 	await writeLocales(locales, target.subject, {
 		read: async (locale) =>
 			await payload.findGlobal({
@@ -121,15 +125,14 @@ export const writeGlobalLocales = async (
 				fallbackLocale: false,
 				overrideAccess: true,
 			}),
-		write: async (locale, data) => {
+		write: async (locale, data) =>
 			await payload.updateGlobal({
 				slug: target.slug,
 				locale,
 				data: published(data, target.drafts) as never,
 				draft: false,
+				depth: 0,
 				overrideAccess: true,
 				context: dummyContext(),
-			});
-		},
+			}),
 	});
-};

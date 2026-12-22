@@ -28,8 +28,8 @@ const referenceLink = (label: string) =>
 export const pagesSeed = defineDummySeed({
 	id: "pages",
 	dependsOn: ["articles"],
-	run: async (ctx) => {
-		await ctx.doc(
+	entries: (d) => [
+		d.doc(
 			"pages",
 			{
 				title: "Home",
@@ -55,7 +55,7 @@ export const pagesSeed = defineDummySeed({
 							p(
 								"Every URL on this site is authored in the admin, including ",
 								referenceLink("Hello world")(
-									ctx.polyRef("articles", "hello-world"),
+									d.polyRef("articles", "hello-world"),
 									"this one",
 								),
 								".",
@@ -69,9 +69,8 @@ export const pagesSeed = defineDummySeed({
 				],
 			},
 			{ locales: { de: { title: "Startseite", _status: "published" } } },
-		);
-
-		await ctx.doc(
+		),
+		d.doc(
 			"pages",
 			{
 				title: "The team",
@@ -93,7 +92,7 @@ export const pagesSeed = defineDummySeed({
 								link: {
 									type: "reference",
 									label: "Hello world",
-									reference: ctx.polyRef("articles", "hello-world"),
+									reference: d.polyRef("articles", "hello-world"),
 								},
 							},
 						],
@@ -101,6 +100,6 @@ export const pagesSeed = defineDummySeed({
 				],
 			},
 			{ locales: { de: { title: "Das Team", _status: "published" } } },
-		);
-	},
+		),
+	],
 });

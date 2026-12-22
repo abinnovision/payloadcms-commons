@@ -1,6 +1,6 @@
 import { defineDummySeed } from "@abinnovision/payloadcms-dummy";
 
-import type { DummyContext } from "@abinnovision/payloadcms-dummy";
+import type { DummyEntriesContext } from "@abinnovision/payloadcms-dummy";
 
 /**
  * A Lexical editor state written by hand, so the seed can show the two richtext
@@ -16,7 +16,7 @@ import type { DummyContext } from "@abinnovision/payloadcms-dummy";
  * union Lexical produces, which is wider than anything worth restating here.
  * The ref itself is still typed, because `polyRef` returns one.
  */
-const introContent = (ctx: DummyContext) => ({
+const introContent = (d: DummyEntriesContext) => ({
 	root: {
 		type: "root",
 		format: "",
@@ -50,7 +50,7 @@ const introContent = (ctx: DummyContext) => ({
 							link: {
 								type: "reference",
 								label: "Hello world",
-								reference: ctx.polyRef("articles", "hello-world"),
+								reference: d.polyRef("articles", "hello-world"),
 							},
 						},
 						children: [
@@ -93,8 +93,8 @@ const introContent = (ctx: DummyContext) => ({
 export const pagesSeed = defineDummySeed({
 	id: "pages",
 	dependsOn: ["articles"],
-	run: async (ctx) => {
-		await ctx.doc(
+	entries: (d) => [
+		d.doc(
 			"pages",
 			{
 				title: "Home",
@@ -116,14 +116,13 @@ export const pagesSeed = defineDummySeed({
 					},
 					{
 						blockType: "rich-text-module",
-						content: introContent(ctx) as never,
+						content: introContent(d) as never,
 					},
 				],
 			},
 			{ locales: { de: { title: "Startseite" } } },
-		);
-
-		await ctx.doc(
+		),
+		d.doc(
 			"pages",
 			{
 				title: "The team",
@@ -145,7 +144,7 @@ export const pagesSeed = defineDummySeed({
 								link: {
 									type: "reference",
 									label: "Hello world",
-									reference: ctx.polyRef("articles", "hello-world"),
+									reference: d.polyRef("articles", "hello-world"),
 								},
 							},
 						],
@@ -153,6 +152,6 @@ export const pagesSeed = defineDummySeed({
 				],
 			},
 			{ locales: { de: { title: "Das Team" } } },
-		);
-	},
+		),
+	],
 });

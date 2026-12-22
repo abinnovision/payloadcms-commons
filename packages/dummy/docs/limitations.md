@@ -2,90 +2,73 @@
 
 ## Not included
 
-**No Payload plugin.** Seeding is a script, so there is nothing to add to `payload.config.ts` and
-no endpoint, admin view or job. A seed that should run on a schedule belongs in whatever already
-runs your jobs, calling `runDummySeeds`.
+**No generated content.** There is no faker and no lorem ipsum.
 
-**No data generation.** No faker, no lorem, no random names. Demo content is the thing a reviewer
-reads, so it is worth writing.
+**No JSON or YAML seed files.** A unit is a TypeScript module, checked against your generated types.
 
-**No JSON or YAML seed files.** A unit is a TypeScript module, which types against your generated
-types and can compute a value. A data file cannot.
+**No transactions.** Each write commits on its own, so a run that fails halfway leaves what it had
+written, uploaded files included. Fix the cause and run it again.
 
-**No transactions.** Each write commits on its own, so a run that fails halfway leaves what it
-had already written. Because every write is an upsert, the fix is to run it again. What this
-costs is atomicity: a half-seeded database is a real state, and a unit that fails after three of
-its five documents leaves three behind.
+**No remote uploads.** `ctx.upload` takes a local path.
 
-**No remote uploads.** `ctx.upload` takes a local path. Fetching a URL would make a seed depend
-on a service being up.
-
-**No sync.** A document a unit stopped declaring is not deleted. `--fresh` is the answer, and it
-only touches the collections you name.
-
-**No dry run, no diff, no content hashing.** A run does not report what it would change, and does
-not skip a document whose content is unchanged. Idempotence here means the upsert, nothing more.
-
-**No schema-aware reference checking.** A reference is not verified to sit in a relationship field
-pointing at that collection. Payload's own validation catches it with a better message than this
-package could invent.
-
-**No parallelism.** Units run one at a time even where the graph would allow otherwise. The
-database is the bottleneck, and a deterministic order is worth more than the difference.
+**No parallelism.** Units run one at a time, in a fixed order.
 
 ## Known gaps
 
-**A required field cannot hold a forward reference.** Payload validates on the first write, and
-nothing short of writing raw rows can satisfy a required relationship to a document that does not
-exist. The error names the reference and the `dependsOn` that fixes it. Add the edge, make the
-field optional, or write a placeholder with `keepIfExists` first (see
-[recipes](./recipes.md#circular-required-references)).
+**A required field cannot hold a forward reference.** Payload validates the first write, before the
+target exists. Add the `dependsOn` that the error names, make the field optional, or write a
+[placeholder](./recipes.md#circular-required-references) first.
 
-**A locale override's arrays must line up with the default locale's.** Where rows are shared
-across locales, row ids are grafted by position, because the author supplies none. An override
-with a different number of rows is refused rather than partly grafted. A genuinely different row
-count per locale needs per-row natural keys, which Payload rows do not have; use `ctx.payload`
-directly for that case. `dummyLocalized` builds every locale from one structure, so its arrays
-line up by construction.
-
-**Rows that exist only in a non-default locale get no id.** They are written as new rows, which
-is correct for an array that is itself `localized` and wrong for a shared one. The length rule
-makes the wrong case an error rather than a silent loss.
+**A locale override needs the same rows as the default locale.** Rows are
+[matched by position](./concepts.md#localized-writes-and-shared-rows), so a different number is
+refused. Use `ctx.payload` for an array that has to differ per locale.
 
 **A locale a seed never writes stays unpublished on Payload 4.** Payload 4 keeps `_status` per
 locale on a draft-enabled collection or global with localized fields, and a write publishes only
-its own locale, so a frontend that falls back to the default locale's content still finds that
-locale unpublished. Publishing it without content of its own fails validation wherever a
-localized field is required. Write every locale, with `dummyLocalized` or the `locales` option.
+its own locale. A frontend that falls back to the default locale's content still finds the other
+one unpublished. Write every locale, with `dummyLocalized` or the `locales` option.
 
-**A localized natural key resolves in the default locale.** Keying a collection on a localized
-field works, because the default locale is written first and the lookup runs there, but the key is
-then only unique per locale as far as the database is concerned. Prefer a non-localized field.
+**A localized natural key is looked up in the default locale.** The database only guarantees that
+it is unique per locale. Prefer a field that is not localized.
 
-**Uploads with rewritten filenames need a named key.** Payload rewrites `filename` on a collision,
-and a collection that renames files in a hook rewrites it always. Dedup then fails and every run
-creates another document. The run warns once per collection when it sees this; the fix is an
-indexed text field holding the original name, named in `naturalKeys`, such as
+**Uploads with rewritten filenames need a named key.** Payload renames a file on a collision, a hook
+may rename every file, and Payload 4 with local storage renames a file that is sent again
+(`hero.png` becomes `hero-1.png`). The seed's record still finds the document, but without the
+record the next run creates a second one. Add an indexed text field for the original name and set
 `naturalKeys: { media: "name" }`.
 
-**An upload's bytes are written outside any rollback.** Nothing undoes a file that landed before a
-later failure. A re-run overwrites it.
+**A missing upload file cannot be replaced on Payload 4.** The write fails with `ENOENT`. Restore the
+file, or delete the document and run again.
 
-**Each run adds versions.** Writes go through Payload's hooks and validation on purpose, so a
-collection with versions enabled accumulates one set per run, as an editor saving twice would.
-On Payload 4, which enables versions on every collection and global by default, that covers every
-collection without `versions: false`.
+**Each write adds a version.** This applies to every collection with versions, which on Payload 4 is
+the default. Unchanged documents are not written and add none, except under `--force`.
 
-**No derived upload sizes are exercised.** The test fixture's upload collection declares no
-`imageSizes`, so `sharp` is not a dependency of this package. Seeding a collection that does
-declare them works, but it is your app's `sharp` doing the work and this package's tests do not
-cover it.
+**A deleted link counts as an edit where a config has no plain field.** Payload's SQL adapters do not
+move `updatedAt` for a global or collection that has only arrays, blocks, localized or `hasMany`
+fields and no drafts, such as a navigation global. The seed compares the content there, so a link
+that became empty with its target is not repaired until `--force`. Edits go unnoticed only if a hook
+on the config itself removes its last plain value.
 
-**Generated types widen a hand-written Lexical state.** The generated type for a rich text field
-describes the node union Lexical produces. A literal written by hand rarely satisfies it, so the
-field usually needs a cast. References inside it are still typed.
+**Collections with `timestamps: false` are not protected.** Without `updatedAt`, a run cannot
+see an edit, so a seed change overwrites it. `--prune` skips these documents, and one whose key
+somebody changed is created again. Turn timestamps on, or pass `keepIfExists`.
 
-**A reference is admitted at every leaf.** `DummyData` allows a reference wherever a value sits,
-so a reference in a text field typechecks and fails at runtime instead. In the generated types a
-relationship id and a text field are both `string`, so there is no type-level signal to
-discriminate on.
+**A job or hook that saves a document between runs ends ownership.** So do a failed login and a
+password reset request on an account, because they move `updatedAt`. Run that unit with
+`--force --only <id>`.
+
+**A save made during a run counts as the run's own.** A later seed change can overwrite it, so do not
+edit while seeding. If the process is killed, the document it was writing may be reported as
+somebody else's. Run that unit with `--force --only <id>`.
+
+**The KV adapter has to be persistent.** With an in-memory adapter, every run treats all documents as
+somebody else's. Payload's default adapter keeps the records in the database they describe.
+
+**Calls that set different data on one document write it on every run.** Put the data in one call if
+the extra writes and versions matter.
+
+**A hand-written Lexical state needs a cast.** A literal rarely satisfies the generated node type.
+The [builders](./recipes.md#a-reference-inside-a-lexical-state) need none.
+
+**A reference typechecks in any field.** A relationship id and a text field are both `string` in the
+generated types, so a reference in a text field fails only at runtime.
