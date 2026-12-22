@@ -13,24 +13,44 @@
 		"format:fix": {},
 		"format:check": {},
 		"lint:fix": {
-			"dependsOn": ["^build"]
+			"dependsOn": ["^build", "generate"]
 		},
 		"lint:check": {
-			"dependsOn": ["^build"]
+			"dependsOn": ["^build", "generate"]
 		},
 		"typecheck": {
-			"dependsOn": ["^build"],
-			"inputs": ["src/**/*", "test/**/*"]
+			"dependsOn": ["^build", "generate"],
+			"inputs": [
+				"src/**/*",
+				"test/**/*",
+				"!src/payload-types.ts",
+				"!src/**/importMap.js"
+			]
 		},
-		"build": {
-			"inputs": ["src/**/*"],
-			"outputs": ["dist/**/*"],
+		"generate": {
+			"inputs": [
+				"src/**/*",
+				"!src/payload-types.ts",
+				"!src/**/importMap.js",
+				".env"
+			],
+			"outputs": ["src/payload-types.ts", "src/**/importMap.js"],
 			"dependsOn": ["^build"]
 		},
+		"build": {
+			"inputs": ["src/**/*", "!src/payload-types.ts", "!src/**/importMap.js"],
+			"outputs": ["dist/**/*"],
+			"dependsOn": ["^build", "generate"]
+		},
 		"test-unit": {
-			"dependsOn": ["^build"],
+			"dependsOn": ["^build", "generate"],
 			"outputs": ["coverage/**"],
-			"inputs": ["src/**/*", "test/**/*"]
+			"inputs": [
+				"src/**/*",
+				"test/**/*",
+				"!src/payload-types.ts",
+				"!src/**/importMap.js"
+			]
 		},
 		"test-integration": {
 			"dependsOn": ["^build"],
@@ -43,7 +63,7 @@
 		"dev": {
 			"cache": false,
 			"persistent": true,
-			"dependsOn": ["^build"]
+			"dependsOn": ["^build", "generate"]
 		}
 	}
 }

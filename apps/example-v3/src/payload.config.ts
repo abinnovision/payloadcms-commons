@@ -114,7 +114,7 @@ export default buildConfig({
 		}),
 		/*
 		 * Mounts the admin half of viewfinder on the two routed collections.
-		 * Run `yarn generate:importmap` after adding it, as for any plugin that
+		 * Run `yarn generate` after adding it, as for any plugin that
 		 * contributes admin components.
 		 */
 

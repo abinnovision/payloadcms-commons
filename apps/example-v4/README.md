@@ -22,6 +22,7 @@ it supports v4, and with it the live preview addressing and refresh-on-save.
 ```bash
 cp .env.example .env
 yarn install
+yarn workspace @internal/example-v4 generate
 yarn workspace @internal/example-v4 seed
 yarn workspace @internal/example-v4 dev
 ```
@@ -40,10 +41,9 @@ http://localhost:3001/admin, so it runs next to `example-v3` on port 3000.
 | `/de`, `/de/thema/journal` | the same documents in German                          |
 | `/sitemap.xml`             | every published URL in both locales                   |
 
-Changing the content model means
-`yarn workspace @internal/example-v4 generate:types` too, and then `yarn fix`:
-Payload writes `src/payload-types.ts` with its own formatting, which is not this
-repo's.
+`generate` writes the import map and `src/payload-types.ts`. Both are gitignored,
+and the turbo tasks (`yarn dev`, `yarn build`, `yarn check`) run `generate` first.
+Re-run it after changing plugins or the content model.
 
 | Variable         | Required | Purpose                                                        |
 | ---------------- | -------- | -------------------------------------------------------------- |
