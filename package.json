@@ -25,6 +25,7 @@
 		"sort:check": "sort-package-json '{packages,apps}/**!(node_modules)/package.json' 'package.json' --check",
 		"sort:fix": "sort-package-json '{packages,apps}/**!(node_modules)/package.json' 'package.json'",
 		"test": "vitest run --coverage --passWithNoTests",
+		"test-e2e": "vitest run --project '*#e2e' --passWithNoTests",
 		"test-integration": "vitest run --project '*#integration' --passWithNoTests",
 		"test-unit": "vitest run --project '*#unit' --coverage --passWithNoTests"
 	},

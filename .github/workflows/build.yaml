@@ -22,7 +22,7 @@ jobs:
       actions: write
       id-token: write
     with:
-      test-types: "unit,integration"
+      test-types: "unit,integration,e2e"
 
   publish-npm:
     name: Publish npm
