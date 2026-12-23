@@ -425,6 +425,27 @@ describe("ctx.lookup", () => {
 	});
 });
 
+describe("ctx.id", () => {
+	it("answers the id of a document, and fails where there is none", async () => {
+		const seen: unknown[] = [];
+		const seeds = content(async (ctx) => {
+			await ctx.doc("tags", { name: "Has an id" });
+			seen.push(await ctx.id("tags", "Has an id"));
+			await ctx.id("tags", "Has no id");
+		});
+
+		await expect(runDummySeeds({ payload, seeds })).rejects.toThrow(
+			/ctx\.id found no document tags:"Has no id"\n.*"tags" has: Has an id/,
+		);
+
+		const tag = await findOne(payload, "tags", {
+			name: { equals: "Has an id" },
+		});
+
+		expect(seen).toEqual([tag.id]);
+	});
+});
+
 describe("a natural key of several fields", () => {
 	const run = (
 		seeds: DummyRunOptions["seeds"],

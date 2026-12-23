@@ -54,8 +54,8 @@ ignored.
 
 ### Undeclared documents
 
-A document that an earlier run wrote is undeclared when no call, reference or `ctx.lookup` of this
-run named it. A plain run reports the ones the seed still owns. `--prune` deletes them, and links
+A document that an earlier run wrote is undeclared when no call, reference, `ctx.id` or
+`ctx.lookup` of this run named it. A plain run reports the ones the seed still owns. `--prune` deletes them, and links
 from other documents to them become empty. A required link makes the prune fail instead, after
 Payload 3 has already deleted an upload's file. A run with `--only` does not look for
 them.

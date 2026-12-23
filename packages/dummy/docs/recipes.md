@@ -145,10 +145,12 @@ the alignment on any element node.
 A link feature with its own fields gets its own builder, with the same signature as `link`:
 
 ```ts
+import { dummyPolyRef } from "@abinnovision/payloadcms-dummy";
+
 const buttonLink = rt.createLink((to) => ({
   ...(typeof to === "string"
     ? { linkType: "custom", url: to }
-    : { linkType: "internal", doc: ctx.polyRef(to.collection, to.key) }),
+    : { linkType: "internal", doc: dummyPolyRef(to) }),
   newTab: false,
   appearance: "button",
 }));
@@ -272,7 +274,8 @@ await runDummySeeds({
 });
 ```
 
-A reference then names a value per field, and a part can itself be a reference:
+A reference then names a value per field, and a part can itself be a reference. TypeScript checks
+the fields once the keys are [registered](../README.md#typed-keys):
 
 ```ts
 defineDummySeed({
@@ -328,7 +331,7 @@ defineDummySeed({
 ```
 
 `--plan` can preview a unit with `entries`. Use `run` where a unit needs an id back, reads with
-`ctx.lookup`, or calls `ctx.payload`.
+`ctx.id` or `ctx.lookup`, or calls `ctx.payload`.
 
 ## Checking a change with `--plan`
 

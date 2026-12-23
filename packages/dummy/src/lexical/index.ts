@@ -168,7 +168,7 @@ export const link = createLink((to) =>
 		? { linkType: "custom", url: to, newTab: false }
 		: {
 				linkType: "internal",
-				doc: dummyPolyRef(to.collection, to.key),
+				doc: dummyPolyRef(to),
 				newTab: false,
 			},
 );

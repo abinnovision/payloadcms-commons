@@ -10,6 +10,7 @@ import { createWriter } from "./writer.js";
 import type { NormalizedOptions } from "./options.js";
 import type {
 	DummyContext,
+	DummyDocumentId,
 	DummyEntriesContext,
 	DummyEntry,
 	DummyRef,
@@ -124,6 +125,12 @@ export const runDummySeeds = async (
 		replaying: () => replaying,
 	});
 
+	const find = async (ref: DummyRef): Promise<DummyDocumentId | undefined> => {
+		await store.warm([ref]);
+
+		return store.get(ref);
+	};
+
 	const ctx: DummyContext = {
 		doc: (collection, data, docOptions) =>
 			writer.doc(collection, data, {
@@ -138,12 +145,14 @@ export const runDummySeeds = async (
 				keepIfSet: globalOptions?.keepIfSet,
 				locales: globalOptions?.locales as Record<string, unknown> | undefined,
 			}),
-		lookup: async (collection, key) => {
+		lookup: (collection, key) => find(dummyRef(collection, key)),
+		id: async (collection, key) => {
 			const ref = dummyRef(collection, key);
 
-			await store.warm([ref]);
-
-			return store.get(ref);
+			return (
+				(await find(ref)) ??
+				fail(`ctx.id found no document ${describeUnresolved(ref, store)}`)
+			);
 		},
 		ref: dummyRef,
 		polyRef: dummyPolyRef,
