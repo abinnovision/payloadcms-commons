@@ -67,9 +67,9 @@ describe("hatchet e2e", () => {
 			.toMatchObject({ completedAt: expect.any(String), hasError: false });
 
 		const job = await getJob(id);
-		expect(await hatchet.runs.get_status(job?.hatchetRunId as string)).toBe(
-			COMPLETED,
-		);
+		await expect
+			.poll(() => hatchet.runs.get_status(job?.hatchetRunId as string), poll)
+			.toBe(COMPLETED);
 	});
 
 	it("runs a delayed job from a Hatchet scheduled run at its waitUntil", async () => {
