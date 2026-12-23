@@ -87,6 +87,7 @@ describe("createDummyConsoleReporter", () => {
 	const leftAlone = (
 		reason: "edited" | "option" | "trashed" | "unowned",
 		keys: string[],
+		outdated: string[] = [],
 	): string[] =>
 		captured(
 			(it) => {
@@ -97,6 +98,7 @@ describe("createDummyConsoleReporter", () => {
 						key,
 						action: "skipped",
 						reason,
+						...(outdated.includes(key) ? { outdated: true } : {}),
 					});
 				}
 
@@ -113,6 +115,18 @@ describe("createDummyConsoleReporter", () => {
 		expect(leftAlone("edited", ["/a"])).toEqual([
 			'dummy  kept  pages "/a" was saved since it was seeded. --force writes ' +
 				"the seed's version.",
+		]);
+	});
+
+	it("says for how many edited documents the seed has newer data", () => {
+		expect(leftAlone("edited", ["/a", "/b"], ["/b"])).toEqual([
+			'dummy  kept  pages "/a" and pages "/b" were saved since they were ' +
+				"seeded. The seed has newer data for 1 of them. --force writes the " +
+				"seed's version.",
+		]);
+		expect(leftAlone("edited", ["/a"], ["/a"])).toEqual([
+			'dummy  kept  pages "/a" was saved since it was seeded. The seed has ' +
+				"newer data for it. --force writes the seed's version.",
 		]);
 	});
 
@@ -170,6 +184,13 @@ describe("createDummyConsoleReporter", () => {
 					reason: "edited",
 				});
 				it.planned?.({
+					...event,
+					key: "/outdated",
+					action: "skipped",
+					reason: "edited",
+					outdated: true,
+				});
+				it.planned?.({
 					kind: "global",
 					slug: "banner",
 					key: "banner",
@@ -191,6 +212,8 @@ describe("createDummyConsoleReporter", () => {
 			'dummy  write       pages "/changed"',
 			'dummy  keep        pages "/edited" (saved since it was seeded, --force ' +
 				"writes the seed's version)",
+			'dummy  keep        pages "/outdated" (newer data in the seed, saved ' +
+				"since it was seeded, --force writes the seed's version)",
 			'dummy  keep        global "banner" (its keep option applies)',
 			'dummy  delete      pages "/old"',
 			'dummy  undeclared  tags "old" (--prune deletes it)',

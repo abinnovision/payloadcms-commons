@@ -21,14 +21,18 @@ export interface DecisionState {
 
 export type Decision =
 	| { action: "create" | "unchanged" | "write" }
-	| { action: "keep"; reason: NonNullable<DummyWriteEvent["reason"]> };
+	| {
+			action: "keep";
+			reason: NonNullable<DummyWriteEvent["reason"]>;
+			outdated?: true;
+	  };
 
 /**
  * Decides what one call does to its document or global. The first rule that
  * matches wins.
  *
  * A call listed in `pending` is unfinished: it is neither kept by its own keep
- * option nor unchanged, so the next run completes it.
+ * option nor in line with the seed, so the next run completes it.
  */
 export const decide = (state: DecisionState): Decision => {
 	const { stored, record } = state;
@@ -56,11 +60,15 @@ export const decide = (state: DecisionState): Decision => {
 			: { action: "keep", reason: "unowned" };
 	}
 
-	if (record.input === state.input && !unfinished) {
-		return { action: "unchanged" };
+	const outdated = record.input !== state.input || unfinished;
+
+	if (!state.owned) {
+		return {
+			action: "keep",
+			reason: "edited",
+			...(outdated ? { outdated } : {}),
+		};
 	}
 
-	return state.owned
-		? { action: "write" }
-		: { action: "keep", reason: "edited" };
+	return { action: outdated ? "write" : "unchanged" };
 };

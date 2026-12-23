@@ -78,10 +78,14 @@ describe("decide", () => {
 		).toEqual({ action: "write" });
 	});
 
-	it("leaves a document that is in line with the seed, edited or not", () => {
+	it("leaves an owned document that is in line with the seed", () => {
 		expect(decided({ input: "same" })).toEqual({ action: "unchanged" });
+	});
+
+	it("keeps an edited document the seed has not changed for", () => {
 		expect(decided({ input: "same", owned: false })).toEqual({
-			action: "unchanged",
+			action: "keep",
+			reason: "edited",
 		});
 	});
 
@@ -95,14 +99,19 @@ describe("decide", () => {
 		expect(decided({ owned: false })).toEqual({
 			action: "keep",
 			reason: "edited",
+			outdated: true,
 		});
 	});
 
 	it("does not complete an unfinished call over an edit", () => {
-		expect(decided({ owned: false, kept: true, record: unfinished })).toEqual({
-			action: "keep",
-			reason: "edited",
-		});
+		expect(
+			decided({
+				owned: false,
+				kept: true,
+				input: "same",
+				record: unfinished,
+			}),
+		).toEqual({ action: "keep", reason: "edited", outdated: true });
 	});
 
 	it("writes an owned document the seed has changed for", () => {

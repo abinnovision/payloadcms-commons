@@ -273,11 +273,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 				index(stored);
 				kept.add(subject);
 				count(slug, "skipped");
-				report({
-					...event,
-					action: "skipped",
-					reason: decision.reason,
-				});
+				report({ ...event, ...decision, action: "skipped" });
 
 				return stored;
 			}
