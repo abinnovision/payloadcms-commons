@@ -2024,7 +2024,7 @@ __metadata:
     jiti: "npm:^2.7.0"
     prettier: "npm:^3.10.3"
     rimraf: "npm:^6.1.5"
-    sort-package-json: "npm:^4.1.0"
+    sort-package-json: "npm:^4.2.0"
     turbo: "npm:^2.11.17"
     typescript: "npm:^6.0.3"
     vite: "npm:^8.4.4"
@@ -7048,10 +7048,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"git-hooks-list@npm:^4.1.1":
-  version: 4.2.1
-  resolution: "git-hooks-list@npm:4.2.1"
-  checksum: 10/39449520045539c03b1d45d3a010424849152d6f723b638c6f19cb8c8b0993bb30ed5ef09653f4d1c1356f5fb51a396059096d8bdfcb6ca7ccb54f6e26efc338
+"git-hooks-list@npm:^4.2.1":
+  version: 4.3.1
+  resolution: "git-hooks-list@npm:4.3.1"
+  checksum: 10/d1c42a9ae8378ccb13bc22fd6207ac2b18b362ac20cb51ab43de85244b6da28d7d335bd4a1f91af6ca2bef63404f45858e5a35b8e0b434b27f8b677537ea1dd9
   languageName: node
   linkType: hard
 
@@ -10079,7 +10079,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"semver@npm:^7.3.5, semver@npm:^7.5.4, semver@npm:^7.7.2, semver@npm:^7.7.3, semver@npm:^7.7.4, semver@npm:^7.8.6":
+"semver@npm:^7.3.5, semver@npm:^7.5.4, semver@npm:^7.7.2, semver@npm:^7.7.3, semver@npm:^7.7.4, semver@npm:^7.8.5, semver@npm:^7.8.6":
   version: 7.8.6
   resolution: "semver@npm:7.8.6"
   bin:
@@ -10320,27 +10320,27 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sort-object-keys@npm:^2.0.1":
+"sort-object-keys@npm:^2.1.0":
   version: 2.1.0
   resolution: "sort-object-keys@npm:2.1.0"
   checksum: 10/a0a18a6f4ab601adb889204a83e2664a4810042dd9680e588cabb47fffd40473939ce3fda5a28fdb58bac0762a7b45ad442815465b978d4b243bab840df3d7cd
   languageName: node
   linkType: hard
 
-"sort-package-json@npm:^4.1.0":
-  version: 4.1.0
-  resolution: "sort-package-json@npm:4.1.0"
+"sort-package-json@npm:^4.2.0":
+  version: 4.2.0
+  resolution: "sort-package-json@npm:4.2.0"
   dependencies:
     detect-indent: "npm:^7.0.2"
     detect-newline: "npm:^4.0.1"
-    git-hooks-list: "npm:^4.1.1"
+    git-hooks-list: "npm:^4.2.1"
     is-plain-obj: "npm:^4.1.0"
-    semver: "npm:^7.7.3"
-    sort-object-keys: "npm:^2.0.1"
-    tinyglobby: "npm:^0.2.15"
+    semver: "npm:^7.8.5"
+    sort-object-keys: "npm:^2.1.0"
+    tinyglobby: "npm:^0.2.17"
   bin:
     sort-package-json: cli.js
-  checksum: 10/7b9cd0ed1a4cc373ff93d3ee49819ef60b6a91ecf1554b70b727376e1aed95f7001bf83be995581658cf6073937636ea572ae3cf15299d78ce9e57734190664a
+  checksum: 10/94d1b9ccc5cc5409f206bc4f5c9f3fc6318586a83910fe1f0e516660a7eb3d69b03eecb86d6668ecaff4c90ec44d3a468b4e61da3373e0ce9782a2e372b04449
   languageName: node
   linkType: hard
 
