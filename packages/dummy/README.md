@@ -97,7 +97,13 @@ defineDummySeed({
 });
 ```
 
-`doc` takes `keepIfExists: true`, which creates the document once and leaves it alone on later runs.
+The `options` of `doc`:
+
+| Option         | Does                                                                                                                             |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `keepIfExists` | Creates the document once and leaves it alone on later runs.                                                                     |
+| `user`         | A reference to the account that hooks see as `req.user`, for a hook that [sets the author](./docs/recipes.md#writing-as-a-user). |
+| `context`      | Added to the request context that hooks see.                                                                                     |
 
 `upload` takes the path of a local file, or a [file from memory](./docs/recipes.md#a-generated-file).
 
@@ -226,7 +232,7 @@ On Payload 4, data without `localized`
 
 ## Hooks
 
-Every seed write passes `context: { dummy: true }`. `isDummyWrite(req)` tells a hook about it, so
+Every seed write passes `context: { dummy: true }`, next to what the entry adds. `isDummyWrite(req)` tells a hook about it, so
 it can [skip revalidation or emails](./docs/integration.md#hooks-with-side-effects).
 
 ## Options

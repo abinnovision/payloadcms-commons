@@ -3,7 +3,7 @@ import { DummyNamedError } from "./errors.js";
 import { DummyRowMismatchError, graftRowIds } from "./walk.js";
 
 import type { DummyDocumentId, DummyStored } from "./types.js";
-import type { Payload } from "payload";
+import type { Payload, RequestContext } from "payload";
 
 /** Reads a document or global as one locale stores it, for its row ids. */
 type ReadBack = (locale: string) => Promise<Record<string, unknown>>;
@@ -84,6 +84,9 @@ export const writeDocLocales = async (
 		id: DummyDocumentId;
 		subject: string;
 		drafts: boolean;
+		/** Whom hooks see as `req.user`. */
+		user?: DummyStored | undefined;
+		context?: RequestContext | undefined;
 	},
 	locales: Record<string, unknown>,
 ): Promise<DummyStored | undefined> =>
@@ -106,7 +109,8 @@ export const writeDocLocales = async (
 				draft: false,
 				depth: 0,
 				overrideAccess: true,
-				context: dummyContext(),
+				user: target.user,
+				context: dummyContext(target.context),
 			}),
 	});
 

@@ -36,6 +36,8 @@ export interface NormalizedOptions {
 	/** Whether a write to this collection needs `_status` and `draft: false`. */
 	collectionHasDrafts: (collection: CollectionSlug) => boolean;
 	globalHasDrafts: (slug: GlobalSlug) => boolean;
+	/** Whether a collection holds accounts, so one can be the `user` of a write. */
+	isAuth: (collection: CollectionSlug) => boolean;
 	/** Whether a collection stores uploads, so a file is accepted. */
 	isUpload: (collection: CollectionSlug) => boolean;
 	/** The `filename` values Payload may store an upload of this basename under. */
@@ -249,6 +251,7 @@ export const normalizeOptions = (
 
 			return found ? hasDraftsEnabled(found) : false;
 		},
+		isAuth: (collection) => Boolean(collectionConfig(collection).auth),
 		isUpload,
 		uploadFilenames: (collection, basename) =>
 			storedFilenames(collectionConfig(collection), basename),
