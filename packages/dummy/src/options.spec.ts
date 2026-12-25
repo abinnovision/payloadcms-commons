@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { normalizeOptions } from "./options.js";
-import { dummyRef } from "./ref.js";
+import { ref } from "./ref.js";
 import { buildFixtureConfig } from "../test/fixtures/config.js";
 
-import type { DummyRunOptions, DummySeed } from "./types.js";
+import type { DummyRunOptions } from "./types.js";
 import type { Payload, SanitizedConfig } from "payload";
 
 /*
@@ -146,7 +146,7 @@ describe("normalizeOptions", () => {
 		const options = await normalize({
 			naturalKeys: { posts: ["title", "hero"] },
 		});
-		const hero = dummyRef("media", "hero.png");
+		const hero = ref("media", "hero.png");
 
 		expect(options.identify("posts", { hero, title: "Intro" })).toBe(
 			'["Intro",["media","hero.png"]]',
@@ -188,41 +188,10 @@ describe("normalizeOptions", () => {
 		});
 	});
 
-	it("refuses a seed without exactly one of run and entries, naming it", async () => {
-		const run = () => Promise.resolve();
-
-		await expect(
-			normalize({
-				// @ts-expect-error -- the type admits one of the two
-				seeds: [{ id: "both", run, entries: () => [] }],
-			}),
-		).rejects.toThrow(/Seed "both" has both run and entries/);
-		await expect(
-			normalize({
-				// @ts-expect-error -- the type asks for one of the two
-				seeds: [{ id: "none" }],
-			}),
-		).rejects.toThrow(/Seed "none" has neither run nor entries/);
-	});
-
 	it("refuses to plan a fresh run", async () => {
 		await expect(normalize({ plan: true, fresh: true })).rejects.toThrow(
 			/plan cannot be combined with fresh/,
 		);
-	});
-
-	it("leaves seeds with run out of a plan, and out of a plan only", async () => {
-		const seeds: DummySeed[] = [
-			{ id: "written", run: () => Promise.resolve() },
-			{ id: "declared", entries: () => [] },
-		];
-		const planned = await normalize({ seeds, plan: true });
-		const run = await normalize({ seeds });
-
-		expect(planned.seeds.map((it) => it.id)).toEqual(["declared"]);
-		expect(planned).toMatchObject({ unplanned: ["written"], partial: true });
-		expect(run.seeds.map((it) => it.id)).toEqual(["written", "declared"]);
-		expect(run).toMatchObject({ unplanned: [], partial: false });
 	});
 
 	it("defaults fresh, the reset list and the reporter", async () => {

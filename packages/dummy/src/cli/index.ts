@@ -18,15 +18,13 @@ export interface DummyCliOptions extends Omit<
 	payload: () => Promise<Payload>;
 	/** Default `process.argv.slice(2)`. */
 	argv?: readonly string[] | undefined;
-	/** Default {@link createDummyConsoleReporter}. */
-	reporter?: DummyRunOptions["reporter"];
 }
 
 const USAGE = `Usage: payload run <seed script> [options]
 
   --force            Write every declared document, also one the seed does not
                      own or that is unchanged, and send the files of uploads
-                     again. Keep options still apply.
+                     again. keepIfExists still applies.
   --fresh            Delete the reset collections before seeding. Implies --force.
   --prune            Delete documents an earlier run wrote that no seed declares
                      any more, unless somebody saved them since. A document
@@ -34,8 +32,8 @@ const USAGE = `Usage: payload run <seed script> [options]
                      and links from other documents to a deleted one become
                      empty. Not available with --only.
   --plan             Show what a run would do and write nothing. Combines with
-                     --force and --prune, not with --fresh. Seeds with run
-                     instead of entries are not planned.
+                     --force and --prune, not with --fresh. A call is
+                     listed, but not run.
   --only <id>        Run only this seed. Repeatable.
   --quiet            Print the tally, the warnings, what was kept and the lines
                      of a plan only.
@@ -113,9 +111,7 @@ export const runDummyCli = async (
 			prune: flags.prune ?? false,
 			plan: flags.plan ?? false,
 			...(flags.only === undefined ? {} : { only: flags.only }),
-			reporter:
-				options.reporter ??
-				createDummyConsoleReporter({ quiet: flags.quiet ?? false }),
+			reporter: createDummyConsoleReporter({ quiet: flags.quiet ?? false }),
 		});
 
 		return 0;

@@ -9,7 +9,7 @@ import type { DummySeed } from "@abinnovision/payloadcms-dummy";
 /**
  * Enough content to exercise every package at once.
  *
- * Declared in reading order; the runner sorts them by `dependsOn`.
+ * Written in this order.
  */
 export const seeds: readonly DummySeed[] = [
 	usersSeed,

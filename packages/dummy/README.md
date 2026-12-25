@@ -24,29 +24,26 @@ ESM only, like Payload itself. There is no plugin to add to `payload.config.ts`.
 
 ## Setup
 
-Declare the units, then run them from a script:
+Declare the seeds, then run them from a script:
 
 ```ts
 // src/seeds/index.ts
-import { defineDummySeed } from "@abinnovision/payloadcms-dummy";
+import { defineDummySeed, doc, ref } from "@abinnovision/payloadcms-dummy";
 
 export const seeds = [
   defineDummySeed({
     id: "sections",
-    run: async (ctx) => {
-      await ctx.doc("sections", { slug: "journal", title: "Journal" });
-    },
+    entries: () => [doc("sections", { slug: "journal", title: "Journal" })],
   }),
   defineDummySeed({
     id: "articles",
-    dependsOn: ["sections"],
-    run: async (ctx) => {
-      await ctx.doc("articles", {
+    entries: () => [
+      doc("articles", {
         slug: "hello-world",
         title: "Hello world",
-        section: ctx.ref("sections", "journal"),
-      });
-    },
+        section: ref("sections", "journal"),
+      }),
+    ],
   }),
 ];
 ```
@@ -77,46 +74,66 @@ await runDummyCli({
 Keep the trailing `--`. Without it `payload run` swallows the flags, and `--fresh` silently does
 nothing.
 
-## Seed units
+## Seeds
 
-A unit has an `id`, an optional `dependsOn`, and either `run` or [`entries`](#entries). `run`
-writes through its context:
+A seed has an `id` and `entries`, a function that returns the list of what to write. It may be
+async. Seeds run in the order of the array, and so do the entries in each.
 
-| Call                                  | Does                                                                        |
-| ------------------------------------- | --------------------------------------------------------------------------- |
-| `ctx.doc(collection, data, options?)` | Upserts a document by its natural key and answers its id.                   |
-| `ctx.upload(collection, path, data?)` | Uploads a local file, reusing the document for that basename.               |
-| `ctx.global(slug, data, options?)`    | Writes a global.                                                            |
-| `ctx.id(collection, key)`             | The id of a document from this run or the database. Fails if there is none. |
-| `ctx.lookup(collection, key)`         | The same, but answers `undefined` if there is none.                         |
+| Entry                             | Does                                                          |
+| --------------------------------- | ------------------------------------------------------------- |
+| `doc(collection, data, options?)` | Upserts a document by its natural key.                        |
+| `upload(collection, path, data?)` | Uploads a local file, reusing the document for that basename. |
+| `global(slug, data)`              | Writes a global.                                              |
+| `call(name, run)`                 | Runs [your own code](#your-own-code) between two writes.      |
 
-`ctx.doc` and `ctx.global` take `keepIfSet: "field"`, which leaves the document alone once that
-field has a value. `ctx.doc` also takes `keepIfExists: true`, which creates the document once and
-leaves it alone on later runs.
+These are plain functions, so a helper that builds entries or data can live in any file:
 
-`ctx.payload` is the raw instance, for anything else. Payload 4's Local API enforces access by
-default, so pass `overrideAccess: true` where a call should run as the system.
+```ts
+const tag = (name: string) => doc("tags", { name });
 
-Units run in `dependsOn` order. A duplicate id, an unknown dependency or a cycle is refused before
-the first write.
+defineDummySeed({
+  id: "tags",
+  entries: () => ["news", "guides", "releases"].map(tag),
+});
+```
 
-### Entries
+`doc` takes `keepIfExists: true`, which creates the document once and leaves it alone on later runs.
 
-A unit that is a list of documents can say so:
+All `entries` are read before the first write, so an error in one stops the run before it changes
+anything.
+
+### Your own code
+
+`call` is for what a list of documents cannot express, such as a service of your app that creates
+documents itself:
 
 ```ts
 defineDummySeed({
-  id: "sections",
-  entries: (d) => [
-    d.doc("sections", { slug: "journal", title: "Journal" }),
-    d.doc("sections", { slug: "notes", title: "Notes" }),
+  id: "orders",
+  entries: () => [
+    doc("customers", { email: "ada@example.com" }),
+    call("place an order", async ({ payload, id }) => {
+      const customer = await id("customers", "ada@example.com");
+      const { totalDocs } = await payload.count({
+        collection: "orders",
+        where: { customer: { equals: customer } },
+        overrideAccess: true,
+      });
+
+      if (totalDocs === 0) {
+        await placeOrder(payload, { customer });
+      }
+    }),
   ],
 });
 ```
 
-`d` has `doc`, `upload`, `global`, `ref`, `polyRef` and `localized`, with the same arguments as on
-`ctx`, but no `id`, `lookup` or `payload`. `entries` may be async. [`--plan`](#options) can only preview
-units written this way.
+`id` answers the id of a document from this run or the database, and fails if there is none.
+`payload` is the raw instance. Payload 4's Local API enforces access by default, so pass
+`overrideAccess: true` where the code should run as the system.
+
+A call runs on every seed run, hence the check whether its work is already done.
+[`--plan`](#options) names it but does not run it.
 
 ## Natural keys
 
@@ -135,8 +152,8 @@ A run that writes to a collection without a clear key fails and names the candid
 
 ### Typed keys
 
-Register the natural keys once, and TypeScript checks every key passed to `ref`, `polyRef`, `id`
-and `lookup`:
+Register the natural keys once, and TypeScript checks every key passed to `ref`, `polyRef` and
+the `id` of a call:
 
 ```ts
 // src/seeds/natural-keys.ts
@@ -160,59 +177,50 @@ check off. Pass the same object to the run as `naturalKeys`.
 
 ## References
 
-`ctx.ref(collection, key)` resolves to the document's id, for a relationship, a `hasMany` entry or
-an upload field. `ctx.polyRef` resolves to `{ relationTo, value }`, for a polymorphic relationship
-or a rich text link, and also takes a reference in place of the two arguments. Both work at any depth, in arrays, blocks and Lexical nodes. The `./lexical`
-entrypoint has [builders for Lexical states](./docs/recipes.md#a-reference-inside-a-lexical-state).
+`ref(collection, key)` resolves to the document's id, for a relationship, a `hasMany` entry or an
+upload field. `polyRef` resolves to `{ relationTo, value }`, for a polymorphic relationship or a
+rich text link, and also takes a reference in place of the two arguments. Both work at any depth, in
+arrays, blocks and Lexical nodes. The `./lexical` entrypoint has
+[builders for Lexical states](./docs/recipes.md#a-reference-inside-a-lexical-state).
 
-A reference may point at a document that a later unit writes. The field is left out of the first
-write, and the call is repeated once every unit has run, so two collections can reference each
+A reference may point at a document that a later entry writes. The field is left out of the first
+write, and the entry is repeated once every seed has run, so two collections can reference each
 other:
 
 ```ts
 defineDummySeed({
   id: "authors",
-  run: async (ctx) => {
-    // Written by the "books" unit, which runs after this one.
-    await ctx.doc("authors", {
-      name: "Ada",
-      featuredBook: ctx.ref("books", "Notes"),
-    });
-  },
+  entries: () => [
+    // Written by the "books" seed, which runs after this one.
+    doc("authors", { name: "Ada", featuredBook: ref("books", "Notes") }),
+  ],
 });
 ```
 
 A `required` field cannot wait. Payload refuses the first write, and the error names the reference
-and the `dependsOn` that fixes it. A reference that never resolves fails the run and lists the keys
+whose entry has to move up. A reference that never resolves fails the run and lists the keys
 that exist.
 
 ## Localization
 
-`dummyLocalized` builds the data once per configured locale and picks each value with `t`:
+`localized` builds the data of a `doc`, `upload` or `global` once per configured locale and picks each value
+with `t`:
 
 ```ts
-await ctx.doc(
+doc(
   "posts",
-  dummyLocalized((t) => ({
+  localized((t) => ({
     title: t({ en: "The first post", de: "Der erste Beitrag" }),
   })),
 );
 ```
 
-Or name the extra locales in the same call:
+A locale without a value gets the default locale's.
 
-```ts
-await ctx.doc(
-  "posts",
-  { title: "The first post" },
-  { locales: { de: { title: "Der erste Beitrag" } } },
-);
-```
-
-An array in an override needs the same rows in the same order as in the default locale, because
+An array needs the same rows in the same order in every locale, because
 [locales share them](./docs/concepts.md#localized-writes-and-shared-rows). A mismatch is refused.
-On Payload 4 a locale the seed never writes
-[stays unpublished](./docs/limitations.md#known-gaps).
+On Payload 4, data without `localized`
+[publishes only the default locale](./docs/limitations.md#known-gaps).
 
 ## Hooks
 
@@ -221,18 +229,18 @@ it can [skip revalidation or emails](./docs/integration.md#hooks-with-side-effec
 
 ## Options
 
-| Option             | Flag          | Default | Description                                                                        |
-| ------------------ | ------------- | ------- | ---------------------------------------------------------------------------------- |
-| `payload`          |               | none    | The initialised instance. A thunk, on the CLI.                                     |
-| `seeds`            |               | none    | The declared units, in any order.                                                  |
-| `naturalKeys`      |               | derived | The field or fields that identify a collection's documents.                        |
-| `resetCollections` |               | `[]`    | What `fresh` empties, in reverse dependency order.                                 |
-| `reporter`         |               | silent  | Receives progress. The CLI prints to the console.                                  |
-| `force`            | `--force`     | `false` | Write every declared document, edited ones too, and resend upload files.           |
-| `fresh`            | `--fresh`     | `false` | Delete `resetCollections` first. Implies `force`.                                  |
-| `prune`            | `--prune`     | `false` | Delete documents the seed owns and no longer declares. Not with `only`.            |
-| `plan`             | `--plan`      | `false` | Report what a run would do and write nothing. Not with `fresh`.                    |
-| `only`             | `--only <id>` | all     | Run only these units, without their dependencies. Repeat the flag to name several. |
+| Option             | Flag          | Default | Description                                                              |
+| ------------------ | ------------- | ------- | ------------------------------------------------------------------------ |
+| `payload`          |               | none    | The initialised instance. A thunk, on the CLI.                           |
+| `seeds`            |               | none    | The seeds, in the order they run.                                        |
+| `naturalKeys`      |               | derived | The field or fields that identify a collection's documents.              |
+| `resetCollections` |               | `[]`    | What `fresh` empties, in this order.                                     |
+| `reporter`         |               | silent  | Receives progress. The CLI prints to the console.                        |
+| `force`            | `--force`     | `false` | Write every declared document, edited ones too, and resend upload files. |
+| `fresh`            | `--fresh`     | `false` | Delete `resetCollections` first. Implies `force`.                        |
+| `prune`            | `--prune`     | `false` | Delete documents the seed owns and no longer declares. Not with `only`.  |
+| `plan`             | `--plan`      | `false` | Report what a run would do and write nothing. Not with `fresh`.          |
+| `only`             | `--only <id>` | all     | Run only these seeds. Repeat the flag to name several.                   |
 
 The CLI also has `--quiet` and `--help`. `runDummyCli` never rejects: a failed seed sets
 `process.exitCode`, which stops a CI step.
@@ -247,21 +255,38 @@ overwrites edits made to seeded documents, once:
 yarn seed --force
 ```
 
+It also overwrites a global that `keepIfSet` used to protect.
+
 On Payload 4, `--force` stops at an upload whose stored file is missing. Restore the file or delete
 the document, then run again. With local storage, it also
 [renames every uploaded file](./docs/limitations.md#known-gaps).
 
-The other breaking changes:
+A seed is now always a list. These parts of the API are gone:
 
-| Change                                                    | What to do                                                               |
-| --------------------------------------------------------- | ------------------------------------------------------------------------ |
-| A document saved since the last run is kept               | Pass `--force` in the script if the seed should win                      |
-| An unchanged document is not written, so no hooks run     | Pass `--force` where hooks have to run every time                        |
-| A missing `payload-kv` table fails the run                | Create and run the app's migrations                                      |
-| `--fresh` writes every declared document and global       | Remove workarounds for kept globals pointing nowhere                     |
-| `updated` counts less, `unchanged` is new, so are actions | Adjust code that reads tallies or reporter events                        |
-| `DummyRef.key` may be an object                           | Adjust code that reads it as a string                                    |
-| `DummySeed` is a union of `run` and `entries`             | Adjust code that calls `seed.run`, extends the type or uses `Omit` on it |
+| 1.x                                   | 2.0                                                                                 |
+| ------------------------------------- | ----------------------------------------------------------------------------------- |
+| `run: async (ctx) => { ... }`         | `entries: () => [...]`                                                              |
+| `ctx.doc`, `ctx.upload`, `ctx.global` | The imported `doc`, `upload` and `global`, as items of the list                     |
+| `ctx.payload`                         | The arguments of a [`call`](#your-own-code)                                         |
+| `ctx.ref`, `dummyRef`                 | `ref`                                                                               |
+| `ctx.polyRef`, `dummyPolyRef`         | `polyRef`                                                                           |
+| `ctx.localized`, `dummyLocalized`     | `localized`                                                                         |
+| The `locales` option                  | `localized`                                                                         |
+| `dependsOn`                           | The order of the `seeds` array                                                      |
+| `keepIfSet`                           | Remove it, edited documents are kept. For one the seed only creates: `keepIfExists` |
+| `createDummyConsoleReporter`          | `runDummyCli`, or [your own reporter](./docs/integration.md#reporters)              |
+| `DummyContext`, `DummyGlobalOptions`  | Not needed, helpers take no context                                                 |
+
+The behavior changed too:
+
+| Change                                                    | What to do                                           |
+| --------------------------------------------------------- | ---------------------------------------------------- |
+| A document saved since the last run is kept               | Pass `--force` in the script if the seed should win  |
+| An unchanged document is not written, so no hooks run     | Pass `--force` where hooks have to run every time    |
+| A missing `payload-kv` table fails the run                | Create and run the app's migrations                  |
+| `--fresh` writes every declared document and global       | Remove workarounds for kept globals pointing nowhere |
+| `updated` counts less, `unchanged` is new, so are actions | Adjust code that reads tallies or reporter events    |
+| `DummyRef.key` may be an object                           | Adjust code that reads it as a string                |
 
 ## Documentation
 

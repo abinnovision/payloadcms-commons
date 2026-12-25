@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { bootPayload } from "./helpers/payload.js";
 import { defineDummySeed } from "../../src/define-seed.js";
-import { dummyLocalized } from "../../src/localized.js";
+import { doc, global } from "../../src/entries.js";
+import { localized } from "../../src/localized.js";
+import { ref } from "../../src/ref.js";
 import { runDummySeeds } from "../../src/run.js";
 
 import type { Payload } from "payload";
@@ -29,17 +31,19 @@ const titleIn = async (slug: string, locale: "de" | "en"): Promise<unknown> => {
 };
 
 describe("localized writes", () => {
-	it("writes the default locale and the overrides, and keeps both on a re-run", async () => {
+	it("writes every locale, and keeps them on a re-run", async () => {
 		const seeds = [
 			defineDummySeed({
 				id: "pages",
-				run: async (ctx) => {
-					await ctx.doc(
+				entries: () => [
+					doc(
 						"pages",
-						{ slug: "/", title: "Home" },
-						{ locales: { de: { title: "Startseite" } } },
-					);
-				},
+						localized((t) => ({
+							slug: "/",
+							title: t({ en: "Home", de: "Startseite" }),
+						})),
+					),
+				],
 			}),
 		];
 
@@ -63,27 +67,20 @@ describe("localized writes", () => {
 		const seeds = [
 			defineDummySeed({
 				id: "routes",
-				run: async (ctx) => {
-					await ctx.global(
+				entries: () => [
+					global(
 						"routes",
-						{
+						localized((t) => ({
 							entries: [
 								{ collectionName: "pages", path: "/*slug" },
-								{ collectionName: "sections", path: "/topic/:slug" },
-							],
-						},
-						{
-							locales: {
-								de: {
-									entries: [
-										{ collectionName: "pages", path: "/*slug" },
-										{ collectionName: "sections", path: "/thema/:slug" },
-									],
+								{
+									collectionName: "sections",
+									path: t({ en: "/topic/:slug", de: "/thema/:slug" }),
 								},
-							},
-						},
-					);
-				},
+							],
+						})),
+					),
+				],
 			}),
 		];
 
@@ -128,20 +125,18 @@ describe("localized writes", () => {
 			seeds: [
 				defineDummySeed({
 					id: "posts",
-					run: async (ctx) => {
-						await ctx.doc(
+					entries: () => [
+						doc(
 							"posts",
-							{
+							localized((t) => ({
 								title: "Serial",
-								chapters: [{ heading: "One" }, { heading: "Two" }],
-							},
-							{
-								locales: {
-									de: { chapters: [{ heading: "Eins" }, { heading: "Zwei" }] },
-								},
-							},
-						);
-					},
+								chapters: [
+									{ heading: t({ en: "One", de: "Eins" }) },
+									{ heading: t({ en: "Two", de: "Zwei" }) },
+								],
+							})),
+						),
+					],
 				}),
 			],
 		});
@@ -169,29 +164,27 @@ describe("localized writes", () => {
 	 * own rows per locale, so there is nothing to line up against on a first
 	 * write, and this global is the shape where a mismatch really does lose data.
 	 */
-	it("refuses an override that does not line up with the shared rows", async () => {
+	it("refuses a locale that does not line up with the shared rows", async () => {
 		await expect(
 			runDummySeeds({
 				payload,
 				seeds: [
 					defineDummySeed({
 						id: "routes",
-						run: async (ctx) => {
-							await ctx.global(
+						entries: () => [
+							global(
 								"routes",
-								{
-									entries: [
-										{ collectionName: "pages", path: "/a" },
-										{ collectionName: "posts", path: "/b" },
-									],
-								},
-								{
-									locales: {
-										de: { entries: [{ collectionName: "pages", path: "/a" }] },
-									},
-								},
-							);
-						},
+								localized((t) => ({
+									entries: t({
+										en: [
+											{ collectionName: "pages", path: "/a" },
+											{ collectionName: "posts", path: "/b" },
+										],
+										de: [{ collectionName: "pages", path: "/a" }],
+									}),
+								})),
+							),
+						],
 					}),
 				],
 			}),
@@ -204,17 +197,17 @@ describe("localized writes", () => {
 		const seeds = [
 			defineDummySeed({
 				id: "menus",
-				run: async (ctx) => {
-					await ctx.global(
+				entries: () => [
+					global(
 						"menus",
-						{ items: [{ label: "Home" }] },
-						{
-							locales: {
-								de: { items: [{ label: "Start" }, { label: "Mehr" }] },
-							},
-						},
-					);
-				},
+						localized((t) => ({
+							items: t({
+								en: [{ label: "Home" }],
+								de: [{ label: "Start" }, { label: "Mehr" }],
+							}),
+						})),
+					),
+				],
 			}),
 		];
 
@@ -241,26 +234,25 @@ describe("localized writes", () => {
 		expect(await read("de")).toEqual(["Start", "Mehr"]);
 	});
 
-	it("resolves a ref inside a locale override", async () => {
+	it("resolves a ref that only one locale carries", async () => {
 		await runDummySeeds({
 			payload,
 			seeds: [
 				defineDummySeed({
 					id: "tags",
-					run: async (ctx) => {
-						await ctx.doc("tags", { name: "Localized" });
-					},
+					entries: () => [doc("tags", { name: "Localized" })],
 				}),
 				defineDummySeed({
 					id: "posts",
-					dependsOn: ["tags"],
-					run: async (ctx) => {
-						await ctx.doc(
+					entries: () => [
+						doc(
 							"posts",
-							{ title: "Tagged" },
-							{ locales: { de: { tags: [ctx.ref("tags", "Localized")] } } },
-						);
-					},
+							localized((t) => ({
+								title: "Tagged",
+								tags: t({ en: [], de: [ref("tags", "Localized")] }),
+							})),
+						),
+					],
 				}),
 			],
 		});
@@ -279,75 +271,5 @@ describe("localized writes", () => {
 		});
 
 		expect(post.docs[0]?.["tags"]).toEqual([tag.docs[0]?.id]);
-	});
-
-	it("writes every locale from one dummyLocalized builder", async () => {
-		await runDummySeeds({
-			payload,
-			seeds: [
-				defineDummySeed({
-					id: "localized",
-					run: async (ctx) => {
-						await ctx.doc(
-							"pages",
-							dummyLocalized((t) => ({
-								slug: "/built",
-								title: t({ en: "Built", de: "Gebaut" }),
-							})),
-						);
-						await ctx.global(
-							"routes",
-							ctx.localized((t) => ({
-								entries: [
-									{ collectionName: "pages", path: "/*slug" },
-									{
-										collectionName: "sections",
-										path: t({ en: "/topic/:slug", de: "/thema/:slug" }),
-									},
-								],
-							})),
-						);
-					},
-				}),
-			],
-		});
-
-		const read = async (locale: "de" | "en"): Promise<unknown[]> => {
-			const found = (await payload.findGlobal({
-				slug: "routes",
-				locale,
-				depth: 0,
-				overrideAccess: true,
-			})) as { entries?: { path?: string }[] };
-
-			return (found.entries ?? []).map((row) => row.path);
-		};
-
-		expect(await titleIn("/built", "en")).toBe("Built");
-		expect(await titleIn("/built", "de")).toBe("Gebaut");
-		expect(await read("en")).toEqual(["/*slug", "/topic/:slug"]);
-		expect(await read("de")).toEqual(["/*slug", "/thema/:slug"]);
-	});
-
-	it("refuses dummyLocalized data alongside the locales option", async () => {
-		await expect(
-			runDummySeeds({
-				payload,
-				seeds: [
-					defineDummySeed({
-						id: "pages",
-						run: async (ctx) => {
-							await ctx.doc(
-								"pages",
-								ctx.localized(() => ({ slug: "/both", title: "Both" })),
-								{ locales: { de: { title: "Beide" } } },
-							);
-						},
-					}),
-				],
-			}),
-		).rejects.toThrow(/either dummyLocalized data or the locales option/);
-
-		expect(await titleIn("/both", "en")).toBeUndefined();
 	});
 });

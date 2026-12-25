@@ -15,7 +15,7 @@ them. None of them depends on another.
 | Package                                                                    | Description                                                                                   |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | [`@abinnovision/payloadcms-colophon`](./packages/colophon)                 | System metadata in the admin sidebar, read from the environment at request time.              |
-| [`@abinnovision/payloadcms-dummy`](./packages/dummy)                       | Declarative, idempotent seeding: ordered seed units, natural-key upsert and references.       |
+| [`@abinnovision/payloadcms-dummy`](./packages/dummy)                       | Declarative, idempotent seeding: lists of entries, natural-key upsert and references.         |
 | [`@abinnovision/payloadcms-email-lettermint`](./packages/email-lettermint) | Email adapter sending transactional mail through the Lettermint API.                          |
 | [`@abinnovision/payloadcms-hatchet`](./packages/hatchet)                   | Runs Payload jobs on Hatchet: Hatchet triggers, Payload executes. Payload 4.                  |
 | [`@abinnovision/payloadcms-mcpx`](./packages/mcpx)                         | MCP server over the content model, with a fixed tool surface and per-API-key capabilities.    |

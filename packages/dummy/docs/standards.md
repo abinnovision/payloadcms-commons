@@ -36,17 +36,17 @@ Longer rationale goes in `docs/`. Do not use em-dashes.
 
 ## Errors
 
-- Call `fail` for a mistake in the seed itself: a duplicate unit id, a cycle, an ambiguous natural
+- Call `fail` for a mistake in the seed itself: a duplicate seed id, an ambiguous natural
   key, a reference in a key field. It adds the `[payloadcms-dummy]` prefix.
 - Wrap a Payload error with `decorate`, which names the document and keeps the original as `cause`.
-- Say what to change. A cycle error names a path through the cycle, an unresolved reference lists the
-  keys that exist, and a missing required field names the `dependsOn` that fixes it.
+- Say what to change. An unresolved reference lists the keys that exist, and a missing required
+  field names the reference whose entry has to move up.
 - Throw instead of reporting. A run stops at the first failure.
 
 ## Layering
 
 A file imports from its own layer and the ones below. What decides what to write, such as `decide`,
-`graph`, `resolve` and `options`, sits below the writer and the runner. `layering.spec.ts` lists the
+`resolve` and `options`, sits below the writer and the runner. `layering.spec.ts` lists the
 layers and checks them.
 
 The `.` entrypoint never reads argv or writes stdout. That belongs to `./cli`. The lint config and

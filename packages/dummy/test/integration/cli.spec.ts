@@ -12,9 +12,11 @@ import {
 import { bootPayload } from "./helpers/payload.js";
 import { runDummyCli } from "../../src/cli/index.js";
 import { defineDummySeed } from "../../src/define-seed.js";
-import { entries } from "../builders/seeds.js";
+import { call, doc, upload } from "../../src/entries.js";
+import { ref } from "../../src/ref.js";
+import { content } from "../builders/seeds.js";
 
-import type { DummySeed } from "../../src/types.js";
+import type { DummyEntry, DummySeed } from "../../src/types.js";
 import type { Payload } from "payload";
 
 let payload: Payload;
@@ -48,9 +50,7 @@ const run = async (
 	seeds: readonly DummySeed[] = [
 		defineDummySeed({
 			id: "pages",
-			run: async (ctx) => {
-				await ctx.doc("pages", { slug: "/cli", title: "CLI" });
-			},
+			entries: () => [doc("pages", { slug: "/cli", title: "CLI" })],
 		}),
 	],
 ): Promise<{ code: number; out: string }> => {
@@ -93,9 +93,7 @@ describe("runDummyCli", () => {
 		const seeds = [
 			defineDummySeed({
 				id: "tags",
-				run: async (ctx) => {
-					await ctx.doc("tags", { name: "Kept by the seed" });
-				},
+				entries: () => [doc("tags", { name: "Kept by the seed" })],
 			}),
 		];
 
@@ -111,7 +109,6 @@ describe("runDummyCli", () => {
 			seeds,
 			argv: ["--fresh"],
 			resetCollections: ["tags"],
-			reporter: {},
 		}).then((c) => ({ code: c }));
 		const found = await payload.find({
 			collection: "tags",
@@ -129,15 +126,11 @@ describe("runDummyCli", () => {
 		const seeds = [
 			defineDummySeed({
 				id: "pages",
-				run: async (ctx) => {
-					await ctx.doc("pages", { slug: "/only-pages", title: "Pages" });
-				},
+				entries: () => [doc("pages", { slug: "/only-pages", title: "Pages" })],
 			}),
 			defineDummySeed({
 				id: "tags",
-				run: async (ctx) => {
-					await ctx.doc("tags", { name: "Skipped" });
-				},
+				entries: () => [doc("tags", { name: "Skipped" })],
 			}),
 		];
 
@@ -155,12 +148,7 @@ describe("runDummyCli", () => {
 	const tagSeeds = (...names: string[]) => [
 		defineDummySeed({
 			id: "tags",
-			run: async (ctx) => {
-				for (const name of names) {
-					// eslint-disable-next-line no-await-in-loop -- one write at a time
-					await ctx.doc("tags", { name });
-				}
-			},
+			entries: () => names.map((name) => doc("tags", { name })),
 		}),
 	];
 
@@ -168,9 +156,7 @@ describe("runDummyCli", () => {
 		const seeds = [
 			defineDummySeed({
 				id: "snippets",
-				run: async (ctx) => {
-					await ctx.doc("snippets", { key: "forced", body: "Seeded" });
-				},
+				entries: () => [doc("snippets", { key: "forced", body: "Seeded" })],
 			}),
 		];
 
@@ -218,13 +204,13 @@ describe("runDummyCli", () => {
 	});
 
 	it("shows what a run would do with --plan, answers 0 and writes nothing", async () => {
-		const seeds = entries((d) => [
-			d.doc("tags", { name: "Shown" }),
-			d.doc("books", {
+		const seeds = content(() => [
+			doc("tags", { name: "Shown" }),
+			doc("books", {
 				title: "Shown",
-				author: d.ref("authors", "Shown later"),
+				author: ref("authors", "Shown later"),
 			}),
-			d.doc("authors", { name: "Shown later" }),
+			doc("authors", { name: "Shown later" }),
 		]);
 		const { code, out } = await run(["--plan"], seeds);
 
@@ -257,9 +243,9 @@ describe("runDummyCli", () => {
 
 		const { out } = await run(
 			["--plan", "--prune", "--force"],
-			entries((d) => [
-				d.doc("tags", { name: "Plan declared" }),
-				d.doc("tags", { name: "Plan theirs" }),
+			content(() => [
+				doc("tags", { name: "Plan declared" }),
+				doc("tags", { name: "Plan theirs" }),
 			]),
 		);
 
@@ -277,8 +263,8 @@ describe("runDummyCli", () => {
 	it("answers 1 when a planned ref can never resolve", async () => {
 		const { code, out } = await run(
 			["--plan"],
-			entries((d) => [
-				d.doc("books", { title: "Lost", author: d.ref("authors", "Nobody") }),
+			content(() => [
+				doc("books", { title: "Lost", author: ref("authors", "Nobody") }),
 			]),
 		);
 
@@ -310,7 +296,7 @@ describe("runDummyCli", () => {
 			[
 				defineDummySeed({
 					id: "boom",
-					run: () => Promise.reject(new Error("seed exploded")),
+					entries: () => Promise.reject(new Error("seed exploded")),
 				}),
 			],
 		);
@@ -326,9 +312,7 @@ describe("runDummyCli", () => {
 			[
 				defineDummySeed({
 					id: "pages",
-					run: async (ctx) => {
-						await ctx.doc("pages", { slug: "/no-title" });
-					},
+					entries: () => [doc("pages", { slug: "/no-title" })],
 				}),
 			],
 		);
@@ -337,18 +321,20 @@ describe("runDummyCli", () => {
 	});
 
 	it("asks about the database for a refused connection, not for a missing file", async () => {
-		const failing = (fail: DummySeed["run"]): DummySeed[] => [
-			defineDummySeed({ id: "failing", run: fail! }),
+		const failing = (entry: DummyEntry): DummySeed[] => [
+			defineDummySeed({ id: "failing", entries: () => [entry] }),
 		];
 		const refused = await run(
 			[],
-			failing(() => Promise.reject(new Error("connect ECONNREFUSED"))),
+			failing(
+				call("connect", () =>
+					Promise.reject(new Error("connect ECONNREFUSED")),
+				),
+			),
 		);
 		const missing = await run(
 			[],
-			failing(async (ctx) => {
-				await ctx.upload("media", "/nowhere/missing.png");
-			}),
+			failing(upload("media", "/nowhere/missing.png")),
 		);
 
 		expect(refused.out).toContain("is the database reachable?");

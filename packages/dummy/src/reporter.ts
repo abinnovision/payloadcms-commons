@@ -9,7 +9,7 @@ export interface DummyWriteEvent {
 	action:
 		"created" | "deferred" | "deleted" | "skipped" | "unchanged" | "updated";
 	/**
-	 * Why a document was skipped: a keep option of the call, or because it is in
+	 * Why a document was skipped: its `keepIfExists`, or because it is in
 	 * the trash, was not created by a seed, or was saved since the seed wrote it.
 	 */
 	reason?: "edited" | "option" | "trashed" | "unowned";
@@ -37,6 +37,8 @@ export interface DummyReporter {
 	 * `"created"` or `"updated"` where the run says `"deferred"`.
 	 */
 	planned?: (event: DummyWriteEvent) => void;
+	/** A `call` entry is next. A plan reports it in place of running it. */
+	called?: (event: { name: string }) => void;
 	/** An earlier run wrote this document, and no seed declares it any more. */
 	undeclared?: (event: { slug: string; key: string }) => void;
 	warned?: (event: { message: string }) => void;
@@ -68,7 +70,7 @@ const VERBS: Partial<Record<DummyWriteEvent["action"], string>> = {
 
 const REASONS: Record<NonNullable<DummyWriteEvent["reason"]>, string> = {
 	edited: "saved since it was seeded, --force writes the seed's version",
-	option: "its keep option applies",
+	option: "keepIfExists applies",
 	trashed: "in the trash",
 	unowned: "not created by this seed, --force takes it over",
 };
@@ -103,7 +105,7 @@ export const createDummyConsoleReporter = (
 		console.log(line);
 	};
 
-	/* Sets, because two calls may name the same document. */
+	/* Sets, because two entries may name the same document. */
 	const edited = new Set<string>();
 	const outdated = new Set<string>();
 	const unowned = new Set<string>();
@@ -217,6 +219,11 @@ export const createDummyConsoleReporter = (
 					nameOf(event),
 					event.outdated ? `newer data in the seed, ${reason}` : reason,
 				);
+			}
+		},
+		called: ({ name }) => {
+			if (plan) {
+				writePlanned("call", `"${name}"`, "not run, its writes are not shown");
 			}
 		},
 		undeclared: ({ slug, key }) => {

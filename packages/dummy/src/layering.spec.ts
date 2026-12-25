@@ -11,7 +11,7 @@ const here = dirname(fileURLToPath(import.meta.url));
  * import its own layer and the ones below it.
  *
  * The point of the order is that deciding what to write never depends on
- * writing it: the graph, the ref walk and the options sit below the writer, so
+ * writing it: the ref walk and the options sit below the writer, so
  * they stay testable without a database.
  */
 const LAYERS: Record<string, number> = {
@@ -22,11 +22,12 @@ const LAYERS: Record<string, number> = {
 	"walk.ts": 0,
 	"reporter.ts": 0,
 	"define-seed.ts": 0,
+	"entries.ts": 0,
 	"resolve.ts": 1,
 	"hash.ts": 1,
 	"decide.ts": 1,
 	"localized.ts": 1,
-	"graph.ts": 1,
+	"select-seeds.ts": 1,
 	"lexical/": 1,
 	"ledger.ts": 2,
 	"index-store.ts": 2,

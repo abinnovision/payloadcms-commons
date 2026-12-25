@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { bootPayload } from "./helpers/payload.js";
 import { defineDummySeed } from "../../src/define-seed.js";
+import { call, doc } from "../../src/entries.js";
+import { ref } from "../../src/ref.js";
 import { runDummySeeds } from "../../src/run.js";
 
 import type { Payload } from "payload";
@@ -24,21 +26,17 @@ describe("a failing run", () => {
 				seeds: [
 					defineDummySeed({
 						id: "first",
-						run: async (ctx) => {
-							await ctx.doc("tags", { name: "Before" });
-						},
+						entries: () => [doc("tags", { name: "Before" })],
 					}),
 					defineDummySeed({
 						id: "boom",
-						dependsOn: ["first"],
-						run: () => Promise.reject(new Error("seed exploded")),
+						entries: () => [
+							call("explode", () => Promise.reject(new Error("seed exploded"))),
+						],
 					}),
 					defineDummySeed({
 						id: "later",
-						dependsOn: ["boom"],
-						run: async (ctx) => {
-							await ctx.doc("tags", { name: "After" });
-						},
+						entries: () => [doc("tags", { name: "After" })],
 					}),
 				],
 			}),
@@ -61,10 +59,10 @@ describe("a failing run", () => {
 				seeds: [
 					defineDummySeed({
 						id: "pages",
-						run: async (ctx) => {
+						entries: () => [
 							// `title` is required, so Payload refuses this.
-							await ctx.doc("pages", { slug: "/broken" });
-						},
+							doc("pages", { slug: "/broken" }),
+						],
 					}),
 				],
 			}),
@@ -77,9 +75,7 @@ describe("a failing run", () => {
 			seeds: [
 				defineDummySeed({
 					id: "pages",
-					run: async (ctx) => {
-						await ctx.doc("pages", { slug: "/broken" });
-					},
+					entries: () => [doc("pages", { slug: "/broken" })],
 				}),
 			],
 		}).catch((error: unknown) => error);
@@ -95,22 +91,21 @@ describe("a failing run", () => {
 				seeds: [
 					defineDummySeed({
 						id: "pages",
-						run: async (ctx) => {
-							await ctx.doc("pages", {
+						entries: () => [
+							doc("pages", {
 								slug: "/needs-title",
-								title: ctx.ref("tags", "Later") as never,
-							});
-						},
+								title: ref("tags", "Later") as never,
+							}),
+						],
 					}),
 					defineDummySeed({
 						id: "tags",
-						dependsOn: ["pages"],
-						run: async (ctx) => {
-							await ctx.doc("tags", { name: "Later" });
-						},
+						entries: () => [doc("tags", { name: "Later" })],
 					}),
 				],
 			}),
-		).rejects.toThrow(/is not written yet.*dependsOn: \["tags"\]/s);
+		).rejects.toThrow(
+			/tags:"Later" is not written yet.*Move the entry that writes it/s,
+		);
 	});
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dummyRef } from "../ref.js";
+import { ref } from "../ref.js";
 import { collectRefs } from "../resolve.js";
 import {
 	align,
@@ -136,7 +136,7 @@ describe("createLink", () => {
 
 describe("link", () => {
 	it("links a ref internally, as a polymorphic doc", () => {
-		expect(link(dummyRef("pages", "/"), "home")).toMatchObject({
+		expect(link(ref("pages", "/"), "home")).toMatchObject({
 			type: "link",
 			version: 3,
 			fields: {
@@ -174,18 +174,18 @@ describe("list", () => {
 
 describe("upload and block", () => {
 	it("relates an upload to the ref's collection", () => {
-		expect(upload(dummyRef("media", "hero.png"))).toEqual({
+		expect(upload(ref("media", "hero.png"))).toEqual({
 			type: "upload",
 			version: 3,
 			format: "",
 			fields: {},
 			relationTo: "media",
-			value: dummyRef("media", "hero.png"),
+			value: ref("media", "hero.png"),
 		});
 	});
 
 	it("puts the block type into the fields and leaves refs as written", () => {
-		const page = dummyRef("pages", "/");
+		const page = ref("pages", "/");
 
 		expect(block("cta", { label: "Go", page })).toMatchObject({
 			type: "block",
@@ -198,10 +198,7 @@ describe("upload and block", () => {
 describe("refs inside a built state", () => {
 	it("are found with the right brands", () => {
 		const found = collectRefs(
-			richText(
-				p(link(dummyRef("pages", "/"), "x")),
-				upload(dummyRef("media", "a.png")),
-			),
+			richText(p(link(ref("pages", "/"), "x")), upload(ref("media", "a.png"))),
 		);
 
 		expect(found.map((ref) => [ref.__dummyRef, ref.collection])).toEqual([

@@ -1,4 +1,4 @@
-import { dummyPolyRef, dummyRef } from "../ref.js";
+import { polyRef, ref } from "../ref.js";
 
 import type { DummyRef } from "../types.js";
 
@@ -168,7 +168,7 @@ export const link = createLink((to) =>
 		? { linkType: "custom", url: to, newTab: false }
 		: {
 				linkType: "internal",
-				doc: dummyPolyRef(to),
+				doc: polyRef(to),
 				newTab: false,
 			},
 );
@@ -198,15 +198,15 @@ export const list = (
 /**
  * An upload node, relating to the ref's collection.
  *
- * @param ref The upload document.
+ * @param to The upload document.
  */
-export const upload = (ref: DummyRef): LexicalNode => ({
+export const upload = (to: DummyRef): LexicalNode => ({
 	type: "upload",
 	version: 3,
 	format: "",
 	fields: {},
-	relationTo: ref.collection,
-	value: dummyRef(ref.collection, ref.key),
+	relationTo: to.collection,
+	value: ref(to.collection, to.key),
 });
 
 /**

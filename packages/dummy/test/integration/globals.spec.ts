@@ -6,6 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { bootPayload, findOne, recorder } from "./helpers/payload.js";
 import { defineDummySeed } from "../../src/define-seed.js";
+import { call, doc, global } from "../../src/entries.js";
+import { localized } from "../../src/localized.js";
+import { polyRef, ref } from "../../src/ref.js";
 import { runDummySeeds } from "../../src/run.js";
 import { content } from "../builders/seeds.js";
 
@@ -36,12 +39,12 @@ describe("globals", () => {
 			seeds: [
 				defineDummySeed({
 					id: "settings",
-					run: async (ctx) => {
-						await ctx.global("site-settings", {
+					entries: () => [
+						global("site-settings", {
 							title: "Example",
 							tagline: "A site",
-						});
-					},
+						}),
+					],
 				}),
 			],
 		});
@@ -74,13 +77,14 @@ describe("globals", () => {
 			seeds: [
 				defineDummySeed({
 					id: "settings",
-					run: async (ctx) => {
-						await ctx.global(
+					entries: () => [
+						global(
 							"site-settings",
-							{ title: "Example" },
-							{ locales: { de: { title: "Beispiel" } } },
-						);
-					},
+							localized((t) => ({
+								title: t({ en: "Example", de: "Beispiel" }),
+							})),
+						),
+					],
 				}),
 			],
 			force: true,
@@ -106,9 +110,7 @@ describe("globals", () => {
 			seeds: [
 				defineDummySeed({
 					id: "banner",
-					run: async (ctx) => {
-						await ctx.global("banner", { message: "Hello" });
-					},
+					entries: () => [global("banner", { message: "Hello" })],
 				}),
 			],
 		});
@@ -126,9 +128,7 @@ describe("globals", () => {
 		const seeds = [
 			defineDummySeed({
 				id: "banner",
-				run: async (ctx) => {
-					await ctx.global("banner", { message: "Steady" });
-				},
+				entries: () => [global("banner", { message: "Steady" })],
 			}),
 		];
 
@@ -144,130 +144,22 @@ describe("globals", () => {
 		expect(result.writes.get("banner")).toMatchObject({ unchanged: 1 });
 	});
 
-	it("leaves an editor-authored field alone when keepIfSet names it", async () => {
-		const write = (message: string, keep: boolean) =>
-			runDummySeeds({
-				payload,
-				seeds: [
-					defineDummySeed({
-						id: "banner",
-						run: async (ctx) => {
-							await ctx.global(
-								"banner",
-								{ message },
-								keep ? { keepIfSet: "message" } : {},
-							);
-						},
-					}),
-				],
-			});
-
-		await write("Written by an editor", false);
-
-		const result = await write("Seeded over the top", true);
-		const found = (await payload.findGlobal({
-			slug: "banner",
-			overrideAccess: true,
-		})) as Record<string, unknown>;
-
-		expect(found["message"]).toBe("Written by an editor");
-		expect(result.writes.get("banner")).toMatchObject({ skipped: 1 });
-	});
-
-	it("writes when keepIfSet names a field that is still empty", async () => {
-		/*
-		 * Clears the guard first. Another test in this file sets `homepage`, and
-		 * the specs share a database, so the precondition has to be established
-		 * rather than assumed.
-		 */
-		await runDummySeeds({
-			payload,
-			seeds: [
-				defineDummySeed({
-					id: "settings",
-					run: async (ctx) => {
-						await ctx.global("site-settings", {
-							title: "Before",
-							homepage: null,
-						});
-					},
-				}),
-			],
-		});
-
-		await runDummySeeds({
-			payload,
-			seeds: [
-				defineDummySeed({
-					id: "settings",
-					run: async (ctx) => {
-						await ctx.global(
-							"site-settings",
-							{ title: "Written because the guard is empty" },
-							{ keepIfSet: "homepage" },
-						);
-					},
-				}),
-			],
-		});
-
-		const found = (await payload.findGlobal({
-			slug: "site-settings",
-			overrideAccess: true,
-		})) as Record<string, unknown>;
-
-		expect(found["title"]).toBe("Written because the guard is empty");
-	});
-
-	it("writes when keepIfSet names a field only another locale carries", async () => {
-		await payload.updateGlobal({
-			slug: "menus",
-			locale: "de",
-			data: { items: [{ label: "Startseite" }] },
-			overrideAccess: true,
-		});
-		await runDummySeeds({
-			payload,
-			seeds: content(async (ctx) => {
-				await ctx.global(
-					"menus",
-					{ items: [{ label: "Home" }] },
-					{ keepIfSet: "items" },
-				);
-			}),
-			force: true,
-		});
-
-		expect(
-			await payload.findGlobal({
-				slug: "menus",
-				locale: "all",
-				overrideAccess: true,
-			}),
-		).toMatchObject({
-			items: { en: [{ label: "Home" }], de: [{ label: "Startseite" }] },
-		});
-	});
-
 	it("resolves a ref inside a global", async () => {
 		await runDummySeeds({
 			payload,
 			seeds: [
 				defineDummySeed({
 					id: "pages",
-					run: async (ctx) => {
-						await ctx.doc("pages", { slug: "/", title: "Home" });
-					},
+					entries: () => [doc("pages", { slug: "/", title: "Home" })],
 				}),
 				defineDummySeed({
 					id: "settings",
-					dependsOn: ["pages"],
-					run: async (ctx) => {
-						await ctx.global("site-settings", {
+					entries: () => [
+						global("site-settings", {
 							title: "Example",
-							homepage: ctx.ref("pages", "/"),
-						});
-					},
+							homepage: ref("pages", "/"),
+						}),
+					],
 				}),
 			],
 		});
@@ -290,9 +182,7 @@ describe("globals", () => {
 
 describe("ownership of a global", () => {
 	const settings = (tagline: string): readonly DummySeed[] =>
-		content(async (ctx) => {
-			await ctx.global("site-settings", { title: "Owned", tagline });
-		});
+		content(() => [global("site-settings", { title: "Owned", tagline })]);
 	const read = async (
 		args: { draft?: boolean; locale?: "de" | "en" } = {},
 	): Promise<Record<string, unknown>> =>
@@ -393,9 +283,7 @@ describe("ownership of a global", () => {
 		});
 		await runDummySeeds({
 			payload,
-			seeds: content(async (ctx) => {
-				await ctx.global("drafted-only", { title: "Seeded" });
-			}),
+			seeds: content(() => [global("drafted-only", { title: "Seeded" })]),
 			reporter,
 		});
 
@@ -414,9 +302,7 @@ describe("ownership of a global", () => {
 	it("counts the first write as created", async () => {
 		const result = await runDummySeeds({
 			payload,
-			seeds: content(async (ctx) => {
-				await ctx.global("never-saved", { title: "First" });
-			}),
+			seeds: content(() => [global("never-saved", { title: "First" })]),
 		});
 
 		expect(result.writes.get("never-saved")).toMatchObject({
@@ -431,15 +317,13 @@ describe("ownership of a global", () => {
  * column, so only the content tells whether somebody saved it.
  */
 describe("ownership of a global that has only an array", () => {
-	const entries = (label: string) => [{ collectionName: label }];
+	const rows = (label: string) => [{ collectionName: label }];
 	const routes = (label: string): readonly DummySeed[] =>
-		content(async (ctx) => {
-			await ctx.global("routes", { entries: entries(label) });
-		});
+		content(() => [global("routes", { entries: rows(label) })]);
 	const save = async (label: string): Promise<void> => {
 		await payload.updateGlobal({
 			slug: "routes",
-			data: { entries: entries(label) },
+			data: { entries: rows(label) },
 			overrideAccess: true,
 		});
 	};
@@ -501,7 +385,14 @@ describe("ownership of a global that has only an array", () => {
 	});
 
 	it("stays the seed's when the run itself saves it afterwards", async () => {
-		const later = content(() => save("By the run"), "later");
+		const later = content(
+			() => [
+				call("save", async () => {
+					await save("By the run");
+				}),
+			],
+			"later",
+		);
 
 		await runDummySeeds({ payload, seeds: routes("First"), force: true });
 		await runDummySeeds({ payload, seeds: [...routes("First"), ...later] });
@@ -527,9 +418,9 @@ describe("ownership of a global that has only an array", () => {
 			});
 			const { writes } = await runDummySeeds({
 				payload: booted,
-				seeds: content(async (ctx) => {
-					await ctx.global("navigation", { links: [{ label: name }] });
-				}),
+				seeds: content(() => [
+					global("navigation", { links: [{ label: name }] }),
+				]),
 			});
 
 			await booted.destroy();
@@ -552,28 +443,29 @@ describe("ownership of a global that has only an array", () => {
 
 describe("a fresh run", () => {
 	it("points what was not reset at the documents it recreated", async () => {
-		const seeds = content(async (ctx) => {
+		const seeds = content(() => [
 			/* Moves the ids along, so the recreated page cannot reuse its own. */
-			await ctx.payload.create({
-				collection: "pages",
-				data: {
-					slug: `/filler-${String(Date.now())}`,
-					title: "Filler",
-					_status: "published",
-				},
-				overrideAccess: true,
-			});
-			await ctx.doc("pages", { slug: "/fresh", title: "Home" });
-			await ctx.doc("posts", {
+			call("raw write", async ({ payload }) => {
+				await payload.create({
+					collection: "pages",
+					data: {
+						slug: `/filler-${String(Date.now())}`,
+						title: "Filler",
+						_status: "published",
+					},
+					overrideAccess: true,
+				});
+			}),
+			doc("pages", { slug: "/fresh", title: "Home" }),
+			doc("posts", {
 				title: "Not reset",
-				related: [ctx.polyRef("pages", "/fresh")],
-			});
-			await ctx.global(
-				"site-settings",
-				{ title: "Not reset", homepage: ctx.ref("pages", "/fresh") },
-				{ keepIfSet: "title" },
-			);
-		});
+				related: [polyRef("pages", "/fresh")],
+			}),
+			global("site-settings", {
+				title: "Not reset",
+				homepage: ref("pages", "/fresh"),
+			}),
+		]);
 
 		await runDummySeeds({ payload, seeds, force: true });
 		await runDummySeeds({

@@ -1,11 +1,9 @@
 import type { DummySeed } from "./types.js";
 
 /**
- * Declares one seed.
+ * Declares one seed. Identity only, so its entries are checked where they are
+ * written.
  *
- * Identity only: the runner sorts by `dependsOn`, and calls `run` or writes the
- * `entries` once the seeds it depends on have finished.
- *
- * @param seed The seed's id, its ordering edges and its body.
+ * @param seed The seed's id and what it writes.
  */
 export const defineDummySeed = (seed: DummySeed): DummySeed => seed;

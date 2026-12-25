@@ -16,7 +16,7 @@ const decided = (over: Partial<DecisionState>): ReturnType<typeof decide> =>
 		force: false,
 		createdInRun: false,
 		input: "changed",
-		call: "call",
+		name: "call",
 		...over,
 	});
 

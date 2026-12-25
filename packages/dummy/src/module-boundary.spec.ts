@@ -43,7 +43,7 @@ describe('the "." module boundary', () => {
 		expect(names).toContain("run.ts");
 		expect(names).toContain("writer.ts");
 		expect(names).toContain("resolve.ts");
-		expect(names).toContain("graph.ts");
+		expect(names).toContain("select-seeds.ts");
 		expect(names).toContain("locales.ts");
 		expect([...bareSpecifiers]).toContain("payload");
 	});

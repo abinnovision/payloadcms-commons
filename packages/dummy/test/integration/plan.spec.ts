@@ -2,10 +2,6 @@ import { readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { defineDummySeed } from "../../src/define-seed.js";
-import { runDummySeeds } from "../../src/run.js";
-import { content, entries } from "../builders/seeds.js";
-import { MEDIA_DIR } from "../fixtures/collections.js";
 import {
 	bootPayload,
 	cleanScratch,
@@ -14,6 +10,13 @@ import {
 	findOne,
 	writePixelFile,
 } from "./helpers/payload.js";
+import { defineDummySeed } from "../../src/define-seed.js";
+import { call, doc, global, upload } from "../../src/entries.js";
+import { localized } from "../../src/localized.js";
+import { polyRef, ref } from "../../src/ref.js";
+import { runDummySeeds } from "../../src/run.js";
+import { content } from "../builders/seeds.js";
+import { MEDIA_DIR } from "../fixtures/collections.js";
 
 import type { DummyWriteEvent } from "../../src/reporter.js";
 import type { DummyRunOptions, DummySeed } from "../../src/types.js";
@@ -99,8 +102,9 @@ const observe = async (
 	const wrote: DummyWriteEvent[] = [];
 	const planned: DummyWriteEvent[] = [];
 	const undeclared: unknown[] = [];
+	const called: string[] = [];
 	const warnings: string[] = [];
-	const { writes, seeds: ran } = await runDummySeeds({
+	const { writes } = await runDummySeeds({
 		payload,
 		seeds,
 		...options,
@@ -108,11 +112,12 @@ const observe = async (
 			wrote: (event) => wrote.push(event),
 			planned: (event) => planned.push(event),
 			undeclared: (event) => undeclared.push(event),
+			called: ({ name }) => called.push(name),
 			warned: ({ message }) => warnings.push(message),
 		},
 	});
 
-	return { wrote, planned, undeclared, warnings, writes, ran };
+	return { wrote, planned, undeclared, called, warnings, writes };
 };
 
 /* A run says "deferred" for either, and its tally tells which one it was. */
@@ -161,34 +166,36 @@ const bySlug = (slug: string) => ({ slug: { equals: slug } });
 describe("a plan of documents that do not exist yet", () => {
 	const file = writePixelFile("planned.png");
 	const seeds = (title: string) => [
-		...entries(
-			(d) => [
-				d.doc("tags", { name: "Planned" }),
-				d.doc(
+		...content(
+			() => [
+				doc("tags", { name: "Planned" }),
+				doc(
 					"pages",
-					{ slug: "/planned", title },
-					{ locales: { de: { title: "Geplant" } } },
+					localized((t) => ({
+						slug: "/planned",
+						title: t({ en: title, de: "Geplant" }),
+					})),
 				),
 				/* A forward ref, one to an earlier entry and one to an upload. */
-				d.doc("posts", {
+				doc("posts", {
 					title: "Planned",
-					tags: [d.ref("tags", "Planned")],
-					related: [d.polyRef("pages", "/planned/later")],
-					hero: d.ref("media", "planned.png"),
+					tags: [ref("tags", "Planned")],
+					related: [polyRef("pages", "/planned/later")],
+					hero: ref("media", "planned.png"),
 				}),
 				/* Its key names a document that has no id yet. */
-				d.doc("rounds", { season: d.ref("tags", "Planned"), number: 1 }),
-				d.global("banner", { message: title }),
+				doc("rounds", { season: ref("tags", "Planned"), number: 1 }),
+				global("banner", { message: title }),
 			],
 			"first",
 		),
-		...entries(
-			(d) => [
-				d.upload("media", file, { alt: "Planned" }),
-				d.doc("pages", { slug: "/planned/later", title: "Later" }),
-				d.doc("posts", {
+		...content(
+			() => [
+				upload("media", file, { alt: "Planned" }),
+				doc("pages", { slug: "/planned/later", title: "Later" }),
+				doc("posts", {
 					title: "Refers to a round",
-					tags: [d.ref("tags", "Planned")],
+					tags: [ref("tags", "Planned")],
 				}),
 			],
 			"second",
@@ -233,12 +240,12 @@ describe("a plan of documents that do not exist yet", () => {
 describe("a plan over what other people did", () => {
 	it("keeps what a run keeps, for the same reasons, until force", async () => {
 		const seeds = (title: string) =>
-			entries((d) => [
-				d.doc("pages", { slug: "/plan-edited", title }),
-				d.doc("pages", { slug: "/plan-trashed", title }),
-				d.doc("pages", { slug: "/plan-theirs", title }),
-				d.doc("pages", { slug: "/plan-option", title }, { keepIfExists: true }),
-				d.global("site-settings", { title }),
+			content(() => [
+				doc("pages", { slug: "/plan-edited", title }),
+				doc("pages", { slug: "/plan-trashed", title }),
+				doc("pages", { slug: "/plan-theirs", title }),
+				doc("pages", { slug: "/plan-option", title }, { keepIfExists: true }),
+				global("site-settings", { title }),
 			]);
 
 		await payload.create({
@@ -283,11 +290,11 @@ describe("a plan over what other people did", () => {
 	});
 
 	it("writes an owned document whose deleted target it would recreate", async () => {
-		const seeds = entries((d) => [
-			d.doc("authors", { name: "Plan recreated" }),
-			d.doc("books", {
+		const seeds = content(() => [
+			doc("authors", { name: "Plan recreated" }),
+			doc("books", {
 				title: "Plan repaired",
-				author: d.ref("authors", "Plan recreated"),
+				author: ref("authors", "Plan recreated"),
 			}),
 		]);
 
@@ -306,11 +313,11 @@ describe("a plan over what other people did", () => {
 
 	it("finds a document under the slug a person gave it", async () => {
 		const seeds = (title: string) =>
-			entries((d) => [
-				d.doc("pages", { slug: "/plan-before", title }),
-				d.doc("posts", {
+			content(() => [
+				doc("pages", { slug: "/plan-before", title }),
+				doc("posts", {
 					title: "Links to a renamed page",
-					related: [d.polyRef("pages", "/plan-before")],
+					related: [polyRef("pages", "/plan-before")],
 				}),
 			]);
 
@@ -327,16 +334,16 @@ describe("a plan over what other people did", () => {
 	});
 
 	it("creates a document under a key that force takes back from another", async () => {
-		const first = entries((d) => [
-			d.doc("pages", { slug: "/plan-old", title: "First" }),
+		const first = content(() => [
+			doc("pages", { slug: "/plan-old", title: "First" }),
 		]);
-		const both = entries((d) => [
-			d.doc("pages", { slug: "/plan-old", title: "Second" }),
-			d.doc("posts", {
+		const both = content(() => [
+			doc("pages", { slug: "/plan-old", title: "Second" }),
+			doc("posts", {
 				title: "Links to the new page",
-				related: [d.polyRef("pages", "/plan-new")],
+				related: [polyRef("pages", "/plan-new")],
 			}),
-			d.doc("pages", { slug: "/plan-new", title: "New" }),
+			doc("pages", { slug: "/plan-new", title: "New" }),
 		]);
 
 		await runDummySeeds({ payload, seeds: first });
@@ -355,9 +362,9 @@ describe("a plan over what other people did", () => {
 
 	it("takes along the record of a document whose naturalKeys entry changed", async () => {
 		const seeds = (code: string) =>
-			entries((d) => [
-				d.doc("ambiguous", { code, label: "Plan label" }),
-				d.doc("snippets", { key: "beside", body: code }),
+			content(() => [
+				doc("ambiguous", { code, label: "Plan label" }),
+				doc("snippets", { key: "beside", body: code }),
 			]);
 
 		await runDummySeeds({
@@ -375,7 +382,7 @@ describe("a plan over what other people did", () => {
 
 	it("keeps an edited global whose updatedAt did not move", async () => {
 		const seeds = (collectionName: string) =>
-			entries((d) => [d.global("routes", { entries: [{ collectionName }] })]);
+			content(() => [global("routes", { entries: [{ collectionName }] })]);
 
 		await runDummySeeds({ payload, seeds: seeds("First") });
 
@@ -396,7 +403,7 @@ describe("a plan over what other people did", () => {
 
 	it("finds the seed's own document next to a person's copy", async () => {
 		const seeds = (note: string) =>
-			entries((d) => [d.doc("rounds", { season: null, number: 7, note })]);
+			content(() => [doc("rounds", { season: null, number: 7, note })]);
 
 		await runDummySeeds({ payload, seeds: seeds("First"), ...roundKey });
 		await payload.create({
@@ -411,7 +418,7 @@ describe("a plan over what other people did", () => {
 	});
 
 	it("creates a deleted document whose id somebody else's has now", async () => {
-		const seeds = entries((d) => [d.doc("untimed", { name: "Plan deleted" })]);
+		const seeds = content(() => [doc("untimed", { name: "Plan deleted" })]);
 
 		await runDummySeeds({ payload, seeds });
 
@@ -438,7 +445,7 @@ describe("a plan over what other people did", () => {
 			writePixelFile(name),
 		);
 		const seeds = (...paths: string[]) =>
-			entries((d) => paths.map((it) => d.upload("media", it)));
+			content(() => paths.map((it) => upload("media", it)));
 
 		/* A file that is in the way makes Payload pick the next free name. */
 		writeFileSync(path.join(MEDIA_DIR, "plan-cat.png"), "in the way");
@@ -458,17 +465,19 @@ describe("a plan over what other people did", () => {
 	});
 
 	it("completes a call that an interrupted run left unfinished", async () => {
-		const seeds = entries((d) => [
-			d.doc(
+		const seeds = content(() => [
+			doc(
 				"books",
-				{ title: "Plan unfinished", author: d.ref("authors", "Plan late") },
+				{ title: "Plan unfinished", author: ref("authors", "Plan late") },
 				{ keepIfExists: true },
 			),
-			d.doc("authors", { name: "Plan late" }),
+			doc("authors", { name: "Plan late" }),
 		]);
 		const boom = defineDummySeed({
 			id: "boom",
-			run: () => Promise.reject(new Error("interrupted")),
+			entries: () => [
+				call("explode", () => Promise.reject(new Error("interrupted"))),
+			],
 		});
 
 		await expect(
@@ -484,19 +493,22 @@ describe("a plan over what other people did", () => {
 
 describe("a plan of two entries for the same document", () => {
 	it("counts both, and the second one sees what the first would store", async () => {
-		const de = { locales: { de: { title: "Gleich" } } };
-		const seeds = entries((d) => [
-			/* A placeholder, the full document, and one its title keeps away. */
-			d.doc("pages", { slug: "/twice", title: "P" }, { keepIfExists: true }),
-			d.doc("pages", { slug: "/twice", title: "Full" }),
-			d.doc("pages", { slug: "/twice", title: "Not" }, { keepIfSet: "title" }),
-			d.doc("pages", { slug: "/same", title: "Same" }, de),
-			d.doc("pages", { slug: "/same", title: "Same" }, de),
-			d.doc("snippets", { key: "twice" }),
-			d.doc("snippets", { key: "twice", body: "1" }, { keepIfSet: "body" }),
-			d.doc("snippets", { key: "twice", body: "2" }, { keepIfSet: "body" }),
-			d.global("menus", { items: [{ label: "One" }] }, { keepIfSet: "items" }),
-			d.global("menus", { items: [{ label: "Two" }] }, { keepIfSet: "items" }),
+		const same = localized((t) => ({
+			slug: "/same",
+			title: t({ en: "Same", de: "Gleich" }),
+		}));
+		const seeds = content(() => [
+			/* A placeholder, the full document, and one that is kept away. */
+			doc("pages", { slug: "/twice", title: "P" }, { keepIfExists: true }),
+			doc("pages", { slug: "/twice", title: "Full" }),
+			doc("pages", { slug: "/twice", title: "Not" }, { keepIfExists: true }),
+			doc("pages", same),
+			doc("pages", same),
+			doc("snippets", { key: "twice" }),
+			doc("snippets", { key: "twice", body: "1" }),
+			doc("snippets", { key: "twice", body: "2" }, { keepIfExists: true }),
+			global("menus", { items: [{ label: "One" }] }),
+			global("menus", { items: [{ label: "Two" }] }),
 		]);
 
 		const first = await planThenRun(seeds);
@@ -516,7 +528,7 @@ describe("a plan of two entries for the same document", () => {
 		]);
 		expect(actionsOf(first, "menus")).toEqual([
 			"created menus",
-			"skipped menus",
+			"updated menus",
 		]);
 		expect(actionsOf(second, "pages")).toEqual([
 			"skipped /twice",
@@ -531,16 +543,16 @@ describe("a plan of two entries for the same document", () => {
 describe("a plan of a document whose target it would write", () => {
 	it("leaves it unchanged, also when the target sets its own date", async () => {
 		const seeds = (title: string) =>
-			entries((d) => [
-				d.doc("pages", { slug: "/dated", title, createdAt: "2026-01-02" }),
-				d.doc("pages", { slug: "/undated", title }),
-				d.doc("posts", {
+			content(() => [
+				doc("pages", { slug: "/dated", title, createdAt: "2026-01-02" }),
+				doc("pages", { slug: "/undated", title }),
+				doc("posts", {
 					title: "Dated",
-					related: [d.polyRef("pages", "/dated")],
+					related: [polyRef("pages", "/dated")],
 				}),
-				d.doc("posts", {
+				doc("posts", {
 					title: "Undated",
-					related: [d.polyRef("pages", "/undated")],
+					related: [polyRef("pages", "/undated")],
 				}),
 			]);
 
@@ -557,7 +569,7 @@ describe("a plan of a document whose target it would write", () => {
 
 describe("a plan of undeclared documents", () => {
 	const seeds = (...names: string[]) =>
-		entries((d) => names.map((name) => d.doc("tags", { name })));
+		content(() => names.map((name) => doc("tags", { name })));
 
 	it("reports them, and names with prune what would be deleted", async () => {
 		await runDummySeeds({
@@ -586,11 +598,11 @@ describe("a plan of undeclared documents", () => {
 });
 
 describe("a plan of a ref that nothing satisfies", () => {
-	const mistyped = entries((d) => [
-		d.doc("authors", { name: "Plan known" }),
-		d.doc("books", {
+	const mistyped = content(() => [
+		doc("authors", { name: "Plan known" }),
+		doc("books", {
 			title: "Plan mistyped",
-			author: d.ref("authors", "Plan knwon"),
+			author: ref("authors", "Plan knwon"),
 		}),
 	]);
 
@@ -610,48 +622,60 @@ describe("a plan of a ref that nothing satisfies", () => {
 	});
 });
 
-describe("a plan next to a seed with run", () => {
+describe("a plan with a call", () => {
 	const seeds = [
-		...content(async (ctx) => {
-			await ctx.doc("tags", { name: "Only a run writes this" });
-		}, "written"),
-		defineDummySeed({
-			id: "declared",
-			dependsOn: ["written"],
-			entries: (d) => [
-				d.doc("posts", {
-					title: "Refers to an unplanned tag",
-					tags: [d.ref("tags", "Only a run writes this")],
+		...content(
+			() => [
+				call("import tags", async ({ payload: raw }) => {
+					await raw.create({
+						collection: "tags",
+						data: { name: "Only a call writes this" },
+						overrideAccess: true,
+					});
 				}),
-				d.doc("rounds", {
-					season: d.ref("tags", "Only a run writes this"),
+			],
+			"called",
+		),
+		...content(
+			() => [
+				doc("posts", {
+					title: "Refers to an unplanned tag",
+					tags: [ref("tags", "Only a call writes this")],
+				}),
+				doc("rounds", {
+					season: ref("tags", "Only a call writes this"),
 					number: 1,
 				}),
 			],
-		}),
+			"declared",
+		),
 	];
 
-	it("names it, and does not take what it may write for missing", async () => {
+	it("names it without running it, and plans everything else", async () => {
 		await runDummySeeds({
 			payload,
-			seeds: entries((d) => [d.doc("tags", { name: "Declared once" })]),
+			seeds: content(() => [doc("tags", { name: "Declared once" })]),
 		});
 
 		const before = await everything();
 		const plan = await observe(seeds, { ...roundKey, plan: true });
 
 		expect(await everything()).toEqual(before);
-		expect(plan.ran).toEqual(["declared"]);
-		expect(plan.undeclared).toEqual([]);
+		expect(plan.called).toEqual(["import tags"]);
+		expect(plan.undeclared).toContainEqual({
+			slug: "tags",
+			key: "Declared once",
+		});
 		expect(plan.warnings).toEqual([
-			expect.stringMatching(/not planned.*run instead of entries: written\./),
 			expect.stringMatching(
-				/2 refs stay open.*may write.*tags:"Only a run writes this"/s,
+				/2 refs stay open.*A call may write.*tags:"Only a call writes this"/s,
 			),
+			expect.stringContaining("a call may still name documents"),
 		]);
 
 		const run = await observe(seeds, roundKey);
 
-		expect(plan.planned).toEqual(run.wrote.filter((it) => it.slug !== "tags"));
+		expect(plan.planned).toEqual(run.wrote);
+		expect(run.called).toEqual(plan.called);
 	});
 });

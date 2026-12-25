@@ -1,4 +1,9 @@
-import { defineDummySeed } from "@abinnovision/payloadcms-dummy";
+import {
+	defineDummySeed,
+	doc,
+	localized,
+	polyRef,
+} from "@abinnovision/payloadcms-dummy";
 import {
 	block,
 	createLink,
@@ -21,18 +26,14 @@ const referenceLink = (label: string) =>
  * The rich text is built with dummy's Lexical helpers, and shows the two
  * richtext seams: a `callout` block node, which montage's converters dispatch
  * back into the registry, and a wayfinder link node.
- *
- * Payload 4 keeps `_status` per locale, and dummy publishes only the first
- * write, so each German write publishes its own locale.
  */
 export const pagesSeed = defineDummySeed({
 	id: "pages",
-	dependsOn: ["articles"],
-	entries: (d) => [
-		d.doc(
+	entries: () => [
+		doc(
 			"pages",
-			{
-				title: "Home",
+			localized((t) => ({
+				title: t({ en: "Home", de: "Startseite" }),
 				slug: "/",
 				layout: [
 					{
@@ -55,7 +56,7 @@ export const pagesSeed = defineDummySeed({
 							p(
 								"Every URL on this site is authored in the admin, including ",
 								referenceLink("Hello world")(
-									d.polyRef("articles", "hello-world"),
+									polyRef("articles", "hello-world"),
 									"this one",
 								),
 								".",
@@ -67,13 +68,12 @@ export const pagesSeed = defineDummySeed({
 						) as never,
 					},
 				],
-			},
-			{ locales: { de: { title: "Startseite", _status: "published" } } },
+			})),
 		),
-		d.doc(
+		doc(
 			"pages",
-			{
-				title: "The team",
+			localized((t) => ({
+				title: t({ en: "The team", de: "Das Team" }),
 				slug: "/about/team",
 				layout: [
 					{
@@ -92,14 +92,13 @@ export const pagesSeed = defineDummySeed({
 								link: {
 									type: "reference",
 									label: "Hello world",
-									reference: d.polyRef("articles", "hello-world"),
+									reference: polyRef("articles", "hello-world"),
 								},
 							},
 						],
 					},
 				],
-			},
-			{ locales: { de: { title: "Das Team", _status: "published" } } },
+			})),
 		),
 	],
 });

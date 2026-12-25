@@ -7,6 +7,7 @@ import {
 	storedState,
 } from "./helpers/payload.js";
 import { defineDummySeed } from "../../src/define-seed.js";
+import { doc } from "../../src/entries.js";
 import { runDummySeeds } from "../../src/run.js";
 import { content } from "../builders/seeds.js";
 
@@ -25,10 +26,10 @@ afterAll(async () => {
 const seeds = [
 	defineDummySeed({
 		id: "content",
-		run: async (ctx) => {
-			await ctx.doc("pages", { slug: "/", title: "Home" });
-			await ctx.doc("tags", { name: "Kept" });
-		},
+		entries: () => [
+			doc("pages", { slug: "/", title: "Home" }),
+			doc("tags", { name: "Kept" }),
+		],
 	}),
 ];
 
@@ -57,10 +58,10 @@ describe("fresh runs", () => {
 			seeds: [
 				defineDummySeed({
 					id: "extra",
-					run: async (ctx) => {
-						await ctx.doc("pages", { slug: "/gone", title: "Gone" });
-						await ctx.doc("tags", { name: "Also kept" });
-					},
+					entries: () => [
+						doc("pages", { slug: "/gone", title: "Gone" }),
+						doc("tags", { name: "Also kept" }),
+					],
 				}),
 			],
 		});
@@ -108,12 +109,7 @@ describe("fresh runs", () => {
 
 	it("names how many documents could not be deleted and keeps their records", async () => {
 		const shelfSeeds = (...names: string[]) =>
-			content(async (ctx) => {
-				for (const name of names) {
-					// eslint-disable-next-line no-await-in-loop -- one write at a time
-					await ctx.doc("shelves", { name });
-				}
-			});
+			content(() => names.map((name) => doc("shelves", { name })));
 		const { reporter, undeclared, warnings } = recorder();
 
 		await runDummySeeds({

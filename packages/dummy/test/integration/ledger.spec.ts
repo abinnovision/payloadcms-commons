@@ -1,10 +1,6 @@
 import { rmSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { defineDummySeed } from "../../src/define-seed.js";
-import { runDummySeeds } from "../../src/run.js";
-import { content } from "../builders/seeds.js";
-import { MEDIA_DIR } from "../fixtures/collections.js";
 import {
 	bootPayload,
 	cleanScratch,
@@ -14,6 +10,13 @@ import {
 	recorder,
 	writePixelFile,
 } from "./helpers/payload.js";
+import { defineDummySeed } from "../../src/define-seed.js";
+import { call, doc, global, upload } from "../../src/entries.js";
+import { localized } from "../../src/localized.js";
+import { polyRef, ref } from "../../src/ref.js";
+import { runDummySeeds } from "../../src/run.js";
+import { content } from "../builders/seeds.js";
+import { MEDIA_DIR } from "../fixtures/collections.js";
 
 import type { DummyRecord, DummySeed } from "../../src/types.js";
 import type { CollectionConfig, Payload } from "payload";
@@ -88,7 +91,9 @@ const profile = (name: string) =>
 
 const boom = defineDummySeed({
 	id: "boom",
-	run: () => Promise.reject(new Error("interrupted")),
+	entries: () => [
+		call("explode", () => Promise.reject(new Error("interrupted"))),
+	],
 });
 
 const interrupted = async (seeds: readonly DummySeed[]): Promise<void> => {
@@ -101,23 +106,26 @@ describe("the record of a document", () => {
 	it("is finished and names the document's current save", async () => {
 		await runDummySeeds({
 			payload,
-			seeds: content(async (ctx) => {
-				await ctx.doc("books", {
+			seeds: content(() => [
+				doc("books", {
 					title: "Recorded",
-					author: ctx.ref("authors", "Recorder"),
-				});
-				await ctx.doc("authors", { name: "Recorder" });
-				await ctx.doc(
+					author: ref("authors", "Recorder"),
+				}),
+				doc("authors", { name: "Recorder" }),
+				doc(
 					"pages",
-					{ slug: "/recorded", title: "Recorded" },
-					{ locales: { de: { title: "Notiert" } } },
-				);
-				await ctx.global(
+					localized((t) => ({
+						slug: "/recorded",
+						title: t({ en: "Recorded", de: "Notiert" }),
+					})),
+				),
+				global(
 					"site-settings",
-					{ title: "Recorded" },
-					{ locales: { de: { title: "Notiert" } } },
-				);
-			}),
+					localized((t) => ({
+						title: t({ en: "Recorded", de: "Notiert" }),
+					})),
+				),
+			]),
 		});
 
 		const book = await findOne(payload, "books", {
@@ -160,15 +168,11 @@ describe("the record of a document", () => {
 		await interrupted([
 			defineDummySeed({
 				id: "profiles",
-				run: async (ctx) => {
-					await ctx.doc("profiles", { name: "Hooked" });
-				},
+				entries: () => [doc("profiles", { name: "Hooked" })],
 			}),
 			defineDummySeed({
 				id: "visits",
-				run: async (ctx) => {
-					await ctx.doc("visits", { name: "First" });
-				},
+				entries: () => [doc("visits", { name: "First" })],
 			}),
 		]);
 
@@ -188,9 +192,9 @@ describe("the record of a document", () => {
 		});
 		await runDummySeeds({
 			payload,
-			seeds: content(async (ctx) => {
-				await ctx.doc("profiles", { name: "By hand" }, { keepIfExists: true });
-			}),
+			seeds: content(() => [
+				doc("profiles", { name: "By hand" }, { keepIfExists: true }),
+			]),
 		});
 
 		expect(await recordOf("profiles", "By hand")).toBeUndefined();
@@ -199,28 +203,25 @@ describe("the record of a document", () => {
 	it("is forgotten once its document is gone and no seed declares it", async () => {
 		await runDummySeeds({
 			payload,
-			seeds: content(async (ctx) => {
-				await ctx.doc("snippets", { key: "gone", body: "Seeded" });
-			}),
+			seeds: content(() => [doc("snippets", { key: "gone", body: "Seeded" })]),
 		});
 		await payload.delete({
 			collection: "snippets",
 			where: { key: { equals: "gone" } },
 			overrideAccess: true,
 		});
-		await runDummySeeds({ payload, seeds: content(() => Promise.resolve()) });
+		await runDummySeeds({ payload, seeds: content(() => []) });
 
 		expect(await recordOf("snippets", "gone")).toBeUndefined();
 	});
 
 	it("is forgotten when a fresh run empties the collection", async () => {
 		const seeds = [
-			...content(async (ctx) => {
-				await ctx.doc("snippets", { key: "emptied", body: "Seeded" });
-			}, "snippets"),
-			...content(async (ctx) => {
-				await ctx.doc("tags", { name: "Other seed" });
-			}, "tags"),
+			...content(
+				() => [doc("snippets", { key: "emptied", body: "Seeded" })],
+				"snippets",
+			),
+			...content(() => [doc("tags", { name: "Other seed" })], "tags"),
 		];
 
 		await runDummySeeds({ payload, seeds });
@@ -246,9 +247,7 @@ describe("the record of a document", () => {
 		await payload.kv.set("payloadcms-dummy:elsewhere:0", record);
 		await runDummySeeds({
 			payload,
-			seeds: content(async (ctx) => {
-				await ctx.doc("tags", { name: "This branch" });
-			}),
+			seeds: content(() => [doc("tags", { name: "This branch" })]),
 		});
 
 		expect(await recordsOf("elsewhere")).toEqual([record]);
@@ -258,9 +257,7 @@ describe("the record of a document", () => {
 		await payload.kv.set("app:cache", { value: 1 });
 		await runDummySeeds({
 			payload,
-			seeds: content(async (ctx) => {
-				await ctx.doc("tags", { name: "Neighbour" });
-			}),
+			seeds: content(() => [doc("tags", { name: "Neighbour" })]),
 			fresh: true,
 			prune: true,
 			resetCollections: ["tags"],
@@ -274,20 +271,18 @@ describe("a call an earlier run left unfinished", () => {
 	const book = (title: string): DummySeed =>
 		defineDummySeed({
 			id: "books",
-			run: async (ctx) => {
-				await ctx.doc("books", { title });
-			},
+			entries: () => [doc("books", { title })],
 		});
 	const kept = (name: string, title: string): DummySeed =>
 		defineDummySeed({
 			id: "profiles",
-			run: async (ctx) => {
-				await ctx.doc(
+			entries: () => [
+				doc(
 					"profiles",
-					{ name, book: ctx.ref("books", title) },
+					{ name, book: ref("books", title) },
 					{ keepIfExists: true },
-				);
-			},
+				),
+			],
 		});
 
 	it.each([
@@ -337,23 +332,23 @@ describe("a call an earlier run left unfinished", () => {
 		const seeds = [
 			defineDummySeed({
 				id: "placeholder",
-				run: async (ctx) => {
-					await ctx.doc(
+				entries: () => [
+					doc(
 						"profiles",
 						{ name: "Placeholder", bio: "To be written" },
 						{ keepIfExists: true },
-					);
-				},
+					),
+				],
 			}),
 			defineDummySeed({
 				id: "full",
-				run: async (ctx) => {
-					await ctx.doc("profiles", {
+				entries: () => [
+					doc("profiles", {
 						name: "Placeholder",
 						bio: "In full",
-						book: ctx.ref("books", "Placeholder book"),
-					});
-				},
+						book: ref("books", "Placeholder book"),
+					}),
+				],
 			}),
 			book("Placeholder book"),
 		];
@@ -376,13 +371,13 @@ describe("a call an earlier run left unfinished", () => {
 
 	it("leaves nothing pending once a mistyped ref is corrected", async () => {
 		const seeds = (title: string) =>
-			content(async (ctx) => {
-				await ctx.doc("books", { title: "Spelled right" });
-				await ctx.doc("profiles", {
+			content(() => [
+				doc("books", { title: "Spelled right" }),
+				doc("profiles", {
 					name: "Corrected",
-					book: ctx.ref("books", title),
-				});
-			});
+					book: ref("books", title),
+				}),
+			]);
 
 		await expect(
 			runDummySeeds({ payload, seeds: seeds("Speled right") }),
@@ -400,9 +395,9 @@ describe("a call an earlier run left unfinished", () => {
 			kept("Partly run", "Partly run book"),
 			defineDummySeed({
 				id: "bio",
-				run: async (ctx) => {
-					await ctx.doc("profiles", { name: "Partly run", bio: "Filled in" });
-				},
+				entries: () => [
+					doc("profiles", { name: "Partly run", bio: "Filled in" }),
+				],
 			}),
 			book("Partly run book"),
 		];
@@ -422,25 +417,21 @@ describe("two calls that set different fields, the first with a forward ref", ()
 	const seeds = (name: string, keepIfExists: boolean): DummySeed[] => [
 		defineDummySeed({
 			id: "book",
-			run: async (ctx) => {
-				await ctx.doc(
+			entries: () => [
+				doc(
 					"profiles",
-					{ name, book: ctx.ref("books", `${name} book`) },
+					{ name, book: ref("books", `${name} book`) },
 					{ keepIfExists },
-				);
-			},
+				),
+			],
 		}),
 		defineDummySeed({
 			id: "bio",
-			run: async (ctx) => {
-				await ctx.doc("profiles", { name, bio: "Written second" });
-			},
+			entries: () => [doc("profiles", { name, bio: "Written second" })],
 		}),
 		defineDummySeed({
 			id: "books",
-			run: async (ctx) => {
-				await ctx.doc("books", { title: `${name} book` });
-			},
+			entries: () => [doc("books", { title: `${name} book` })],
 		}),
 	];
 
@@ -478,27 +469,25 @@ describe("two calls that set different fields, the first with a forward ref", ()
 	const globalSeeds = (slug: string): DummySeed[] => [
 		defineDummySeed({
 			id: "homepage",
-			run: async (ctx) => {
-				await ctx.global("site-settings", {
+			entries: () => [
+				global("site-settings", {
 					title: slug,
-					homepage: ctx.ref("pages", slug),
-				});
-			},
+					homepage: ref("pages", slug),
+				}),
+			],
 		}),
 		defineDummySeed({
 			id: "tagline",
-			run: async (ctx) => {
-				await ctx.global("site-settings", {
+			entries: () => [
+				global("site-settings", {
 					title: slug,
 					tagline: `Second for ${slug}`,
-				});
-			},
+				}),
+			],
 		}),
 		defineDummySeed({
 			id: "pages",
-			run: async (ctx) => {
-				await ctx.doc("pages", { slug, title: "Home" });
-			},
+			entries: () => [doc("pages", { slug, title: "Home" })],
 		}),
 	];
 
@@ -531,20 +520,18 @@ describe("finding a document again after its key was changed", () => {
 	const linked = (heading: string) => [
 		defineDummySeed({
 			id: "posts",
-			run: async (ctx) => {
-				await ctx.doc("posts", {
+			entries: () => [
+				doc("posts", {
 					title: heading,
-					related: [ctx.polyRef("pages", "/before")],
-				});
-			},
+					related: [polyRef("pages", "/before")],
+				}),
+			],
 		}),
 	];
 
 	it("updates no duplicate into being, and refs to the seed's key resolve", async () => {
 		const seeds = (title: string) =>
-			content(async (ctx) => {
-				await ctx.doc("pages", { slug: "/before", title });
-			}, "pages");
+			content(() => [doc("pages", { slug: "/before", title })], "pages");
 
 		await runDummySeeds({ payload, seeds: seeds("First") });
 
@@ -579,13 +566,13 @@ describe("finding a document again after its key was changed", () => {
 
 	it("prefers the seed's upload to one a person made under its old name", async () => {
 		const file = writePixelFile("reused.png");
-		const seeds = content(async (ctx) => {
-			await ctx.upload("media", file, { alt: "Name reused" });
-			await ctx.doc("posts", {
+		const seeds = content(() => [
+			upload("media", file, { alt: "Name reused" }),
+			doc("posts", {
 				title: "Shows the seeded upload",
-				hero: ctx.ref("media", "reused.png"),
-			});
-		});
+				hero: ref("media", "reused.png"),
+			}),
+		]);
 		const { reporter, events } = recorder();
 
 		await runDummySeeds({ payload, seeds });
@@ -628,11 +615,11 @@ describe("finding a document again after its key was changed", () => {
 		const run = (key: "code" | "label", note: string) =>
 			runDummySeeds({
 				payload,
-				seeds: content(async (ctx) => {
-					await ctx.doc("ambiguous", { code: "x", label: "y", note });
+				seeds: content(() => [
+					doc("ambiguous", { code: "x", label: "y", note }),
 					/* The second document's values are the first one's, traded. */
-					await ctx.doc("ambiguous", { code: "y", label: "x", note });
-				}),
+					doc("ambiguous", { code: "y", label: "x", note }),
+				]),
 				naturalKeys: { ambiguous: key },
 			});
 
@@ -671,9 +658,7 @@ describe("a database without the payload-kv table", () => {
 		await expect(
 			runDummySeeds({
 				payload: bare,
-				seeds: content(async (ctx) => {
-					await ctx.doc("tags", { name: "Never written" });
-				}),
+				seeds: content(() => [doc("tags", { name: "Never written" })]),
 				fresh: true,
 				resetCollections: ["tags"],
 			}),

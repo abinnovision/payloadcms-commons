@@ -13,7 +13,7 @@ import type { CollectionSlug, Payload, Where } from "payload";
 
 /** Resolves a natural key to a document, from the run or the database. */
 export interface DummyIndexStore {
-	/** Remembers the document of a call, so a later ref needs no query. */
+	/** Remembers the document of an entry, so a later ref needs no query. */
 	record: (
 		collection: CollectionSlug,
 		key: string,
@@ -36,11 +36,13 @@ export interface DummyIndexStore {
 	get: (ref: DummyRef) => DummyDocumentId | undefined;
 	/** The same with the target's `createdAt`, which a reused id does not share. */
 	target: (ref: DummyRef) => unknown;
-	/** Whether a call, a ref or a lookup of this run found a record's document. */
+	/** Drops the known ids, which the code of a call may have made stale. */
+	forget: () => void;
+	/** Whether an entry, a ref or an `id` of this run found a record's document. */
 	located: (record: DummyRecord) => boolean;
-	/** The keys this run's calls named, for an unresolved-ref message. */
+	/** The keys this run's entries named, for an unresolved-ref message. */
 	keysIn: (collection: CollectionSlug) => readonly string[];
-	/** Whether a call of this run named a document of the collection. */
+	/** Whether an entry of this run named a document of the collection. */
 	touched: (collection: CollectionSlug) => boolean;
 }
 
@@ -228,6 +230,9 @@ export const createIndexStore = (deps: IndexStoreDeps): DummyIndexStore => {
 		locate,
 		warm,
 		get,
+		forget: () => {
+			found.clear();
+		},
 		target: (ref) => found.get(slotOf(ref)),
 		located: (it) => seen.has(identityOf(it.slug, it)),
 		keysIn: (collection) => [...(written.get(collection) ?? [])],

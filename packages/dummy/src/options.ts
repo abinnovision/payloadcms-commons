@@ -2,8 +2,8 @@ import path from "node:path";
 import { hasDraftsEnabled } from "payload/shared";
 
 import { fail } from "./errors.js";
-import { selectSeeds, sortSeeds } from "./graph.js";
 import { isDummyRef } from "./ref.js";
+import { selectSeeds } from "./select-seeds.js";
 import { isPlainObject } from "./walk.js";
 
 import type { DummyLocalization } from "./localized.js";
@@ -22,10 +22,8 @@ type NaturalKey = string | readonly string[];
 
 export interface NormalizedOptions {
 	payload: Payload;
-	/** Sorted, then narrowed by `only` and, in a plan, to what can be planned. */
+	/** In run order, narrowed by `only`. */
 	seeds: readonly DummySeed[];
-	/** The seeds a plan leaves out, because only running them shows their writes. */
-	unplanned: readonly string[];
 	/** Whether seeds were left out, so what they declare is not known. */
 	partial: boolean;
 	/** Answers a collection's natural key, deriving it the first time. */
@@ -141,8 +139,8 @@ const storedFilenames = (
  * config already states.
  *
  * Only the genuinely ambiguous cases stay configuration: a collection's natural
- * key where it cannot be derived, and the reset order, which the seed graph
- * does not describe because seeds are not collections.
+ * key where it cannot be derived, and the reset order, which the seeds do not
+ * describe because they are not collections.
  *
  * @param options What the caller passed to the runner.
  */
@@ -238,28 +236,9 @@ export const normalizeOptions = (
 		);
 	}
 
-	const sorted = sortSeeds(options.seeds);
-
-	for (const { id, run, entries } of sorted) {
-		if ((run === undefined) === (entries === undefined)) {
-			fail(
-				`Seed "${id}" has ${run ? "both run and" : "neither run nor"} ` +
-					"entries. Give it exactly one of them.",
-			);
-		}
-	}
-
-	const selected = selectSeeds(sorted, options.only);
-	const plan = options.plan ?? false;
-	const seeds = plan ? selected.filter((it) => it.entries) : selected;
-	const unplanned = selected
-		.filter((it) => !seeds.includes(it))
-		.map((it) => it.id);
-
 	return {
 		payload,
-		seeds,
-		unplanned,
+		seeds: selectSeeds(options.seeds, options.only),
 		/* Derived lazily, so an ambiguous collection a seed never touches is fine. */
 		keyFor,
 		identify,
@@ -302,11 +281,11 @@ export const normalizeOptions = (
 				}
 			: undefined,
 		resetCollections: options.resetCollections ?? [],
-		partial: narrowed || unplanned.length > 0,
+		partial: narrowed,
 		fresh: options.fresh ?? false,
 		force: (options.force ?? false) || (options.fresh ?? false),
 		prune: options.prune ?? false,
-		plan,
+		plan: options.plan ?? false,
 		reporter: options.reporter ?? {},
 	};
 };

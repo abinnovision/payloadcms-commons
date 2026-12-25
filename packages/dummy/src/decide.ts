@@ -2,21 +2,21 @@ import type { DummyWriteEvent } from "./reporter.js";
 import type { DummyRecord, DummyStored } from "./types.js";
 
 export interface DecisionState {
-	/** The document or global the call addresses, as stored. */
+	/** The document or global the entry addresses, as stored. */
 	stored: DummyStored | undefined;
 	/** Its record, undefined where no seed run wrote it. */
 	record: DummyRecord | undefined;
 	/** Whether nothing but a seed run has saved it since the seed wrote it. */
 	owned: boolean;
-	/** Whether one of the call's keep options leaves it alone. */
-	kept: boolean;
+	/** Whether `keepIfExists` leaves it alone. */
+	kept?: boolean | undefined;
 	force: boolean;
 	/** Whether it was created since the run started, as a hook of the run does. */
 	createdInRun: boolean;
-	/** Hash of the call's content, refs resolved. */
+	/** Hash of the entry's content, refs resolved. */
 	input: string;
-	/** Hash of the call's content, refs by name, as `pending` lists it. */
-	call: string;
+	/** Hash of the entry's content, refs by name, as `pending` lists it. */
+	name: string;
 }
 
 export type Decision =
@@ -28,15 +28,15 @@ export type Decision =
 	  };
 
 /**
- * Decides what one call does to its document or global. The first rule that
+ * Decides what one entry does to its document or global. The first rule that
  * matches wins.
  *
- * A call listed in `pending` is unfinished: it is neither kept by its own keep
- * option nor in line with the seed, so the next run completes it.
+ * An entry listed in `pending` is unfinished: it is neither kept by its own
+ * `keepIfExists` nor in line with the seed, so the next run completes it.
  */
 export const decide = (state: DecisionState): Decision => {
 	const { stored, record } = state;
-	const unfinished = record?.pending?.includes(state.call) ?? false;
+	const unfinished = record?.pending?.includes(state.name) ?? false;
 
 	if (stored === undefined) {
 		return { action: "create" };

@@ -1,25 +1,24 @@
-import { defineDummySeed } from "@abinnovision/payloadcms-dummy";
+import {
+	defineDummySeed,
+	doc,
+	localized,
+	ref,
+} from "@abinnovision/payloadcms-dummy";
 
 /** Read by the recent-posts module's resolver rather than by a route. */
 export const postsSeed = defineDummySeed({
 	id: "posts",
-	dependsOn: ["tags"],
-	run: async (ctx) => {
-		await ctx.doc(
+	entries: () => [
+		doc(
 			"posts",
-			{
-				title: "The first post",
-				excerpt: "Read by the recent-posts module's resolver.",
-				tags: [ctx.ref("tags", "Release notes")],
-			},
-			{
-				locales: {
-					de: {
-						title: "Der erste Beitrag",
-						excerpt: "Vom Resolver des recent-posts-Moduls gelesen.",
-					},
-				},
-			},
-		);
-	},
+			localized((t) => ({
+				title: t({ en: "The first post", de: "Der erste Beitrag" }),
+				excerpt: t({
+					en: "Read by the recent-posts module's resolver.",
+					de: "Vom Resolver des recent-posts-Moduls gelesen.",
+				}),
+				tags: [ref("tags", "Release notes")],
+			})),
+		),
+	],
 });

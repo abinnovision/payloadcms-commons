@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { bootPayload } from "./helpers/payload.js";
 import { defineDummySeed } from "../../src/define-seed.js";
+import { doc } from "../../src/entries.js";
+import { localized } from "../../src/localized.js";
 import { runDummySeeds } from "../../src/run.js";
 
 import type { Payload } from "payload";
@@ -23,9 +25,9 @@ describe("drafts", () => {
 			seeds: [
 				defineDummySeed({
 					id: "pages",
-					run: async (ctx) => {
-						await ctx.doc("pages", { slug: "/published", title: "Published" });
-					},
+					entries: () => [
+						doc("pages", { slug: "/published", title: "Published" }),
+					],
 				}),
 			],
 		});
@@ -45,9 +47,7 @@ describe("drafts", () => {
 			seeds: [
 				defineDummySeed({
 					id: "pages",
-					run: async (ctx) => {
-						await ctx.doc("pages", { slug: "/visible", title: "Visible" });
-					},
+					entries: () => [doc("pages", { slug: "/visible", title: "Visible" })],
 				}),
 			],
 		});
@@ -66,9 +66,7 @@ describe("drafts", () => {
 		const seeds = (title: string) => [
 			defineDummySeed({
 				id: "pages",
-				run: async (ctx) => {
-					await ctx.doc("pages", { slug: "/rerun", title });
-				},
+				entries: () => [doc("pages", { slug: "/rerun", title })],
 			}),
 		];
 
@@ -93,13 +91,15 @@ describe("drafts", () => {
 		const seeds = [
 			defineDummySeed({
 				id: "pages",
-				run: async (ctx) => {
-					await ctx.doc(
+				entries: () => [
+					doc(
 						"pages",
-						{ slug: "/localized", title: "Home" },
-						{ locales: { de: { title: "Startseite" } } },
-					);
-				},
+						localized((t) => ({
+							slug: "/localized",
+							title: t({ en: "Home", de: "Startseite" }),
+						})),
+					),
+				],
 			}),
 		];
 		const statusIn = async (locale: "de" | "en"): Promise<unknown> => {
@@ -130,9 +130,7 @@ describe("drafts", () => {
 			seeds: [
 				defineDummySeed({
 					id: "snippets",
-					run: async (ctx) => {
-						await ctx.doc("snippets", { key: "greeting", body: "Hello" });
-					},
+					entries: () => [doc("snippets", { key: "greeting", body: "Hello" })],
 				}),
 			],
 		});
@@ -159,9 +157,7 @@ describe("drafts", () => {
 			seeds: [
 				defineDummySeed({
 					id: "tags",
-					run: async (ctx) => {
-						await ctx.doc("tags", { name: "Plain" });
-					},
+					entries: () => [doc("tags", { name: "Plain" })],
 				}),
 			],
 		});

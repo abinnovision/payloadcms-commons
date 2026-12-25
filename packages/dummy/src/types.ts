@@ -30,7 +30,7 @@ export type DummyKey =
 
 /**
  * A document addressed by its natural key rather than its id. Built by
- * {@link dummyRef} or {@link dummyPolyRef} and substituted at write time, so a
+ * {@link ref} or {@link polyRef} and substituted at write time, so a
  * data file can name a document before it exists.
  */
 export interface DummyRef {
@@ -67,7 +67,7 @@ export interface DummyRecord {
 	input: string;
 	/** Uploads: hash of the file last sent. */
 	file?: string | undefined;
-	/** Hashes of the calls that are not finished, refs by name. */
+	/** Hashes of the entries that are not finished, refs by name. */
 	pending?: readonly string[] | undefined;
 }
 
@@ -113,12 +113,12 @@ export type DummyLocale = Extract<TypedLocale, string>;
 
 /**
  * Picks the value for the locale being built, falling back to the default
- * locale's where it is missing or null. Handed to {@link dummyLocalized}.
+ * locale's where it is missing or null. Handed to {@link localized}.
  */
 export type DummyTranslate = <V>(values: Partial<Record<DummyLocale, V>>) => V;
 
 /**
- * Data built once per configured locale. Built by {@link dummyLocalized} and
+ * Data built once per configured locale. Built by {@link localized} and
  * expanded by the writer into the default locale's data and the overrides.
  */
 export interface DummyLocalizedData<T> {
@@ -179,57 +179,54 @@ export type DummyKeyOf<TSlug extends CollectionSlug> = DummyKeyUnder<
 	TSlug
 >;
 
-export interface DummyDocOptions<TSlug extends CollectionSlug> {
+export interface DummyDocOptions {
 	/**
 	 * Leaves an existing document alone and only creates a missing one, such as
 	 * a placeholder. A created document with forward refs is still completed by
 	 * the replay.
 	 */
 	keepIfExists?: boolean | undefined;
-	/**
-	 * Names a field that, once it carries a value, means an editor has authored
-	 * this document and the seed leaves it alone.
-	 */
-	keepIfSet?:
-		(keyof RequiredDataFromCollectionSlug<TSlug> & string) | undefined;
-	/**
-	 * Written after the default locale, as a partial over it. Each pass carries
-	 * the stored row ids, so a localized array keeps the other locales' rows.
-	 *
-	 * An array in an override must have the same length and order as the
-	 * default locale's, because position is the only correspondence available.
-	 */
-	locales?:
-		| Partial<
-				Record<
-					DummyLocale,
-					DummyData<Partial<RequiredDataFromCollectionSlug<TSlug>>>
-				>
-		  >
-		| undefined;
 }
 
-export interface DummyGlobalOptions<TSlug extends GlobalSlug> {
+/** What the function of a `call` entry is handed. */
+export interface DummyCallContext {
+	payload: Payload;
 	/**
-	 * Names a field that, once it carries a value, means an editor has authored
-	 * this global and the seed leaves it alone.
+	 * The id of the document with a natural key, from this run or the database.
+	 * Fails where there is no such document yet.
 	 */
-	keepIfSet?: (keyof DataFromGlobalSlug<TSlug> & string) | undefined;
-	locales?:
-		| Partial<
-				Record<DummyLocale, DummyData<Partial<DataFromGlobalSlug<TSlug>>>>
-		  >
-		| undefined;
+	id: <TSlug extends CollectionSlug>(
+		collection: TSlug,
+		key: DummyKeyOf<TSlug>,
+	) => Promise<DataFromCollectionSlug<TSlug>["id"]>;
 }
 
-/** One write a seed declares, built by a {@link DummyEntriesContext}. */
-export interface DummyEntry {
-	readonly write: "doc" | "global" | "upload";
-	/** The collection or global, then whatever else the call was given. */
-	readonly args: readonly [slug: string, ...rest: unknown[]];
-}
+/** One step of a seed, built by `doc`, `upload`, `global` or `call`. */
+export type DummyEntry =
+	| {
+			readonly type: "call";
+			readonly name: string;
+			readonly run: (ctx: DummyCallContext) => Promise<void>;
+	  }
+	| {
+			readonly type: "doc";
+			readonly slug: CollectionSlug;
+			readonly data: unknown;
+			readonly options?: DummyDocOptions | undefined;
+	  }
+	| {
+			readonly type: "global";
+			readonly slug: GlobalSlug;
+			readonly data: unknown;
+	  }
+	| {
+			readonly type: "upload";
+			readonly slug: CollectionSlug;
+			readonly filePath: string;
+			readonly data?: unknown;
+	  };
 
-/** {@link dummyPolyRef}, from a collection and a key or from another ref. */
+/** {@link polyRef}, from a collection and a key or from another ref. */
 export interface DummyPolyRef {
 	(ref: DummyRef): DummyRef;
 	/* Last, because `Parameters` reads the last overload. */
@@ -239,114 +236,28 @@ export interface DummyPolyRef {
 	): DummyRef;
 }
 
-/** The writes a seed can make, which only differ in what they answer. */
-interface DummyWrites<TDocument, TGlobal> {
-	/**
-	 * Upserts a document by its natural key.
-	 *
-	 * A ref naming something not yet written is pruned from this write, and the
-	 * whole call is replayed once every seed has run.
-	 */
-	doc: <TSlug extends CollectionSlug>(
-		collection: TSlug,
-		data: DummyDocData<TSlug> | DummyLocalizedData<DummyDocData<TSlug>>,
-		options?: DummyDocOptions<TSlug>,
-	) => TDocument;
-	/**
-	 * Uploads a local file, reusing an existing document for the same basename.
-	 * The basename is the upload's natural key, so `ref(collection, basename)`
-	 * addresses it without `data` carrying one.
-	 */
-	upload: <TSlug extends CollectionSlug>(
-		collection: TSlug,
-		filePath: string,
-		data?: DummyData<Partial<RequiredDataFromCollectionSlug<TSlug>>>,
-	) => TDocument;
-	/** Writes a global, unless `keepIfSet` says an editor has claimed it. */
-	global: <TSlug extends GlobalSlug>(
-		slug: TSlug,
-		data: DummyGlobalData<TSlug> | DummyLocalizedData<DummyGlobalData<TSlug>>,
-		options?: DummyGlobalOptions<TSlug>,
-	) => TGlobal;
-	/** {@link dummyRef}, so a seed does not have to import it. */
-	ref: <TSlug extends CollectionSlug>(
-		collection: TSlug,
-		key: DummyKeyOf<TSlug>,
-	) => DummyRef;
-	/** {@link dummyPolyRef}, for a polymorphic relationship or a link node. */
-	polyRef: DummyPolyRef;
-	/** {@link dummyLocalized}, for data written once per locale. */
-	localized: <T>(build: (t: DummyTranslate) => T) => DummyLocalizedData<T>;
-}
-
-/**
- * What a seed's `run` is handed. Every write goes through it, and answers the
- * document's id.
- */
-export interface DummyContext extends DummyWrites<
-	Promise<DummyDocumentId>,
-	Promise<void>
-> {
-	/**
-	 * The id of the document with a natural key, from this run or the database,
-	 * or undefined where there is none yet.
-	 */
-	lookup: <TSlug extends CollectionSlug>(
-		collection: TSlug,
-		key: DummyKeyOf<TSlug>,
-	) => Promise<DummyDocumentId | undefined>;
-	/** Like `lookup`, but fails where there is no such document yet. */
-	id: <TSlug extends CollectionSlug>(
-		collection: TSlug,
-		key: DummyKeyOf<TSlug>,
-	) => Promise<DataFromCollectionSlug<TSlug>["id"]>;
-	/** The escape hatch for an operation the writer does not cover. */
-	payload: Payload;
-}
-
-/**
- * What a seed's `entries` is handed. It takes the same arguments as
- * {@link DummyContext} but writes nothing: the runner does, with what
- * `entries` returned.
- */
-export type DummyEntriesContext = DummyWrites<DummyEntry, DummyEntry>;
-
-/**
- * One unit of seeding. `id` is how other seeds name it and how `--only`
- * selects it; `dependsOn` only orders the run, a ref does not need an edge.
- */
-export type DummySeed = {
+/** A list of entries. `id` is how `--only` and the messages name it. */
+export interface DummySeed {
 	id: string;
-	dependsOn?: readonly string[] | undefined;
-} & (
-	| {
-			/** Writes as it goes, for a seed that needs ids or raw Payload calls. */
-			run: (ctx: DummyContext) => Promise<void>;
-			entries?: undefined;
-	  }
-	| {
-			/**
-			 * Answers what the seed writes, in order. Called before the first write
-			 * of the run, which is what lets `plan` show the outcome.
-			 */
-			entries: (
-				d: DummyEntriesContext,
-			) => Promise<readonly DummyEntry[]> | readonly DummyEntry[];
-			run?: undefined;
-	  }
-);
+	/**
+	 * Answers what the seed writes, in order. Called before the first write of
+	 * the run, so a plan can show the outcome.
+	 */
+	entries: () => Promise<readonly DummyEntry[]> | readonly DummyEntry[];
+}
 
 export interface DummyRunOptions {
 	payload: Payload;
+	/** Written in this order. */
 	seeds: readonly DummySeed[];
 	/** Overrides the key derived from a collection's unique fields. */
 	naturalKeys?: DummyNaturalKeys | undefined;
-	/** Emptied before the first seed when `fresh`, in reverse dependency order. */
+	/** Emptied before the first seed when `fresh`, in this order. */
 	resetCollections?: readonly CollectionSlug[] | undefined;
 	fresh?: boolean | undefined;
 	/**
 	 * Writes documents and globals the seed does not own, and sends the files of
-	 * uploads again. A document's keep options still apply. Implied by `fresh`.
+	 * uploads again. `keepIfExists` still applies. Implied by `fresh`.
 	 */
 	force?: boolean | undefined;
 	/**
@@ -354,22 +265,21 @@ export interface DummyRunOptions {
 	 * nobody has saved since. Links from other documents to a deleted one become
 	 * empty.
 	 *
-	 * A `ctx.doc` behind a condition counts as undeclared when the condition is
+	 * An entry behind a condition counts as undeclared when the condition is
 	 * false. Refused together with `only`, because the seeds that did not run may
 	 * declare more.
 	 */
 	prune?: boolean | undefined;
 	/**
-	 * Reports what a run would do and writes nothing. Covers seeds with
-	 * `entries`; one with `run` is named in a warning, and undeclared documents
-	 * are then left out, because what it declares is not known. The result
-	 * counts what the run would do.
+	 * Reports what a run would do and writes nothing. A `call` is named but not
+	 * run, so what its code would write is missing. The result counts what the
+	 * run would do.
 	 *
 	 * Decides from the stored state alone. Validation, hooks and the row counts
 	 * of locales show only in a run. Refused together with `fresh`.
 	 */
 	plan?: boolean | undefined;
-	/** Runs only these seeds, without pulling in their dependencies. */
+	/** Runs only these seeds. A ref to another seed's document needs it stored. */
 	only?: readonly string[] | undefined;
 	reporter?: DummyReporter | undefined;
 }

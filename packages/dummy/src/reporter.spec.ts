@@ -174,6 +174,7 @@ describe("createDummyConsoleReporter", () => {
 				const event = { kind: "collection", slug: "pages" } as const;
 
 				it.runStarted?.({ seeds: ["pages"], fresh: false, plan: true });
+				it.called?.({ name: "import" });
 				it.planned?.({ ...event, key: "/new", action: "created" });
 				it.planned?.({ ...event, key: "/changed", action: "updated" });
 				it.planned?.({ ...event, key: "/same", action: "unchanged" });
@@ -208,13 +209,14 @@ describe("createDummyConsoleReporter", () => {
 		);
 
 		expect(lines).toEqual([
+			'dummy  call        "import" (not run, its writes are not shown)',
 			'dummy  create      pages "/new"',
 			'dummy  write       pages "/changed"',
 			'dummy  keep        pages "/edited" (saved since it was seeded, --force ' +
 				"writes the seed's version)",
 			'dummy  keep        pages "/outdated" (newer data in the seed, saved ' +
 				"since it was seeded, --force writes the seed's version)",
-			'dummy  keep        global "banner" (its keep option applies)',
+			'dummy  keep        global "banner" (keepIfExists applies)',
 			'dummy  delete      pages "/old"',
 			'dummy  undeclared  tags "old" (--prune deletes it)',
 			"",

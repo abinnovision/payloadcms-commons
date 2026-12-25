@@ -1,39 +1,26 @@
-import { fail } from "./errors.js";
+import { DummyNamedError, decorate, fail } from "./errors.js";
 import { createIndexStore, describeUnresolved } from "./index-store.js";
 import { openLedger } from "./ledger.js";
-import { dummyLocalized, expandLocalized } from "./localized.js";
+import { expandLocalized } from "./localized.js";
 import { normalizeOptions } from "./options.js";
-import { dummyPolyRef, dummyRef } from "./ref.js";
+import { ref } from "./ref.js";
 import { collectRefs } from "./resolve.js";
 import { createWriter } from "./writer.js";
 
 import type { NormalizedOptions } from "./options.js";
 import type {
-	DummyContext,
-	DummyDocumentId,
-	DummyEntriesContext,
+	DummyCallContext,
 	DummyEntry,
 	DummyRef,
 	DummyRunOptions,
 	DummyRunResult,
-	DummySeed,
 	DummyWriteTally,
 } from "./types.js";
 import type { PendingWrite } from "./writer.js";
 
-/* An entry is the recorded call, which the runner then makes on the context. */
-const declare: DummyEntriesContext = {
-	doc: (...args) => ({ write: "doc", args }),
-	upload: (...args) => ({ write: "upload", args }),
-	global: (...args) => ({ write: "global", args }),
-	ref: dummyRef,
-	polyRef: dummyPolyRef,
-	localized: dummyLocalized,
-};
-
 /*
- * Reads what the seeds with `entries` write, by seed id. A natural key that
- * cannot be told is refused here, before it could stop the run halfway.
+ * Reads what every seed writes, by seed id. A natural key that cannot be told
+ * is refused here, before it could stop the run halfway.
  */
 const readEntries = async ({
 	seeds,
@@ -45,20 +32,24 @@ const readEntries = async ({
 
 	for (const seed of seeds) {
 		// eslint-disable-next-line no-await-in-loop -- in run order, so the first failure is always the same
-		const entries = (await seed.entries?.(declare)) ?? [];
+		const entries = await seed.entries();
 
-		for (const { write, args } of entries) {
-			const [slug] = args;
-
-			if (write !== "global") {
-				keyFor(slug);
+		for (const entry of entries) {
+			if (entry.type === "call") {
+				continue;
 			}
 
-			const expanded = args.map((it) =>
-				expandLocalized(slug, it, undefined, localization),
+			if (entry.type !== "global") {
+				keyFor(entry.slug);
+			}
+
+			const { data, locales } = expandLocalized(
+				entry.slug,
+				entry.data,
+				localization,
 			);
 
-			for (const { collection, key } of collectRefs(expanded)) {
+			for (const { collection, key } of collectRefs([data, locales])) {
 				identify(collection, key);
 			}
 		}
@@ -70,7 +61,7 @@ const readEntries = async ({
 };
 
 /**
- * Runs every seed in dependency order, then replays the calls whose refs
+ * Runs every seed in the order given, then replays the entries whose refs
  * pointed forward.
  *
  * A document is written only while nothing but a seed run has saved it. What
@@ -93,10 +84,10 @@ export const runDummySeeds = async (
 ): Promise<DummyRunResult> => {
 	const startedAt = Date.now();
 	const normalized = normalizeOptions(options);
-	const { payload, reporter, seeds, unplanned } = normalized;
+	const { payload, plan, reporter, seeds } = normalized;
 	const tally = new Map<string, DummyWriteTally>();
 	const pending: PendingWrite[] = [];
-	const ledger = await openLedger(payload, normalized.plan);
+	const ledger = await openLedger(payload, plan);
 	const store = createIndexStore({
 		payload,
 		keyWhere: (collection, key) =>
@@ -109,6 +100,9 @@ export const runDummySeeds = async (
 		records: ledger.records,
 	});
 	const declared = await readEntries(normalized);
+	/* What a skipped call would write is not known, so an open ref is no error. */
+	const skipsCalls =
+		plan && [...declared.values()].flat().some((it) => it.type === "call");
 	const isOpen = (ref: DummyRef): boolean => store.get(ref) === undefined;
 	let seedId = "";
 	let replaying = false;
@@ -120,75 +114,62 @@ export const runDummySeeds = async (
 		ledger,
 		tally,
 		pending,
+		skipsCalls,
 		startedAt,
 		seedId: () => seedId,
 		replaying: () => replaying,
 	});
 
-	const find = async (ref: DummyRef): Promise<DummyDocumentId | undefined> => {
-		await store.warm([ref]);
-
-		return store.get(ref);
-	};
-
-	const ctx: DummyContext = {
-		doc: (collection, data, docOptions) =>
-			writer.doc(collection, data, {
-				locales: docOptions?.locales as Record<string, unknown> | undefined,
-				keepIfExists: docOptions?.keepIfExists,
-				keepIfSet: docOptions?.keepIfSet,
-			}),
-		upload: (collection, filePath, data) =>
-			writer.upload(collection, filePath, data),
-		global: (slug, data, globalOptions) =>
-			writer.global(slug, data, {
-				keepIfSet: globalOptions?.keepIfSet,
-				locales: globalOptions?.locales as Record<string, unknown> | undefined,
-			}),
-		lookup: (collection, key) => find(dummyRef(collection, key)),
-		id: async (collection, key) => {
-			const ref = dummyRef(collection, key);
-
-			return (
-				(await find(ref)) ??
-				fail(`ctx.id found no document ${describeUnresolved(ref, store)}`)
-			);
-		},
-		ref: dummyRef,
-		polyRef: dummyPolyRef,
-		localized: dummyLocalized,
+	const ctx: DummyCallContext = {
 		payload,
+		id: async (collection, key) => {
+			const target = ref(collection, key);
+
+			await store.warm([target]);
+
+			const id = store.get(target);
+
+			if (id === undefined) {
+				throw new DummyNamedError(
+					`id found no document ${describeUnresolved(target, store)}`,
+				);
+			}
+
+			return id;
+		},
 	};
 
-	const runSeed = async (seed: DummySeed): Promise<void> => {
-		if (seed.run) {
-			await seed.run(ctx);
+	const runEntry = async (entry: DummyEntry): Promise<void> => {
+		switch (entry.type) {
+			case "doc":
+				await writer.doc(entry.slug, entry.data, entry.options);
+				break;
+			case "upload":
+				await writer.upload(entry.slug, entry.filePath, entry.data);
+				break;
+			case "global":
+				await writer.global(entry.slug, entry.data);
+				break;
+			case "call":
+				reporter.called?.({ name: entry.name });
 
-			return;
-		}
+				if (!plan) {
+					try {
+						await entry.run(ctx);
+					} catch (error) {
+						decorate(`call "${entry.name}"`, error);
+					}
 
-		for (const { write, args } of declared.get(seed.id) ?? []) {
-			const call = ctx[write] as (...args: unknown[]) => Promise<unknown>;
-
-			// eslint-disable-next-line no-await-in-loop -- entries are written in the order they are declared
-			await call(...args);
+					store.forget();
+				}
 		}
 	};
 
 	reporter.runStarted?.({
 		seeds: seeds.map((seed) => seed.id),
 		fresh: normalized.fresh,
-		plan: normalized.plan,
+		plan,
 	});
-
-	if (unplanned.length > 0) {
-		reporter.warned?.({
-			message:
-				`not planned, because they have run instead of entries: ` +
-				`${unplanned.join(", ")}. Undeclared documents are not reported ` +
-				"either, because these seeds may declare them.",
-		});
-	}
 
 	try {
 		if (normalized.fresh && normalized.resetCollections.length > 0) {
@@ -200,8 +181,12 @@ export const runDummySeeds = async (
 			const seedStartedAt = Date.now();
 
 			seedId = seed.id;
-			// eslint-disable-next-line no-await-in-loop -- seeds run in dependency order, so one at a time
-			await runSeed(seed);
+
+			for (const entry of declared.get(seed.id) ?? []) {
+				// eslint-disable-next-line no-await-in-loop -- entries are written in the order they are declared
+				await runEntry(entry);
+			}
+
 			reporter.seedFinished?.({
 				id: seed.id,
 				durationMs: Date.now() - seedStartedAt,
@@ -211,8 +196,7 @@ export const runDummySeeds = async (
 		replaying = true;
 
 		for (const entry of pending) {
-			/* A seed the plan left out may write the target before this call. */
-			if (unplanned.length > 0 && entry.refs.some(isOpen)) {
+			if (skipsCalls && entry.refs.some(isOpen)) {
 				continue;
 			}
 
@@ -241,14 +225,14 @@ export const runDummySeeds = async (
 				.join("\n");
 			const count = String(stranded.length);
 
-			if (unplanned.length === 0) {
+			if (!skipsCalls) {
 				fail(`${count} refs never resolved:\n${lines}`);
 			}
 
 			reporter.warned?.({
 				message:
-					`${count} refs stay open in this plan. A seed that is not planned ` +
-					`may write their targets:\n${lines}`,
+					`${count} refs stay open in this plan. A call may write their ` +
+					`targets:\n${lines}`,
 			});
 		}
 
