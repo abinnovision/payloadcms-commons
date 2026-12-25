@@ -156,6 +156,22 @@ On Payload 4, and where a hook renames files, give the collection
 
 `import.meta.dirname` makes `yarn seed` work from any directory, which `process.cwd()` does not.
 
+## A generated file
+
+`upload` also takes a file from memory, with its name, bytes and type:
+
+```ts
+upload("documents", {
+  name: "quote.eml",
+  data: Buffer.from("Subject: Quote\n\nPlease find our quote attached."),
+  mimetype: "message/rfc822",
+});
+```
+
+The name is the natural key, as the basename of a path is. It must not contain a
+folder, or characters that Payload strips from file names, such as `:` and `?`. The file is sent
+again when its bytes change. A changed `mimetype` alone is not.
+
 ## A document the seed only creates
 
 ```ts
@@ -256,6 +272,63 @@ defineDummySeed({
 
 The target of a reference inside a key has to be written by an earlier entry. The data has to
 carry every key field, with `null` for an empty one. An upload takes one field only.
+
+## A collection without an obvious key
+
+A field that a hook derives works as the key, such as a summary taken from the text. Declare it as
+the hook stores it, to the character:
+
+```ts
+await runDummySeeds({
+  payload,
+  seeds,
+  naturalKeys: { notes: "summary" },
+});
+
+doc(
+  "notes",
+  { summary: "Call the printer back.", body: "Call the printer back." },
+  { keepIfExists: true },
+);
+```
+
+If the hook stores something else, only the seed's record finds the document again, and a database
+without that record gets a second one.
+
+The value has to be unique in the whole collection, not only in the seed. An entry whose key
+matches a document somebody else created takes it for its own. `keepIfExists` protects that document
+from `--force`, but the entry is then never created.
+
+If no field fits, add an indexed text field for the key.
+
+## Changing what a hook created
+
+A hook that creates documents, such as the tasks of a new project, needs no `call` to adjust one of
+them. Name it by its key after the entry that triggers the hook:
+
+```ts
+await runDummySeeds({
+  payload,
+  seeds,
+  naturalKeys: { tasks: ["project", "type"] },
+});
+
+// A hook creates the project's tasks.
+doc("projects", { name: "Apollo" });
+doc("tasks", {
+  project: ref("projects", "Apollo"),
+  type: "review",
+  state: "skipped",
+});
+```
+
+Fields the entry does not name keep the hook's value. From then on the seed owns the document, and
+`--prune` deletes it once the entry is gone.
+
+- Only a document created in the same run is taken over. One from before is kept until you run
+  the seed with `--force`.
+- If no document has the key, the entry creates one. A plan reports it as created, because it runs no
+  hooks.
 
 ## Relative dates
 

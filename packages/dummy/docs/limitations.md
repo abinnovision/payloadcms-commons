@@ -9,7 +9,7 @@
 **No transactions.** Each write commits on its own, so a run that fails halfway leaves what it had
 written, uploaded files included. Fix the cause and run it again.
 
-**No remote uploads.** `upload` takes a local path.
+**No remote uploads.** `upload` takes a local path or a file from memory, so download it first.
 
 **No parallelism.** Entries are written one at a time, in order.
 

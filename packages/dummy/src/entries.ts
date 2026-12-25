@@ -4,6 +4,7 @@ import type {
 	DummyDocData,
 	DummyDocOptions,
 	DummyEntry,
+	DummyFile,
 	DummyGlobalData,
 	DummyLocalizedData,
 } from "./types.js";
@@ -34,19 +35,19 @@ type DummyUploadData<TSlug extends CollectionSlug> = DummyData<
 >;
 
 /**
- * Uploads a local file, reusing an existing document for the same basename.
+ * Uploads a file, reusing an existing document for the same basename.
  * The basename is the upload's natural key, so `ref(collection, basename)`
  * addresses it without `data` carrying one.
  *
  * @param collection The upload collection to write to.
- * @param filePath The path of the local file.
+ * @param file The path of a local file, or a file from memory.
  * @param data The document's other fields, plain or from `localized`.
  */
 export const upload = <TSlug extends CollectionSlug>(
 	collection: TSlug,
-	filePath: string,
+	file: DummyFile | string,
 	data?: DummyUploadData<TSlug> | DummyLocalizedData<DummyUploadData<TSlug>>,
-): DummyEntry => ({ type: "upload", slug: collection, filePath, data });
+): DummyEntry => ({ type: "upload", slug: collection, file, data });
 
 /**
  * Writes a global.

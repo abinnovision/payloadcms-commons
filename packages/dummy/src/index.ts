@@ -11,6 +11,7 @@ export type {
 	DummyData,
 	DummyDocData,
 	DummyEntry,
+	DummyFile,
 	DummyGlobalData,
 	DummyLocalizedData,
 	DummyNaturalKeys,

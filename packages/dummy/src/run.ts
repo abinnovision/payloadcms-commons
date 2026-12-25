@@ -43,6 +43,17 @@ const readEntries = async ({
 				keyFor(entry.slug);
 			}
 
+			if (entry.type === "upload" && typeof entry.file !== "string") {
+				const { name } = entry.file;
+
+				if (name === "" || /[\\/]/.test(name)) {
+					fail(
+						`${entry.slug}: the file name "${name}" is empty or contains a ` +
+							"path. Payload stores the last part only, so name the file by that.",
+					);
+				}
+			}
+
 			const { data, locales } = expandLocalized(
 				entry.slug,
 				entry.data,
@@ -145,7 +156,7 @@ export const runDummySeeds = async (
 				await writer.doc(entry.slug, entry.data, entry.options);
 				break;
 			case "upload":
-				await writer.upload(entry.slug, entry.filePath, entry.data);
+				await writer.upload(entry.slug, entry.file, entry.data);
 				break;
 			case "global":
 				await writer.global(entry.slug, entry.data);

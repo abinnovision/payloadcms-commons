@@ -36,7 +36,7 @@ export interface NormalizedOptions {
 	/** Whether a write to this collection needs `_status` and `draft: false`. */
 	collectionHasDrafts: (collection: CollectionSlug) => boolean;
 	globalHasDrafts: (slug: GlobalSlug) => boolean;
-	/** Whether a collection stores uploads, so `filePath` is accepted. */
+	/** Whether a collection stores uploads, so a file is accepted. */
 	isUpload: (collection: CollectionSlug) => boolean;
 	/** The `filename` values Payload may store an upload of this basename under. */
 	uploadFilenames: (collection: CollectionSlug, basename: string) => string[];

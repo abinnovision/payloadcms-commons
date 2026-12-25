@@ -79,12 +79,12 @@ nothing.
 A seed has an `id` and `entries`, a function that returns the list of what to write. It may be
 async. Seeds run in the order of the array, and so do the entries in each.
 
-| Entry                             | Does                                                          |
-| --------------------------------- | ------------------------------------------------------------- |
-| `doc(collection, data, options?)` | Upserts a document by its natural key.                        |
-| `upload(collection, path, data?)` | Uploads a local file, reusing the document for that basename. |
-| `global(slug, data)`              | Writes a global.                                              |
-| `call(name, run)`                 | Runs [your own code](#your-own-code) between two writes.      |
+| Entry                             | Does                                                     |
+| --------------------------------- | -------------------------------------------------------- |
+| `doc(collection, data, options?)` | Upserts a document by its natural key.                   |
+| `upload(collection, file, data?)` | Uploads a file, reusing the document for that name.      |
+| `global(slug, data)`              | Writes a global.                                         |
+| `call(name, run)`                 | Runs [your own code](#your-own-code) between two writes. |
 
 These are plain functions, so a helper that builds entries or data can live in any file:
 
@@ -98,6 +98,8 @@ defineDummySeed({
 ```
 
 `doc` takes `keepIfExists: true`, which creates the document once and leaves it alone on later runs.
+
+`upload` takes the path of a local file, or a [file from memory](./docs/recipes.md#a-generated-file).
 
 All `entries` are read before the first write, so an error in one stops the run before it changes
 anything.
