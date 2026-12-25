@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.0.0](https://github.com/abinnovision/payloadcms-commons/compare/payloadcms-dummy-v1.1.0...payloadcms-dummy-v2.0.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **dummy:** declare every seed as a list of entries ([#303](https://github.com/abinnovision/payloadcms-commons/issues/303))
+* **dummy:** write only documents the seed owns ([#294](https://github.com/abinnovision/payloadcms-commons/issues/294))
+
+### Features
+
+* **dummy:** declare every seed as a list of entries ([#303](https://github.com/abinnovision/payloadcms-commons/issues/303)) ([3e6890c](https://github.com/abinnovision/payloadcms-commons/commit/3e6890cf55333d8b443827c3aff3c70801b1d5d0))
+* **dummy:** export the options type of doc ([#308](https://github.com/abinnovision/payloadcms-commons/issues/308)) ([abf277a](https://github.com/abinnovision/payloadcms-commons/commit/abf277a487bdcbf5001b8ff25204939031b8b435))
+* **dummy:** report edited documents as kept ([#299](https://github.com/abinnovision/payloadcms-commons/issues/299)) ([9359b78](https://github.com/abinnovision/payloadcms-commons/commit/9359b781b2d9ded94377ec8214b95f5be63827e5))
+* **dummy:** type reference keys from the natural keys ([#300](https://github.com/abinnovision/payloadcms-commons/issues/300)) ([ea7b92d](https://github.com/abinnovision/payloadcms-commons/commit/ea7b92d9c4dd2e21db246e6cba71404130b05ee8))
+* **dummy:** upload files from memory ([#305](https://github.com/abinnovision/payloadcms-commons/issues/305)) ([18fc92c](https://github.com/abinnovision/payloadcms-commons/commit/18fc92cc98286cc591dfa96dab2ff726ea1f39c5))
+* **dummy:** write a document as a user ([#306](https://github.com/abinnovision/payloadcms-commons/issues/306)) ([3df4fbc](https://github.com/abinnovision/payloadcms-commons/commit/3df4fbca40e1e8ea7a8f414437011a41de924a77))
+* **dummy:** write only documents the seed owns ([#294](https://github.com/abinnovision/payloadcms-commons/issues/294)) ([5ebdfc3](https://github.com/abinnovision/payloadcms-commons/commit/5ebdfc3e9c317eefbedb6e2d989e18caf90e1ed1))
+
+
+### Bug Fixes
+
+* **dummy:** plan seeds that refer to what a hook creates ([#307](https://github.com/abinnovision/payloadcms-commons/issues/307)) ([567ef34](https://github.com/abinnovision/payloadcms-commons/commit/567ef3437cc4c856d0adf0d49f9efb66f027f676))
+
 ## [1.1.0](https://github.com/abinnovision/payloadcms-commons/compare/payloadcms-dummy-v1.0.0...payloadcms-dummy-v1.1.0) (2026-11-07)
 
 

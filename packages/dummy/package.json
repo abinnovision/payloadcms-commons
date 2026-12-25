@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json.schemastore.org/package.json",
 	"name": "@abinnovision/payloadcms-dummy",
-	"version": "1.1.0",
+	"version": "2.0.0",
 	"description": "Declarative, idempotent seeding for Payload CMS: lists of entries, natural-key upsert and reference resolution.",
 	"keywords": [
 		"payload",
