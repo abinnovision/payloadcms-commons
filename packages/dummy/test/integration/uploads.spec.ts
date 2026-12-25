@@ -4,6 +4,8 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { defineDummySeed } from "../../src/define-seed.js";
+import { doc, upload } from "../../src/entries.js";
+import { ref } from "../../src/ref.js";
 import { runDummySeeds } from "../../src/run.js";
 import { MEDIA_DIR } from "../fixtures/collections.js";
 import {
@@ -53,9 +55,7 @@ afterAll(async () => {
 const uploadSeed = (filePath: string, alt: string) =>
 	defineDummySeed({
 		id: "media",
-		run: async (ctx) => {
-			await ctx.upload("media", filePath, { alt });
-		},
+		entries: () => [upload("media", filePath, { alt })],
 	});
 
 describe("uploads", () => {
@@ -136,11 +136,11 @@ describe("uploads", () => {
 		const seeds = [
 			defineDummySeed({
 				id: "drafted",
-				run: async (ctx) => {
-					await ctx.upload("drafted-media", writePixelFile("drafted.png"), {
+				entries: () => [
+					upload("drafted-media", writePixelFile("drafted.png"), {
 						alt: "Drafted",
-					});
-				},
+					}),
+				],
 			}),
 		];
 		const status = async (): Promise<unknown> => {
@@ -168,13 +168,12 @@ describe("uploads", () => {
 				uploadSeed(writePixelFile("cover.png"), "Cover"),
 				defineDummySeed({
 					id: "posts",
-					dependsOn: ["media"],
-					run: async (ctx) => {
-						await ctx.doc("posts", {
+					entries: () => [
+						doc("posts", {
 							title: "Illustrated",
-							hero: ctx.ref("media", "cover.png"),
-						});
-					},
+							hero: ref("media", "cover.png"),
+						}),
+					],
 				}),
 			],
 		});
@@ -204,12 +203,12 @@ describe("uploads", () => {
 			seeds: [
 				defineDummySeed({
 					id: "posts",
-					run: async (ctx) => {
-						await ctx.doc("posts", {
+					entries: () => [
+						doc("posts", {
 							title: "Bannered",
-							hero: ctx.ref("media", "banner.png"),
-						});
-					},
+							hero: ref("media", "banner.png"),
+						}),
+					],
 				}),
 			],
 		});
@@ -236,9 +235,7 @@ describe("uploads", () => {
 				seeds: [
 					defineDummySeed({
 						id: "bad",
-						run: async (ctx) => {
-							await ctx.upload("pages", writePixelFile());
-						},
+						entries: () => [upload("pages", writePixelFile())],
 					}),
 				],
 			}),
@@ -389,9 +386,7 @@ describe("an upload named like the stored file of another one", () => {
 			files.map((file) =>
 				defineDummySeed({
 					id: path.basename(file),
-					run: async (ctx) => {
-						await ctx.upload("media", file, { alt: path.basename(file) });
-					},
+					entries: () => [upload("media", file, { alt: path.basename(file) })],
 				}),
 			);
 		const cats = () =>
@@ -428,11 +423,11 @@ describe("an upload identified by a field of its own", () => {
 	const seeds = (alt: string) => [
 		defineDummySeed({
 			id: "sourced",
-			run: async (ctx) => {
-				await ctx.upload("sourced-media", writePixelFile("sourced.png"), {
+			entries: () => [
+				upload("sourced-media", writePixelFile("sourced.png"), {
 					alt,
-				});
-			},
+				}),
+			],
 		}),
 	];
 
@@ -452,15 +447,12 @@ describe("an upload identified by a field of its own", () => {
 	});
 
 	it("leaves a person's file of the same name alone when it changes", async () => {
-		const upload = (trailer: string) => [
+		const seeds = (trailer: string) => [
 			defineDummySeed({
 				id: "taken",
-				run: async (ctx) => {
-					await ctx.upload(
-						"sourced-media",
-						writePixelFile("taken.png", trailer),
-					);
-				},
+				entries: () => [
+					upload("sourced-media", writePixelFile("taken.png", trailer)),
+				],
 			}),
 		];
 		const naturalKeys = { "sourced-media": "source" };
@@ -473,8 +465,8 @@ describe("an upload identified by a field of its own", () => {
 		const stored = path.join(MEDIA_DIR, String(theirs["filename"]));
 		const before = readFileSync(stored);
 
-		await runDummySeeds({ payload, seeds: upload("first"), naturalKeys });
-		await runDummySeeds({ payload, seeds: upload("second"), naturalKeys });
+		await runDummySeeds({ payload, seeds: seeds("first"), naturalKeys });
+		await runDummySeeds({ payload, seeds: seeds("second"), naturalKeys });
 
 		const ours = await findOne(payload, "sourced-media", {
 			source: { equals: "taken.png" },
@@ -493,11 +485,11 @@ describe("an upload identified by a field of its own", () => {
 				seeds: [
 					defineDummySeed({
 						id: "sourced",
-						run: async (ctx) => {
-							await ctx.upload("sourced-media", writePixelFile("several.png"), {
+						entries: () => [
+							upload("sourced-media", writePixelFile("several.png"), {
 								alt: "Several",
-							});
-						},
+							}),
+						],
 					}),
 				],
 				naturalKeys: { "sourced-media": ["source", "alt"] },

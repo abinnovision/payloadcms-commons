@@ -6,7 +6,7 @@ import { sectionsSeed, tagsSeed, usersSeed } from "./taxonomy";
 
 import type { DummySeed } from "@abinnovision/payloadcms-dummy";
 
-/** Declared in reading order; the runner sorts them by `dependsOn`. */
+/** Written in this order. */
 export const seeds: readonly DummySeed[] = [
 	usersSeed,
 	tagsSeed,

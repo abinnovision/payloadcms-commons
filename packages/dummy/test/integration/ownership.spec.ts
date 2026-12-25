@@ -8,6 +8,9 @@ import {
 	storedState,
 } from "./helpers/payload.js";
 import { defineDummySeed } from "../../src/define-seed.js";
+import { call, doc, global } from "../../src/entries.js";
+import { localized } from "../../src/localized.js";
+import { ref } from "../../src/ref.js";
 import { runDummySeeds } from "../../src/run.js";
 import { content } from "../builders/seeds.js";
 
@@ -168,36 +171,35 @@ const pageSeed = (
 	title: string,
 	heading = "Seeded",
 ): readonly DummySeed[] =>
-	content(async (ctx) => {
-		await ctx.doc("pages", {
+	content(() => [
+		doc("pages", {
 			slug,
 			title,
 			layout: [{ blockType: "card", heading }],
-		});
-	});
+		}),
+	]);
 
 const reported = (key: string, reason: string): unknown =>
 	expect.objectContaining({ key, action: "skipped", reason });
 
 describe("a document nobody touched", () => {
 	it("is not written by an identical run", async () => {
-		const seeds = content(async (ctx) => {
-			await ctx.doc(
+		const seeds = content(() => [
+			doc(
 				"pages",
-				{
+				localized((t) => ({
 					slug: "/identical",
-					title: "Home",
+					title: t({ en: "Home", de: "Start" }),
 					layout: [
 						{
 							blockType: "card",
 							heading: "Self",
-							link: ctx.ref("pages", "/identical"),
+							link: ref("pages", "/identical"),
 						},
 					],
-				},
-				{ locales: { de: { title: "Start" } } },
-			);
-		});
+				})),
+			),
+		]);
 		const snapshot = async (): Promise<unknown> => {
 			const stored = await page("/identical");
 			const versions = await payload.findVersions({
@@ -284,12 +286,12 @@ describe("a document a person edited", () => {
 
 	it("keeps a translation added to a row the seed shares", async () => {
 		const seeds = (minutes: number) =>
-			content(async (ctx) => {
-				await ctx.doc("guides", {
+			content(() => [
+				doc("guides", {
 					name: "Translated",
 					steps: [{ label: "Go", minutes }],
-				});
-			});
+				}),
+			]);
 		const where = { name: { equals: "Translated" } };
 
 		await run(seeds(1));
@@ -354,7 +356,9 @@ describe("a document a person edited", () => {
 				...seeds,
 				defineDummySeed({
 					id: "boom",
-					run: () => Promise.reject(new Error("seed exploded")),
+					entries: () => [
+						call("explode", () => Promise.reject(new Error("seed exploded"))),
+					],
 				}),
 			]),
 		).rejects.toThrow("seed exploded");
@@ -372,9 +376,7 @@ describe("a document a person edited", () => {
 
 describe("a document whose fields are all localized", () => {
 	const motto = (name: string, text: string): readonly DummySeed[] =>
-		content(async (ctx) => {
-			await ctx.doc("mottos", { name, text });
-		});
+		content(() => [doc("mottos", { name, text })]);
 	const stored = (name: string) =>
 		findOne(payload, "mottos", { name: { equals: name } });
 
@@ -413,9 +415,7 @@ describe("a document a person created", () => {
 		});
 
 		const { events } = await run(
-			content(async (ctx) => {
-				await ctx.doc("snippets", { key: "dated", body: "Seeded" });
-			}),
+			content(() => [doc("snippets", { key: "dated", body: "Seeded" })]),
 		);
 
 		expect(events).toEqual([reported("dated", "unowned")]);
@@ -429,9 +429,7 @@ describe("a document a person created", () => {
 		});
 
 		const seeds = (body: string) =>
-			content(async (ctx) => {
-				await ctx.doc("snippets", { key: "by-hand", body });
-			});
+			content(() => [doc("snippets", { key: "by-hand", body })]);
 		const where = { key: { equals: "by-hand" } };
 		const { events } = await run(seeds("Seeded"));
 
@@ -450,9 +448,7 @@ describe("a document a person created", () => {
 
 	it("is theirs in place of a seeded one they deleted", async () => {
 		const seeds = (body: string) =>
-			content(async (ctx) => {
-				await ctx.doc("snippets", { key: "replaced", body });
-			});
+			content(() => [doc("snippets", { key: "replaced", body })]);
 		const where = { key: { equals: "replaced" } };
 
 		await run(seeds("Seeded"));
@@ -479,9 +475,9 @@ describe("a document a person created", () => {
 	});
 
 	it("is not taken for a seeded one whose id it was given", async () => {
-		const seeds = content(async (ctx) => {
-			await ctx.doc("snippets", { key: "deleted", body: "Seeded" });
-		});
+		const seeds = content(() => [
+			doc("snippets", { key: "deleted", body: "Seeded" }),
+		]);
 
 		await run(seeds);
 
@@ -507,7 +503,7 @@ describe("a document a person created", () => {
 		).toMatchObject({ key: "newcomer", body: "By a person" });
 	});
 
-	it("is still kept by a keep option under force", async () => {
+	it("is still kept by keepIfExists under force", async () => {
 		await payload.create({
 			collection: "snippets",
 			data: { key: "guarded", body: "By a person" },
@@ -515,13 +511,13 @@ describe("a document a person created", () => {
 		});
 
 		const { events } = await run(
-			content(async (ctx) => {
-				await ctx.doc(
+			content(() => [
+				doc(
 					"snippets",
 					{ key: "guarded", body: "Seeded" },
-					{ keepIfSet: "body" },
-				);
-			}),
+					{ keepIfExists: true },
+				),
+			]),
 			{ force: true },
 		);
 
@@ -533,16 +529,12 @@ describe("a document saved by the run itself", () => {
 	const counter = (name: string, label: string): DummySeed =>
 		defineDummySeed({
 			id: "counters",
-			run: async (ctx) => {
-				await ctx.doc("counters", { name, label });
-			},
+			entries: () => [doc("counters", { name, label })],
 		});
 	const sale = (name: string, amount: number): DummySeed =>
 		defineDummySeed({
 			id: "sales",
-			run: async (ctx) => {
-				await ctx.doc("sales", { name, counter: name, amount });
-			},
+			entries: () => [doc("sales", { name, counter: name, amount })],
 		});
 
 	it.each([
@@ -582,18 +574,19 @@ describe("a document saved by the run itself", () => {
 		expect((await findOne(payload, "counters", where))["label"]).toBe("Second");
 	});
 
-	it("stays the seed's when a unit updates it through ctx.payload", async () => {
+	it("stays the seed's when a unit updates it through a call", async () => {
 		const seeds = (label: string) =>
-			content(async (ctx) => {
-				const id = await ctx.doc("counters", { name: "Raw", label });
-
-				await ctx.payload.update({
-					collection: "counters",
-					id,
-					data: { count: 7 },
-					overrideAccess: true,
-				});
-			});
+			content(() => [
+				doc("counters", { name: "Raw", label }),
+				call("count", async ({ payload: raw, id }) => {
+					await raw.update({
+						collection: "counters",
+						id: await id("counters", "Raw"),
+						data: { count: 7 },
+						overrideAccess: true,
+					});
+				}),
+			]);
 
 		await run(seeds("First"));
 		await run(seeds("First"));
@@ -607,10 +600,10 @@ describe("a document saved by the run itself", () => {
 describe("a document a hook of the run created", () => {
 	it("takes the seed's data and is owned from then on", async () => {
 		const seeds = (body: string) =>
-			content(async (ctx) => {
-				await ctx.doc("topics", { name: "Hooked topic" });
-				await ctx.doc("snippets", { key: "Hooked topic", body });
-			});
+			content(() => [
+				doc("topics", { name: "Hooked topic" }),
+				doc("snippets", { key: "Hooked topic", body }),
+			]);
 		const where = { key: { equals: "Hooked topic" } };
 
 		const first = await run(seeds("First"));
@@ -626,13 +619,13 @@ describe("a document a hook of the run created", () => {
 
 describe("a document whose target a person deleted", () => {
 	const seeds = (author: string, book: string) =>
-		content(async (ctx) => {
-			await ctx.doc("authors", { name: author });
-			await ctx.doc("books", {
+		content(() => [
+			doc("authors", { name: author }),
+			doc("books", {
 				title: book,
-				author: ctx.ref("authors", author),
-			});
-		});
+				author: ref("authors", author),
+			}),
+		]);
 
 	it.each([
 		{ which: "the same id", name: "Reused", later: [], reused: true },
@@ -679,13 +672,13 @@ describe("a document whose target a person deleted", () => {
 
 describe("a call that failed", () => {
 	it("fails again on an identical run while its ref is mistyped", async () => {
-		const seeds = content(async (ctx) => {
-			await ctx.doc("authors", { name: "Known" });
-			await ctx.doc("books", {
+		const seeds = content(() => [
+			doc("authors", { name: "Known" }),
+			doc("books", {
 				title: "Mistyped twice",
-				author: ctx.ref("authors", "Knwon"),
-			});
-		});
+				author: ref("authors", "Knwon"),
+			}),
+		]);
 
 		await expect(run(seeds)).rejects.toThrow(/authors:"Knwon"/);
 		await expect(run(seeds)).rejects.toThrow(/authors:"Knwon"/);
@@ -693,13 +686,15 @@ describe("a call that failed", () => {
 
 	it("is written without force once its locale rows are corrected", async () => {
 		const seeds = (de: { label: string }[]) =>
-			content(async (ctx) => {
-				await ctx.doc(
+			content(() => [
+				doc(
 					"guides",
-					{ name: "Miscounted", steps: [{ label: "One" }, { label: "Two" }] },
-					{ locales: { de: { steps: de } } },
-				);
-			});
+					localized((t) => ({
+						name: "Miscounted",
+						steps: t({ en: [{ label: "One" }, { label: "Two" }], de }),
+					})),
+				),
+			]);
 
 		await expect(run(seeds([{ label: "Eins" }]))).rejects.toThrow(
 			/locale "de" has 1 rows at "steps"/,
@@ -720,14 +715,14 @@ describe("a call that failed", () => {
 
 	it("is reported as unfinished when keepIfExists hides its correction", async () => {
 		const seeds = (author: string) =>
-			content(async (ctx) => {
-				await ctx.doc("authors", { name: "Kept author" });
-				await ctx.doc(
+			content(() => [
+				doc("authors", { name: "Kept author" }),
+				doc(
 					"books",
-					{ title: "Half kept", author: ctx.ref("authors", author) },
+					{ title: "Half kept", author: ref("authors", author) },
 					{ keepIfExists: true },
-				);
-			});
+				),
+			]);
 
 		await expect(run(seeds("Kept athor"))).rejects.toThrow(/never resolved/);
 
@@ -745,17 +740,17 @@ describe("a call that failed", () => {
 
 describe("a write whose hook threw after the row was stored", () => {
 	const alert = (name: string, text: string): readonly DummySeed[] =>
-		content(async (ctx) => {
-			await ctx.doc(
+		content(() => [
+			doc(
 				"alerts",
-				{ name, text },
-				{ locales: { de: { text: `${text} (de)` } } },
-			);
-		});
+				localized((t) => ({
+					name,
+					text: t({ en: text, de: `${text} (de)` }),
+				})),
+			),
+		]);
 	const alerted = (text: string): readonly DummySeed[] =>
-		content(async (ctx) => {
-			await ctx.global("alert-list", { alerts: [{ text }] });
-		});
+		content(() => [global("alert-list", { alerts: [{ text }] })]);
 	const textIn = async (name: string, locale: string): Promise<unknown> =>
 		(await findOne(payload, "alerts", { name: { equals: name } }, locale))[
 			"text"
@@ -812,9 +807,7 @@ describe("a write whose hook threw after the row was stored", () => {
 
 	it("leaves the document a person's when the write was refused", async () => {
 		const seeds = (featuredBook: number | string | null) =>
-			content(async (ctx) => {
-				await ctx.doc("authors", { name: "Refused", featuredBook });
-			});
+			content(() => [doc("authors", { name: "Refused", featuredBook })]);
 
 		await payload.create({
 			collection: "authors",
@@ -835,9 +828,7 @@ describe("a write whose hook threw after the row was stored", () => {
 describe("a collection without timestamps", () => {
 	it("does not take a person's document for a deleted one with the same id", async () => {
 		const seed = (name: string, note: string) =>
-			content(async (ctx) => {
-				await ctx.doc("untimed", { name, note });
-			}, name);
+			content(() => [doc("untimed", { name, note })], name);
 		const stored = (name: string) =>
 			findOne(payload, "untimed", { name: { equals: name } });
 
@@ -870,9 +861,7 @@ describe("a collection without timestamps", () => {
 
 	it("follows the seed over an edit, because nothing shows there was one", async () => {
 		const seeds = (note: string) =>
-			content(async (ctx) => {
-				await ctx.doc("untimed", { name: "Untimed", note });
-			});
+			content(() => [doc("untimed", { name: "Untimed", note })]);
 		const where = { name: { equals: "Untimed" } };
 
 		await run(seeds("First"));

@@ -1,32 +1,23 @@
 export { isDummyWrite } from "./context.js";
 export { defineDummySeed } from "./define-seed.js";
-export { dummyLocalized } from "./localized.js";
-export { dummyPolyRef, dummyRef } from "./ref.js";
-export { createDummyConsoleReporter } from "./reporter.js";
+export { call, doc, global, upload } from "./entries.js";
+export { localized } from "./localized.js";
+export { polyRef, ref } from "./ref.js";
 export { runDummySeeds } from "./run.js";
 
-export type { DummyReporter, DummyWriteEvent } from "./reporter.js";
+export type { DummyReporter } from "./reporter.js";
 export type {
-	DummyContext,
+	DummyCallContext,
 	DummyData,
 	DummyDocData,
-	DummyDocOptions,
-	DummyDocumentId,
-	DummyEntriesContext,
 	DummyEntry,
 	DummyGlobalData,
-	DummyGlobalOptions,
-	DummyKey,
-	DummyKeyOf,
-	DummyLocale,
 	DummyLocalizedData,
 	DummyNaturalKeys,
-	DummyPolyRef,
 	DummyRef,
 	DummyRegister,
 	DummyRunOptions,
 	DummyRunResult,
 	DummySeed,
 	DummyTranslate,
-	DummyWriteTally,
 } from "./types.js";

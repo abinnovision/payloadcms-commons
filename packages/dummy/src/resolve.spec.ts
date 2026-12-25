@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dummyPolyRef, dummyRef } from "./ref.js";
+import { polyRef, ref } from "./ref.js";
 import { applyRefs, collectRefs } from "./resolve.js";
 
 import type { DummyRef } from "./types.js";
@@ -37,23 +37,21 @@ const richText = (reference: unknown): Record<string, unknown> => ({
 describe("collectRefs", () => {
 	it("finds a ref at the top level, in an array and inside a block", () => {
 		const found = collectRefs({
-			author: dummyRef("authors", "ada"),
-			tags: [dummyRef("tags", "x"), dummyRef("tags", "y")],
-			layout: [{ blockType: "card", link: dummyRef("pages", "/") }],
+			author: ref("authors", "ada"),
+			tags: [ref("tags", "x"), ref("tags", "y")],
+			layout: [{ blockType: "card", link: ref("pages", "/") }],
 		});
 
 		expect(found).toEqual([
-			dummyRef("authors", "ada"),
-			dummyRef("tags", "x"),
-			dummyRef("tags", "y"),
-			dummyRef("pages", "/"),
+			ref("authors", "ada"),
+			ref("tags", "x"),
+			ref("tags", "y"),
+			ref("pages", "/"),
 		]);
 	});
 
 	it("finds a ref inside a rich text link node", () => {
-		expect(
-			collectRefs(richText(dummyPolyRef("articles", "hello"))),
-		).toHaveLength(1);
+		expect(collectRefs(richText(polyRef("articles", "hello")))).toHaveLength(1);
 	});
 
 	it("finds nothing in data that carries no ref", () => {
@@ -64,7 +62,7 @@ describe("collectRefs", () => {
 describe("applyRefs", () => {
 	it("substitutes a bare id for an id ref", () => {
 		const { value, unresolved } = applyRefs(
-			{ author: dummyRef("authors", "ada") },
+			{ author: ref("authors", "ada") },
 			KNOWN,
 		);
 
@@ -73,14 +71,14 @@ describe("applyRefs", () => {
 	});
 
 	it("substitutes a relationTo pair for a polymorphic ref", () => {
-		const { value } = applyRefs({ related: dummyPolyRef("pages", "/") }, KNOWN);
+		const { value } = applyRefs({ related: polyRef("pages", "/") }, KNOWN);
 
 		expect(value).toEqual({ related: { relationTo: "pages", value: "p1" } });
 	});
 
 	it("substitutes every element of a hasMany array", () => {
 		const { value } = applyRefs(
-			{ refs: [dummyRef("authors", "ada"), dummyRef("pages", "/")] },
+			{ refs: [ref("authors", "ada"), ref("pages", "/")] },
 			KNOWN,
 		);
 
@@ -89,7 +87,7 @@ describe("applyRefs", () => {
 
 	it("substitutes a ref nested two levels inside a blocks field", () => {
 		const { value } = applyRefs(
-			{ layout: [{ blockType: "card", link: dummyRef("pages", "/") }] },
+			{ layout: [{ blockType: "card", link: ref("pages", "/") }] },
 			KNOWN,
 		);
 
@@ -107,7 +105,7 @@ describe("applyRefs", () => {
 
 	it("drops the top-level field holding an unresolved ref", () => {
 		const { value, unresolved } = applyRefs(
-			{ slug: "/about", author: dummyRef("authors", "ada") },
+			{ slug: "/about", author: ref("authors", "ada") },
 			NONE,
 		);
 
@@ -120,7 +118,7 @@ describe("applyRefs", () => {
 			{
 				layout: [
 					{ blockType: "callout", body: "kept" },
-					{ blockType: "card", link: dummyRef("missing", "x") },
+					{ blockType: "card", link: ref("missing", "x") },
 				],
 			},
 			NONE,
@@ -137,7 +135,7 @@ describe("applyRefs", () => {
 				layout: [
 					{
 						blockType: "card",
-						link: { type: "reference", reference: dummyRef("missing", "x") },
+						link: { type: "reference", reference: ref("missing", "x") },
 					},
 				],
 			},
@@ -149,7 +147,7 @@ describe("applyRefs", () => {
 
 	it("drops a whole rich text state rather than a lone link node", () => {
 		const { value, unresolved } = applyRefs(
-			{ slug: "/", content: richText(dummyPolyRef("articles", "hello")) },
+			{ slug: "/", content: richText(polyRef("articles", "hello")) },
 			NONE,
 		);
 
@@ -159,7 +157,7 @@ describe("applyRefs", () => {
 
 	it("keeps a rich text state whose refs all resolve", () => {
 		const { value, unresolved } = applyRefs(
-			{ content: richText(dummyPolyRef("pages", "/")) },
+			{ content: richText(polyRef("pages", "/")) },
 			KNOWN,
 		);
 		const content = value.content as Record<string, Record<string, unknown[]>>;
@@ -176,7 +174,7 @@ describe("applyRefs", () => {
 
 	it("reports the same ref once per place it appears", () => {
 		const { unresolved } = applyRefs(
-			{ a: dummyRef("missing", "x"), b: dummyRef("missing", "x") },
+			{ a: ref("missing", "x"), b: ref("missing", "x") },
 			NONE,
 		);
 
@@ -184,10 +182,10 @@ describe("applyRefs", () => {
 	});
 
 	it("does not mutate the data it was given", () => {
-		const data = { author: dummyRef("authors", "ada") };
+		const data = { author: ref("authors", "ada") };
 
 		applyRefs(data, KNOWN);
 
-		expect(data.author).toEqual(dummyRef("authors", "ada"));
+		expect(data.author).toEqual(ref("authors", "ada"));
 	});
 });

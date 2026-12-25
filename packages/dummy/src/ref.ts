@@ -15,7 +15,7 @@ const BRAND = "__dummyRef";
  * @param collection The collection holding the document.
  * @param key The document's natural key value, or one value per key field.
  */
-export const dummyRef = <TSlug extends CollectionSlug>(
+export const ref = <TSlug extends CollectionSlug>(
 	collection: TSlug,
 	key: DummyKeyOf<TSlug>,
 ): DummyRef => ({
@@ -31,7 +31,7 @@ export const dummyRef = <TSlug extends CollectionSlug>(
  * @param target The collection holding the document, or a ref to it.
  * @param key The document's natural key value, or one value per key field.
  */
-export const dummyPolyRef: DummyPolyRef = (
+export const polyRef: DummyPolyRef = (
 	target: CollectionSlug | DummyRef,
 	key?: DummyKey,
 ): DummyRef =>

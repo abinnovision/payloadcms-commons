@@ -9,10 +9,17 @@ import {
 	storedState,
 } from "./helpers/payload.js";
 import { defineDummySeed } from "../../src/define-seed.js";
+import { call, doc } from "../../src/entries.js";
+import { polyRef, ref } from "../../src/ref.js";
 import { runDummySeeds } from "../../src/run.js";
 import { content } from "../builders/seeds.js";
 
-import type { DummyRunOptions, DummySeed } from "../../src/types.js";
+import type {
+	DummyRunOptions,
+	DummySeed,
+	DummyEntry,
+	DummyKey,
+} from "../../src/types.js";
 import type { CollectionConfig, Payload } from "payload";
 
 /** Identified by three fields together, one of them a relationship. */
@@ -46,10 +53,10 @@ afterAll(async () => {
 const pagesSeed = (prefix: string, title = "Home") =>
 	defineDummySeed({
 		id: "pages",
-		run: async (ctx) => {
-			await ctx.doc("pages", { slug: `/${prefix}`, title });
-			await ctx.doc("pages", { slug: `/${prefix}/about`, title: "About" });
-		},
+		entries: () => [
+			doc("pages", { slug: `/${prefix}`, title }),
+			doc("pages", { slug: `/${prefix}/about`, title: "About" }),
+		],
 	});
 
 describe("runDummySeeds", () => {
@@ -121,9 +128,7 @@ describe("runDummySeeds", () => {
 				seeds: [
 					defineDummySeed({
 						id: "bad",
-						run: async (ctx) => {
-							await ctx.doc("pages", { title: "No slug" });
-						},
+						entries: () => [doc("pages", { title: "No slug" })],
 					}),
 				],
 			}),
@@ -137,12 +142,12 @@ describe("runDummySeeds", () => {
 				seeds: [
 					defineDummySeed({
 						id: "bad",
-						run: async (ctx) => {
-							await ctx.doc("pages", {
-								slug: ctx.ref("pages", "/"),
+						entries: () => [
+							doc("pages", {
+								slug: ref("pages", "/"),
 								title: "x",
-							});
-						},
+							}),
+						],
 					}),
 				],
 			}),
@@ -153,13 +158,9 @@ describe("runDummySeeds", () => {
 		const seed = (title: string) =>
 			defineDummySeed({
 				id: "pages",
-				run: async (ctx) => {
-					await ctx.doc(
-						"pages",
-						{ slug: "/kept", title },
-						{ keepIfExists: true },
-					);
-				},
+				entries: () => [
+					doc("pages", { slug: "/kept", title }, { keepIfExists: true }),
+				],
 			});
 		const { reporter, events } = recorder();
 
@@ -187,63 +188,21 @@ describe("runDummySeeds", () => {
 		);
 	});
 
-	it("leaves a document alone once the keepIfSet field carries a value", async () => {
-		const seed = defineDummySeed({
-			id: "authors",
-			run: async (ctx) => {
-				await ctx.doc(
-					"authors",
-					{ name: "Claimed" },
-					{ keepIfSet: "featuredBook" },
-				);
-			},
-		});
-
-		const first = await runDummySeeds({ payload, seeds: [seed] });
-		const second = await runDummySeeds({ payload, seeds: [seed] });
-
-		expect(first.writes.get("authors")).toMatchObject({ created: 1 });
-		expect(second.writes.get("authors")).toMatchObject({ unchanged: 1 });
-
-		const book = await payload.create({
-			collection: "books",
-			data: { title: "Claimed by an editor" },
-			overrideAccess: true,
-		});
-
-		await payload.update({
-			collection: "authors",
-			where: { name: { equals: "Claimed" } },
-			data: { featuredBook: book.id },
-			overrideAccess: true,
-		});
-
-		const third = await runDummySeeds({ payload, seeds: [seed] });
-
-		expect(third.writes.get("authors")).toMatchObject({
-			updated: 0,
-			skipped: 1,
-		});
-	});
-
 	it("completes a document created with keepIfExists on the replay", async () => {
 		const seeds = [
 			defineDummySeed({
 				id: "authors",
-				run: async (ctx) => {
-					await ctx.doc(
+				entries: () => [
+					doc(
 						"authors",
-						{ name: "Placeholder", featuredBook: ctx.ref("books", "Draft") },
+						{ name: "Placeholder", featuredBook: ref("books", "Draft") },
 						{ keepIfExists: true },
-					);
-				},
+					),
+				],
 			}),
 			defineDummySeed({
 				id: "books",
-				dependsOn: ["authors"],
-				run: async (ctx) => {
-					await ctx.doc("books", { title: "Draft" });
-				},
+				entries: () => [doc("books", { title: "Draft" })],
 			}),
 		];
 
@@ -282,9 +241,7 @@ describe("a document in the trash", () => {
 
 	it("stays there on a re-run, without a second one next to it", async () => {
 		const seeds = (title: string) =>
-			content(async (ctx) => {
-				await ctx.doc("pages", { slug: "/binned", title });
-			});
+			content(() => [doc("pages", { slug: "/binned", title })]);
 		const { reporter, events } = recorder();
 
 		await runDummySeeds({ payload, seeds: seeds("First") });
@@ -314,19 +271,18 @@ describe("a document in the trash", () => {
 		const seeds = (hero: string): readonly DummySeed[] => [
 			defineDummySeed({
 				id: "pages",
-				run: async (ctx) => {
-					await ctx.doc("pages", { slug: "/binned-target", title: "Target" });
-				},
+				entries: () => [
+					doc("pages", { slug: "/binned-target", title: "Target" }),
+				],
 			}),
 			defineDummySeed({
 				id: "posts",
-				dependsOn: ["pages"],
-				run: async (ctx) => {
-					await ctx.doc("posts", {
+				entries: () => [
+					doc("posts", {
 						title: hero,
-						related: [ctx.polyRef("pages", "/binned-target")],
-					});
-				},
+						related: [polyRef("pages", "/binned-target")],
+					}),
+				],
 			}),
 		];
 
@@ -356,7 +312,17 @@ describe("a document in the trash", () => {
 	});
 });
 
-describe("ctx.lookup", () => {
+describe("the id lookup of a call", () => {
+	/* A call that reads one id into `seen`. */
+	const read = (
+		seen: unknown[],
+		collection: string,
+		key: DummyKey,
+	): DummyEntry =>
+		call("read", async ({ id }) => {
+			seen.push(await id(collection, key));
+		});
+
 	it("prefers a live document to a trashed one with the same key", async () => {
 		const create = (deletedAt?: string) =>
 			payload.create({
@@ -365,84 +331,62 @@ describe("ctx.lookup", () => {
 				overrideAccess: true,
 			});
 		const live = await create();
-		const found: unknown[] = [];
+		const seen: unknown[] = [];
 
 		await create(new Date().toISOString());
 		await runDummySeeds({
 			payload,
-			seeds: content(async (ctx) => {
-				found.push(await ctx.lookup("rounds", { kind: "copied", number: 1 }));
-			}),
+			seeds: content(() => [
+				read(seen, "rounds", { kind: "copied", number: 1 }),
+			]),
 			naturalKeys: { rounds: ["kind", "number"] },
 		});
 
-		expect(found).toEqual([live.id]);
+		expect(seen).toEqual([live.id]);
 	});
 
-	it("answers the id of a document from this run and from an earlier one", async () => {
+	it("answers for a document of this run, an earlier one and the call itself", async () => {
 		const seen: unknown[] = [];
 
 		await runDummySeeds({
 			payload,
-			seeds: content(async (ctx) => {
-				await ctx.doc("tags", { name: "Looked up" });
-				seen.push(await ctx.lookup("tags", "Looked up"));
-			}),
+			seeds: content(() => [
+				doc("tags", { name: "Looked up" }),
+				read(seen, "tags", "Looked up"),
+			]),
 		});
 		await runDummySeeds({
 			payload,
-			seeds: content(async (ctx) => {
-				seen.push(await ctx.lookup("tags", "Looked up"));
-			}),
+			seeds: content(() => [
+				read(seen, "tags", "Looked up"),
+				call("create", async ({ payload: raw }) => {
+					await raw.create({
+						collection: "tags",
+						data: { name: "Raw" },
+						overrideAccess: true,
+					});
+				}),
+				read(seen, "tags", "Raw"),
+			]),
 		});
 
 		const tag = await findOne(payload, "tags", {
 			name: { equals: "Looked up" },
 		});
+		const raw = await findOne(payload, "tags", { name: { equals: "Raw" } });
 
-		expect(seen).toEqual([tag.id, tag.id]);
+		expect(seen).toEqual([tag.id, tag.id, raw.id]);
 	});
 
-	it("answers undefined for a missing document, and asks again next time", async () => {
-		const seen: unknown[] = [];
-
-		await runDummySeeds({
-			payload,
-			seeds: content(async (ctx) => {
-				seen.push(await ctx.lookup("tags", "Not yet"));
-				await ctx.payload.create({
-					collection: "tags",
-					data: { name: "Not yet" },
-					overrideAccess: true,
-				});
-				seen.push(await ctx.lookup("tags", "Not yet"));
-			}),
-		});
-
-		const tag = await findOne(payload, "tags", { name: { equals: "Not yet" } });
-
-		expect(seen).toEqual([undefined, tag.id]);
-	});
-});
-
-describe("ctx.id", () => {
-	it("answers the id of a document, and fails where there is none", async () => {
-		const seen: unknown[] = [];
-		const seeds = content(async (ctx) => {
-			await ctx.doc("tags", { name: "Has an id" });
-			seen.push(await ctx.id("tags", "Has an id"));
-			await ctx.id("tags", "Has no id");
-		});
+	it("fails where there is no document, naming the call", async () => {
+		const seeds = content(() => [
+			doc("tags", { name: "Has an id" }),
+			read([], "tags", "Has no id"),
+		]);
 
 		await expect(runDummySeeds({ payload, seeds })).rejects.toThrow(
-			/ctx\.id found no document tags:"Has no id"\n.*"tags" has: Has an id/,
+			/call "read": id found no document tags:"Has no id"\n.*"tags" has: Has an id/,
 		);
-
-		const tag = await findOne(payload, "tags", {
-			name: { equals: "Has an id" },
-		});
-
-		expect(seen).toEqual([tag.id]);
 	});
 });
 
@@ -458,17 +402,11 @@ describe("a natural key of several fields", () => {
 
 	it("keeps two documents apart that differ in one part, over two runs", async () => {
 		const seeds = (note: string) =>
-			content(async (ctx) => {
-				for (const number of [1, 2]) {
-					// eslint-disable-next-line no-await-in-loop -- one write at a time
-					await ctx.doc("rounds", {
-						kind: "apart",
-						season: null,
-						number,
-						note,
-					});
-				}
-			});
+			content(() =>
+				[1, 2].map((number) =>
+					doc("rounds", { kind: "apart", season: null, number, note }),
+				),
+			);
 
 		await run(seeds("First"));
 
@@ -490,15 +428,15 @@ describe("a natural key of several fields", () => {
 	/* `unowned` is what a key that does not match by itself would end in. */
 	it("matches a ref part and a null part in the database", async () => {
 		const seeds = (note: string) =>
-			content(async (ctx) => {
-				await ctx.doc("tags", { name: "SS27" });
-				await ctx.doc("rounds", {
+			content(() => [
+				doc("tags", { name: "SS27" }),
+				doc("rounds", {
 					kind: "matched",
-					season: ctx.ref("tags", "SS27"),
+					season: ref("tags", "SS27"),
 					number: null,
 					note,
-				});
-			});
+				}),
+			]);
 
 		await run(seeds("First"));
 		await payload.db.deleteMany({
@@ -516,17 +454,19 @@ describe("a natural key of several fields", () => {
 
 	it("resolves a ref to such a document in a relationship field", async () => {
 		await run(
-			content(async (ctx) => {
-				const season = ctx.ref("tags", "AW27");
+			content(() => {
+				const season = ref("tags", "AW27");
 
-				await ctx.doc("tags", { name: "AW27" });
-				await ctx.doc("rounds", { kind: "referred", season, number: 1 });
-				await ctx.doc("rounds", {
-					kind: "referred",
-					season,
-					number: 2,
-					previous: ctx.ref("rounds", { number: 1, season, kind: "referred" }),
-				});
+				return [
+					doc("tags", { name: "AW27" }),
+					doc("rounds", { kind: "referred", season, number: 1 }),
+					doc("rounds", {
+						kind: "referred",
+						season,
+						number: 2,
+						previous: ref("rounds", { number: 1, season, kind: "referred" }),
+					}),
+				];
 			}),
 		);
 
@@ -540,14 +480,14 @@ describe("a natural key of several fields", () => {
 	});
 
 	it("repairs a document after the target of a ref part was recreated", async () => {
-		const seeds = content(async (ctx) => {
-			await ctx.doc("tags", { name: "Recreated season" });
-			await ctx.doc("rounds", {
+		const seeds = content(() => [
+			doc("tags", { name: "Recreated season" }),
+			doc("rounds", {
 				kind: "repaired",
-				season: ctx.ref("tags", "Recreated season"),
+				season: ref("tags", "Recreated season"),
 				number: 1,
-			});
-		});
+			}),
+		]);
 
 		await run(seeds);
 
@@ -573,29 +513,26 @@ describe("a natural key of several fields", () => {
 		expect(found[0]?.["season"]).toBe(season.id);
 	});
 
-	it("refuses a ref part that is not written yet, naming the edge to add", async () => {
+	it("refuses a ref part that is not written yet, naming what to move", async () => {
 		await expect(
 			run([
 				defineDummySeed({
 					id: "early",
-					run: async (ctx) => {
-						await ctx.doc("rounds", {
+					entries: () => [
+						doc("rounds", {
 							kind: "early",
-							season: ctx.ref("tags", "Later season"),
+							season: ref("tags", "Later season"),
 							number: 1,
-						});
-					},
+						}),
+					],
 				}),
 				defineDummySeed({
 					id: "tags",
-					dependsOn: ["early"],
-					run: async (ctx) => {
-						await ctx.doc("tags", { name: "Later season" });
-					},
+					entries: () => [doc("tags", { name: "Later season" })],
 				}),
 			]),
 		).rejects.toThrow(
-			/tags:"Later season", which is not written yet.*dependsOn: \["tags"\] to seed "early"/s,
+			/tags:"Later season", which is not written yet.*Move the entry that writes it/s,
 		);
 		expect(
 			await findAll(payload, "rounds", { kind: { equals: "early" } }),

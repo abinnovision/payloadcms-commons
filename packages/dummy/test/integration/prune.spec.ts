@@ -2,6 +2,8 @@ import { rmSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { defineDummySeed } from "../../src/define-seed.js";
+import { call, doc, global, upload } from "../../src/entries.js";
+import { ref } from "../../src/ref.js";
 import { runDummySeeds } from "../../src/run.js";
 import { content } from "../builders/seeds.js";
 import { MEDIA_DIR } from "../fixtures/collections.js";
@@ -80,19 +82,14 @@ const run = async (
 };
 
 const tags = (...names: string[]): readonly DummySeed[] =>
-	content(async (ctx) => {
-		for (const name of names) {
-			// eslint-disable-next-line no-await-in-loop -- one write at a time
-			await ctx.doc("tags", { name });
-		}
-	});
+	content(() => names.map((name) => doc("tags", { name })));
 
 const tagNames = async (prefix: string): Promise<unknown[]> =>
 	(await findAll(payload, "tags", { name: { contains: prefix } }))
 		.map((it) => it["name"])
 		.sort();
 
-const nothing = content(() => Promise.resolve());
+const nothing = content(() => []);
 
 describe("an undeclared document", () => {
 	it("is reported on every run and deleted by none without prune", async () => {
@@ -151,17 +148,12 @@ describe("an undeclared document", () => {
 
 	it("is deleted after an older document that requires it", async () => {
 		const seeds = (...shelfNames: string[]) =>
-			content(async (ctx) => {
-				for (const name of shelfNames) {
-					// eslint-disable-next-line no-await-in-loop -- one write at a time
-					await ctx.doc("shelves", { name });
-					// eslint-disable-next-line no-await-in-loop -- as above
-					await ctx.doc("boxes", {
-						name: "Moved along",
-						shelf: ctx.ref("shelves", name),
-					});
-				}
-			});
+			content(() =>
+				shelfNames.flatMap((name) => [
+					doc("shelves", { name }),
+					doc("boxes", { name: "Moved along", shelf: ref("shelves", name) }),
+				]),
+			);
 
 		await run(seeds("Old shelf"));
 		await run(seeds("Old shelf", "New shelf"));
@@ -180,11 +172,11 @@ describe("an undeclared document", () => {
 
 	it("stops the run when it cannot be deleted, with all others gone", async () => {
 		await run(
-			content(async (ctx) => {
-				await ctx.doc("shelves", { name: "Movable" });
-				await ctx.doc("shelves", { name: "Fixed" });
-				await ctx.doc("shelves", { name: "Movable too" });
-			}),
+			content(() => [
+				doc("shelves", { name: "Movable" }),
+				doc("shelves", { name: "Fixed" }),
+				doc("shelves", { name: "Movable too" }),
+			]),
 		);
 
 		await expect(run(nothing, { prune: true })).rejects.toThrow(
@@ -201,9 +193,7 @@ describe("an undeclared document", () => {
 
 describe("a document prune leaves alone", () => {
 	const page = (slug: string): readonly DummySeed[] =>
-		content(async (ctx) => {
-			await ctx.doc("pages", { slug, title: "Seeded" });
-		});
+		content(() => [doc("pages", { slug, title: "Seeded" })]);
 	const pageId = async (slug: string): Promise<number | string> =>
 		(await findOne(payload, "pages", { slug: { equals: slug } })).id;
 
@@ -237,14 +227,16 @@ describe("a document prune leaves alone", () => {
 
 		const id = await pageId("/binned-by-the-run");
 		const { undeclared } = await run(
-			content(async (ctx) => {
-				await ctx.payload.update({
-					collection: "pages",
-					id,
-					data: { deletedAt: new Date().toISOString() },
-					overrideAccess: true,
-				});
-			}),
+			content(() => [
+				call("raw write", async ({ payload }) => {
+					await payload.update({
+						collection: "pages",
+						id,
+						data: { deletedAt: new Date().toISOString() },
+						overrideAccess: true,
+					});
+				}),
+			]),
 			{ prune: true },
 		);
 
@@ -254,28 +246,26 @@ describe("a document prune leaves alone", () => {
 	});
 
 	it("is one without timestamps, and it is not reported", async () => {
-		await run(
-			content(async (ctx) => {
-				await ctx.doc("untimed", { name: "Untimed" });
-			}),
-		);
+		await run(content(() => [doc("untimed", { name: "Untimed" })]));
 
 		expect((await run(nothing)).undeclared).toEqual([]);
 		expect((await run(nothing, { prune: true })).undeclared).toEqual([]);
 		expect(await findAll(payload, "untimed")).toHaveLength(1);
 	});
 
-	it("is one that only a ref or a lookup points at", async () => {
+	it("is one that only a ref or an id lookup points at", async () => {
 		await run(tags("referred to", "looked up"));
 
 		const { undeclared } = await run(
-			content(async (ctx) => {
-				await ctx.lookup("tags", "looked up");
-				await ctx.doc("posts", {
+			content(() => [
+				call("look up", async ({ id }) => {
+					await id("tags", "looked up");
+				}),
+				doc("posts", {
 					title: "Refers to a tag",
-					tags: [ctx.ref("tags", "referred to")],
-				});
-			}),
+					tags: [ref("tags", "referred to")],
+				}),
+			]),
 			{ prune: true },
 		);
 
@@ -285,9 +275,9 @@ describe("a document prune leaves alone", () => {
 	});
 
 	it("is one declared by another key after naturalKeys changed", async () => {
-		const seeds = content(async (ctx) => {
-			await ctx.doc("ambiguous", { code: "code", label: "label" });
-		});
+		const seeds = content(() => [
+			doc("ambiguous", { code: "code", label: "label" }),
+		]);
 
 		await run(seeds, { naturalKeys: { ambiguous: "code" } });
 
@@ -302,14 +292,14 @@ describe("a document prune leaves alone", () => {
 	});
 
 	it("is one a person copied, and refs still point at it", async () => {
-		const seeds = content(async (ctx) => {
-			await ctx.doc("rounds", { kind: "copied", number: 1, previous: null });
-			await ctx.doc("rounds", {
+		const seeds = content(() => [
+			doc("rounds", { kind: "copied", number: 1, previous: null }),
+			doc("rounds", {
 				kind: "copied",
 				number: 2,
-				previous: ctx.ref("rounds", { kind: "copied", number: 1 }),
-			});
-		});
+				previous: ref("rounds", { kind: "copied", number: 1 }),
+			}),
+		]);
 		const options = {
 			naturalKeys: { rounds: ["kind", "number"] },
 			prune: true,
@@ -346,9 +336,7 @@ describe("a document prune leaves alone", () => {
 
 	it("is a global, which keeps its content", async () => {
 		await run(
-			content(async (ctx) => {
-				await ctx.global("banner", { message: "Still here" });
-			}),
+			content(() => [global("banner", { message: "Still here" })]),
 			{ force: true },
 		);
 
@@ -364,9 +352,7 @@ describe("what the seed knows about documents a run does not declare", () => {
 	/* Without its record the restored page would be reported as `unowned`. */
 	it("survives while the document is in the trash", async () => {
 		const seeds = (title: string) =>
-			content(async (ctx) => {
-				await ctx.doc("pages", { slug: "/restored", title });
-			});
+			content(() => [doc("pages", { slug: "/restored", title })]);
 
 		await run(seeds("First"));
 
@@ -397,13 +383,13 @@ describe("what the seed knows about documents a run does not declare", () => {
 		const unitB = (alt: string): DummySeed =>
 			defineDummySeed({
 				id: "unit-b",
-				run: async (ctx) => {
-					await ctx.upload("media", file, { alt });
-					await ctx.doc("posts", {
+				entries: () => [
+					upload("media", file, { alt }),
+					doc("posts", {
 						title: "Shows the upload of unit b",
-						hero: ctx.ref("media", "unit-b.png"),
-					});
-				},
+						hero: ref("media", "unit-b.png"),
+					}),
+				],
 			});
 
 		await run([...unitA, unitB("Seeded")]);
@@ -437,18 +423,16 @@ describe("what the seed knows about documents a run does not declare", () => {
 	});
 
 	it("lets a changed global land after a run without its unit", async () => {
-		const global = (message: string): DummySeed =>
+		const banner = (message: string): DummySeed =>
 			defineDummySeed({
 				id: "global",
-				run: async (ctx) => {
-					await ctx.global("banner", { message });
-				},
+				entries: () => [global("banner", { message })],
 			});
 
-		await run([global("First")], { force: true });
+		await run([banner("First")], { force: true });
 		await run(nothing);
 
-		const { writes } = await run([global("Second")]);
+		const { writes } = await run([banner("Second")]);
 
 		expect(writes("banner")).toMatchObject({ updated: 1 });
 		expect(
@@ -471,9 +455,7 @@ describe("prune together with only", () => {
 	});
 
 	it("does not report what the seeds left out may declare", async () => {
-		const other = content(async (ctx) => {
-			await ctx.doc("tags", { name: "only b" });
-		}, "other");
+		const other = content(() => [doc("tags", { name: "only b" })], "other");
 
 		await run([...tags("only a"), ...other]);
 

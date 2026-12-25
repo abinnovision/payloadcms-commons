@@ -17,11 +17,11 @@ export interface DummyLocalization {
  *
  * @param build Answers the data, picking each localized value with `t`.
  */
-export const dummyLocalized = <T>(
+export const localized = <T>(
 	build: (t: DummyTranslate) => T,
 ): DummyLocalizedData<T> => ({ [BRAND]: build });
 
-/** Whether a value was built by {@link dummyLocalized}. */
+/** Whether a value was built by {@link localized}. */
 export const isDummyLocalized = (
 	value: unknown,
 ): value is DummyLocalizedData<unknown> =>
@@ -53,30 +53,21 @@ const createTranslate =
  *
  * @param subject How the target reads in a message, such as `pages`.
  * @param data The data as the seed passed it.
- * @param locales The `locales` option as the seed passed it.
  * @param localization The run's locales, undefined when localization is off.
  */
 export const expandLocalized = (
 	subject: string,
 	data: unknown,
-	locales: Record<string, unknown> | undefined,
 	localization: DummyLocalization | undefined,
-): { data: unknown; locales: Record<string, unknown> | undefined } => {
+): { data: unknown; locales?: Record<string, unknown> } => {
 	if (!isDummyLocalized(data)) {
-		return { data, locales };
+		return { data };
 	}
 
 	if (localization === undefined) {
 		return fail(
-			`${subject}: dummyLocalized needs localization enabled in the Payload ` +
+			`${subject}: localized data needs localization enabled in the Payload ` +
 				"config.",
-		);
-	}
-
-	if (locales !== undefined) {
-		return fail(
-			`${subject}: pass either dummyLocalized data or the locales option, ` +
-				"not both.",
 		);
 	}
 

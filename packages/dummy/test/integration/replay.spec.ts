@@ -1,9 +1,6 @@
 import { rmSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { defineDummySeed } from "../../src/define-seed.js";
-import { runDummySeeds } from "../../src/run.js";
-import { MEDIA_DIR } from "../fixtures/collections.js";
 import {
 	bootPayload,
 	cleanScratch,
@@ -11,8 +8,14 @@ import {
 	recorder,
 	writePixelFile,
 } from "./helpers/payload.js";
+import { defineDummySeed } from "../../src/define-seed.js";
+import { call, doc, global, upload } from "../../src/entries.js";
+import { localized } from "../../src/localized.js";
+import { ref } from "../../src/ref.js";
+import { runDummySeeds } from "../../src/run.js";
+import { MEDIA_DIR } from "../fixtures/collections.js";
 
-import type { DummyContext, DummySeed } from "../../src/types.js";
+import type { DummySeed } from "../../src/types.js";
 import type { CollectionConfig, Payload } from "payload";
 
 /** An upload whose own data carries a relationship. */
@@ -54,7 +57,7 @@ afterAll(async () => {
 });
 
 /*
- * authors and books reference each other, which dependsOn cannot express. The
+ * authors and books reference each other, which no order of seeds can satisfy. The
  * pair is parameterised so each test owns its documents: sharing them would let
  * an earlier test's rows resolve the refs from the database, which is correct
  * behaviour but not what these tests are checking.
@@ -68,22 +71,21 @@ const mutualPair = (
 ] => [
 	defineDummySeed({
 		id: "authors",
-		run: async (ctx) => {
-			await ctx.doc("authors", {
+		entries: () => [
+			doc("authors", {
 				name: author,
-				featuredBook: ctx.ref("books", book),
-			});
-		},
+				featuredBook: ref("books", book),
+			}),
+		],
 	}),
 	defineDummySeed({
 		id: "books",
-		dependsOn: ["authors"],
-		run: async (ctx) => {
-			await ctx.doc("books", {
+		entries: () => [
+			doc("books", {
 				title: book,
-				author: ctx.ref("authors", author),
-			});
-		},
+				author: ref("authors", author),
+			}),
+		],
 	}),
 ];
 
@@ -131,19 +133,16 @@ describe("the replay pass", () => {
 			seeds: [
 				defineDummySeed({
 					id: "tags",
-					run: async (ctx) => {
-						await ctx.doc("tags", { name: "Release notes" });
-					},
+					entries: () => [doc("tags", { name: "Release notes" })],
 				}),
 				defineDummySeed({
 					id: "posts",
-					dependsOn: ["tags"],
-					run: async (ctx) => {
-						await ctx.doc("posts", {
+					entries: () => [
+						doc("posts", {
 							title: "First",
-							tags: [ctx.ref("tags", "Release notes")],
-						});
-					},
+							tags: [ref("tags", "Release notes")],
+						}),
+					],
 				}),
 			],
 		});
@@ -157,8 +156,8 @@ describe("the replay pass", () => {
 			seeds: [
 				defineDummySeed({
 					id: "home",
-					run: async (ctx) => {
-						await ctx.doc("pages", {
+					entries: () => [
+						doc("pages", {
 							slug: "/home",
 							title: "Home",
 							layout: [
@@ -166,18 +165,15 @@ describe("the replay pass", () => {
 								{
 									blockType: "card",
 									heading: "Later",
-									link: ctx.ref("pages", "/late"),
+									link: ref("pages", "/late"),
 								},
 							],
-						});
-					},
+						}),
+					],
 				}),
 				defineDummySeed({
 					id: "late",
-					dependsOn: ["home"],
-					run: async (ctx) => {
-						await ctx.doc("pages", { slug: "/late", title: "Late" });
-					},
+					entries: () => [doc("pages", { slug: "/late", title: "Late" })],
 				}),
 			],
 		});
@@ -210,13 +206,13 @@ describe("the replay pass", () => {
 				seeds: [
 					defineDummySeed({
 						id: "authors",
-						run: async (ctx) => {
-							await ctx.doc("authors", { name: "Aerin" });
-							await ctx.doc("authors", {
+						entries: () => [
+							doc("authors", { name: "Aerin" }),
+							doc("authors", {
 								name: "Zoe",
-								featuredBook: ctx.ref("authors", "Adda"),
-							});
-						},
+								featuredBook: ref("authors", "Adda"),
+							}),
+						],
 					}),
 				],
 			}),
@@ -232,12 +228,12 @@ describe("the replay pass", () => {
 				seeds: [
 					defineDummySeed({
 						id: "posts",
-						run: async (ctx) => {
-							await ctx.doc("posts", {
+						entries: () => [
+							doc("posts", {
 								title: "Orphan",
-								hero: ctx.ref("media", "nope.png"),
-							});
-						},
+								hero: ref("media", "nope.png"),
+							}),
+						],
 					}),
 				],
 			}),
@@ -247,11 +243,11 @@ describe("the replay pass", () => {
 
 /* A write that carries a ref, then the document the ref names. */
 const forward = (
-	run: (ctx: DummyContext) => Promise<void>,
-	target: (ctx: DummyContext) => Promise<void>,
+	source: DummySeed["entries"],
+	target: DummySeed["entries"],
 ): readonly DummySeed[] => [
-	defineDummySeed({ id: "source", run }),
-	defineDummySeed({ id: "target", dependsOn: ["source"], run: target }),
+	defineDummySeed({ id: "source", entries: source }),
+	defineDummySeed({ id: "target", entries: target }),
 ];
 
 describe("a forward ref outside a document's own data", () => {
@@ -261,14 +257,12 @@ describe("a forward ref outside a document's own data", () => {
 		await runDummySeeds({
 			payload,
 			seeds: forward(
-				async (ctx) => {
-					await ctx.upload("portraits", file, {
-						author: ctx.ref("authors", "Portrayed"),
-					});
-				},
-				async (ctx) => {
-					await ctx.doc("authors", { name: "Portrayed" });
-				},
+				() => [
+					upload("portraits", file, {
+						author: ref("authors", "Portrayed"),
+					}),
+				],
+				() => [doc("authors", { name: "Portrayed" })],
 			),
 		});
 
@@ -282,22 +276,20 @@ describe("a forward ref outside a document's own data", () => {
 		expect(portrait["author"]).toBe(author.id);
 	});
 
-	it("is stored when only a locale override carries it", async () => {
+	it("is stored when only one locale carries it", async () => {
 		await runDummySeeds({
 			payload,
 			seeds: forward(
-				async (ctx) => {
-					await ctx.doc(
+				() => [
+					doc(
 						"posts",
-						{ title: "Overridden" },
-						{
-							locales: { de: { tags: [ctx.ref("tags", "Override target")] } },
-						},
-					);
-				},
-				async (ctx) => {
-					await ctx.doc("tags", { name: "Override target" });
-				},
+						localized((t) => ({
+							title: "Overridden",
+							tags: t({ en: [], de: [ref("tags", "Override target")] }),
+						})),
+					),
+				],
+				() => [doc("tags", { name: "Override target" })],
 			),
 		});
 
@@ -318,18 +310,20 @@ describe("a forward ref outside a document's own data", () => {
 		await runDummySeeds({
 			payload,
 			seeds: forward(
-				async (ctx) => {
-					const page = ctx.ref("pages", "/step-target");
+				() => {
+					const page = ref("pages", "/step-target");
 
-					await ctx.doc(
-						"guides",
-						{ name: "Translated", steps: [{ label: "Go", page }] },
-						{ locales: { de: { steps: [{ label: "Los", page }] } } },
-					);
+					return [
+						doc(
+							"guides",
+							localized((t) => ({
+								name: "Translated",
+								steps: [{ label: t({ en: "Go", de: "Los" }), page }],
+							})),
+						),
+					];
 				},
-				async (ctx) => {
-					await ctx.doc("pages", { slug: "/step-target", title: "Target" });
-				},
+				() => [doc("pages", { slug: "/step-target", title: "Target" })],
 			),
 		});
 
@@ -347,31 +341,105 @@ describe("a forward ref outside a document's own data", () => {
 	});
 });
 
+describe("a localized global with a forward ref", () => {
+	it("is completed in every locale", async () => {
+		await runDummySeeds({
+			payload,
+			seeds: forward(
+				() => [
+					global(
+						"site-settings",
+						localized((t) => ({
+							title: t({ en: "Settings", de: "Einstellungen" }),
+							homepage: ref("pages", "/later-home"),
+						})),
+					),
+				],
+				() => [doc("pages", { slug: "/later-home", title: "Later" })],
+			),
+		});
+
+		const page = await findOne(payload, "pages", {
+			slug: { equals: "/later-home" },
+		});
+
+		expect(
+			await payload.findGlobal({
+				slug: "site-settings",
+				locale: "all",
+				depth: 0,
+				overrideAccess: true,
+			}),
+		).toMatchObject({
+			title: { en: "Settings", de: "Einstellungen" },
+			homepage: page.id,
+		});
+	});
+});
+
+describe("a ref to a document a call replaced", () => {
+	it("resolves to the new one", async () => {
+		await runDummySeeds({
+			payload,
+			seeds: forward(
+				() => [
+					doc("tags", { name: "Replaced" }),
+					call("replace the tag", async ({ payload: raw, id }) => {
+						await raw.delete({
+							collection: "tags",
+							id: await id("tags", "Replaced"),
+							overrideAccess: true,
+						});
+
+						for (const name of ["Takes the id", "Replaced"]) {
+							// eslint-disable-next-line no-await-in-loop -- the order decides the ids
+							await raw.create({
+								collection: "tags",
+								data: { name },
+								overrideAccess: true,
+							});
+						}
+					}),
+				],
+				() => [
+					doc("posts", {
+						title: "Tagged late",
+						tags: [ref("tags", "Replaced")],
+					}),
+				],
+			),
+		});
+
+		const tag = await findOne(payload, "tags", {
+			name: { equals: "Replaced" },
+		});
+
+		expect(
+			await findOne(payload, "posts", { title: { equals: "Tagged late" } }),
+		).toMatchObject({ tags: [tag.id] });
+	});
+});
+
 describe("a mistyped ref outside a document's own data", () => {
 	/* The row it leaves out must not surface as a row count that does not match. */
-	it("fails the run from a locale override, naming the keys that exist", async () => {
+	it("fails the run from one locale, naming the keys that exist", async () => {
 		await expect(
 			runDummySeeds({
 				payload,
 				seeds: forward(
-					async (ctx) => {
-						await ctx.doc(
+					() => [
+						doc(
 							"guides",
-							{ name: "Mistyped", steps: [{ label: "Go" }] },
-							{
-								locales: {
-									de: {
-										steps: [
-											{ label: "Los", page: ctx.ref("pages", "/mistypd") },
-										],
-									},
-								},
-							},
-						);
-					},
-					async (ctx) => {
-						await ctx.doc("pages", { slug: "/mistyped", title: "Target" });
-					},
+							localized((t) => ({
+								name: "Mistyped",
+								steps: t({
+									en: [{ label: "Go" }],
+									de: [{ label: "Los", page: ref("pages", "/mistypd") }],
+								}),
+							})),
+						),
+					],
+					() => [doc("pages", { slug: "/mistyped", title: "Target" })],
 				),
 			}),
 		).rejects.toThrow(

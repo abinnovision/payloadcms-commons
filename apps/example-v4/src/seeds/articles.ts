@@ -1,21 +1,22 @@
-import { defineDummySeed } from "@abinnovision/payloadcms-dummy";
+import {
+	defineDummySeed,
+	doc,
+	localized,
+	ref,
+} from "@abinnovision/payloadcms-dummy";
 
 /**
  * Addressed through its section, so its pattern takes two parameters.
- *
- * Payload 4 keeps `_status` per locale, and dummy publishes only the first
- * write, so each German write publishes its own locale.
  */
 export const articlesSeed = defineDummySeed({
 	id: "articles",
-	dependsOn: ["sections"],
-	run: async (ctx) => {
-		await ctx.doc(
+	entries: () => [
+		doc(
 			"articles",
-			{
-				title: "Hello world",
+			localized((t) => ({
+				title: t({ en: "Hello world", de: "Hallo Welt" }),
 				slug: "hello-world",
-				section: ctx.ref("sections", "journal"),
+				section: ref("sections", "journal"),
 				layout: [
 					{
 						blockType: "section-wrapper",
@@ -29,8 +30,7 @@ export const articlesSeed = defineDummySeed({
 						],
 					},
 				],
-			},
-			{ locales: { de: { title: "Hallo Welt", _status: "published" } } },
-		);
-	},
+			})),
+		),
+	],
 });

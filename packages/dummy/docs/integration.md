@@ -28,19 +28,12 @@ const result = await runDummySeeds({ payload, seeds });
 expect(result.writes.get("pages")).toMatchObject({ created: 2 });
 ```
 
-The result has the tally per collection, the units in the order they ran, the duration, and how
+The result has the tally per collection, the seeds in the order they ran, the duration, and how
 many documents the replay completed. The call throws on the first failure.
 
 ## Reporters
 
-The library prints nothing unless it gets a reporter:
-
-```ts
-import { createDummyConsoleReporter } from "@abinnovision/payloadcms-dummy";
-
-await runDummySeeds({ payload, seeds, reporter: createDummyConsoleReporter() });
-```
-
+Only the CLI prints. `runDummySeeds` reports to the `reporter` it gets, and to nobody without one.
 Every member of `DummyReporter` is optional, so a reporter for an existing logger can be short:
 
 ```ts
@@ -57,9 +50,10 @@ await runDummySeeds({
 });
 ```
 
-`wrote` fires for every call, also for unchanged and kept documents. A `skipped` action has a
+`wrote` fires for every written entry, also for unchanged and kept documents. A `skipped` action has a
 `reason`: `option`, `trashed`, `unowned` or `edited`. An `edited` one has `outdated: true` if the
 seed has newer data for it. With `plan`, `planned` receives these events instead.
+`called` fires before each `call`, and also in a plan, which does not run it.
 
 ## Hooks with side effects
 
@@ -88,11 +82,11 @@ Put a plain run in the setup script. It creates what is missing, updates what th
 - `--force` when the seed should win over edits, or when hooks have to run again.
 - `--fresh` to replace the content, for example after a block changed its shape.
 - `--prune` after you removed entries from the seed. Check with `--plan` first.
-- `--only <id>` to work on one unit. A unit whose dependency has never run reports an unresolved
-  reference.
+- `--only <id>` to work on one seed. A reference to a document of a seed that has never run stays
+  unresolved and fails the run.
 
 ## A non-empty database
 
 This is a tool for development and tests. A plain run keeps a document that no seed created, even
-if its natural key matches. `--force`, `--fresh` and `--prune` give up that protection, and writes
-through `ctx.payload` never had it.
+if its natural key matches. `--force`, `--fresh` and `--prune` give up that protection, and the code of a
+`call` never had it.

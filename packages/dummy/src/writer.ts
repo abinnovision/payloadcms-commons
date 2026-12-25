@@ -30,14 +30,14 @@ import type {
 } from "./types.js";
 import type { CollectionSlug } from "payload";
 
-/** A call kept so the runner can complete it once its refs resolve. */
+/** An entry kept so the runner can complete it once its refs resolve. */
 export interface PendingWrite {
 	seedId: string;
 	/** How the document reads in a message, such as `pages "/about"`. */
 	subject: string;
-	/** The refs that were open when the call was queued. */
+	/** The refs that were open when the entry was queued. */
 	refs: readonly DummyRef[];
-	/** Repeats the call without its keep options. */
+	/** Repeats the entry without `keepIfExists`. */
 	replay: () => Promise<unknown>;
 }
 
@@ -48,26 +48,23 @@ export interface DummyWriter {
 		options?: {
 			locales?: Record<string, unknown> | undefined;
 			keepIfExists?: boolean | undefined;
-			keepIfSet?: string | undefined;
 		},
-	) => Promise<DummyDocumentId>;
+	) => Promise<void>;
 	upload: (
 		collection: CollectionSlug,
 		filePath: string,
 		data?: unknown,
-	) => Promise<DummyDocumentId>;
+		options?: { locales?: Record<string, unknown> | undefined },
+	) => Promise<void>;
 	global: (
 		slug: string,
 		data: unknown,
-		options?: {
-			keepIfSet?: string | undefined;
-			locales?: Record<string, unknown> | undefined;
-		},
+		options?: { locales?: Record<string, unknown> | undefined },
 	) => Promise<void>;
 	reset: (collections: readonly CollectionSlug[]) => Promise<void>;
 	/** Deletes or reports what an earlier run wrote and this one did not name. */
 	undeclared: () => Promise<void>;
-	/** Clears or reports calls an earlier run left unfinished and that changed. */
+	/** Clears or reports entries an earlier run left unfinished and that changed. */
 	unfinished: () => Promise<void>;
 }
 
@@ -77,6 +74,8 @@ export interface WriterDeps {
 	ledger: DummyLedger;
 	tally: Map<string, DummyWriteTally>;
 	pending: PendingWrite[];
+	/** Whether a plan left out calls, which may write the target of an open ref. */
+	skipsCalls: boolean;
 	/** When the run started, in milliseconds. */
 	startedAt: number;
 	/** Which seed is running, for the pending queue and the error messages. */
@@ -85,7 +84,7 @@ export interface WriterDeps {
 	replaying: () => boolean;
 }
 
-/** One `doc`, `upload` or `global` call, as the shared write path takes it. */
+/** One `doc`, `upload` or `global` entry, as the shared write path takes it. */
 interface Call {
 	kind: DummyWriteEvent["kind"];
 	slug: string;
@@ -98,7 +97,6 @@ interface Call {
 	file?: string | undefined;
 	drafts: boolean;
 	keepIfExists?: boolean | undefined;
-	keepIfSet?: string | undefined;
 	locate: () => Promise<DummyStored | undefined>;
 	/** Creates the document, or updates the stored one. */
 	save: (
@@ -121,17 +119,9 @@ const emptyTally = (): DummyWriteTally => ({
 	deleted: 0,
 });
 
-/** Whether a keep option of the call leaves the stored document alone. */
-const isKept = (
-	{ keepIfExists, keepIfSet }: Call,
-	stored: DummyStored | undefined,
-): boolean =>
-	keepIfExists === true ||
-	(keepIfSet !== undefined && Boolean(stored?.[keepIfSet]));
-
 /*
- * What a plan takes a write to answer. The calls that follow read from it which
- * document it is and the fields their keep options name.
+ * What a plan takes a write to answer. The entries that follow read from it which
+ * document it is.
  */
 const foresee = (
 	{ kind, key }: Call,
@@ -156,7 +146,7 @@ const createdSince = (
 	return createdAt > startedAt && createdAt <= Date.now();
 };
 
-/** How a record's document reads in a message, the same as its calls do. */
+/** How a record's document reads in a message, the same as its entries do. */
 const subjectOf = ({ slug, key, id }: DummyRecord): string =>
 	id === undefined ? `global "${slug}"` : `${slug} "${key}"`;
 
@@ -177,10 +167,11 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 	const { options, store, ledger, tally, pending } = deps;
 	const { payload, reporter } = options;
 	const warnedUploads = new Set<string>();
+	let warnedUndeclared = false;
 	/* The subjects this run wrote and the ones it left alone. */
 	const written = new Set<string>();
 	const kept = new Set<string>();
-	/* By subject, what a plan did not store and a later call would read back. */
+	/* By subject, what a plan did not store and a later entry would read back. */
 	const foreseen = new Map<string, DummyStored>();
 
 	const report = (event: DummyWriteEvent): void => {
@@ -220,13 +211,12 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 			subject,
 			error,
 			`${describeError(error)}. Its ref ${describeRef(culprit)} is not ` +
-				`written yet, so the field was left out of this write. Either ` +
-				`add dependsOn: ["${culprit.collection}"] to seed ` +
-				`"${deps.seedId()}", or make the field optional.`,
+				"written yet, so the field was left out of this write. Move the " +
+				"entry that writes it before this one, or make the field optional.",
 		);
 	};
 
-	/* The one path every call takes: resolve, decide, write, remember. */
+	/* The one path every entry takes: resolve, decide, write, remember. */
 	const write = async (call: Call): Promise<DummyStored> => {
 		const { kind, slug, key, subject, data, locales, file } = call;
 		const refs = collectRefs([data, locales]);
@@ -254,11 +244,11 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 				stored,
 				record,
 				owned,
-				kept: isKept(call, stored),
+				kept: call.keepIfExists,
 				force: options.force,
 				createdInRun: createdSince(deps.startedAt, stored),
 				input,
-				call: name,
+				name,
 			});
 
 			if (stored && decision.action === "unchanged") {
@@ -278,7 +268,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 				return stored;
 			}
 
-			/* The replay passes no keep option, so it completes what this creates. */
+			/* The replay does not pass `keepIfExists`, so it completes what this creates. */
 			if (open.length > 0 && !deps.replaying()) {
 				pending.push({
 					seedId: deps.seedId(),
@@ -309,7 +299,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 
 			/*
 			 * Without a transaction, the row stays when a hook throws after it was
-			 * stored. Its record lets the next run complete the call.
+			 * stored. Its record lets the next run complete the entry.
 			 */
 			const rememberLanded = async (): Promise<void> => {
 				const landed = await call.locate();
@@ -352,7 +342,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 			count(slug, action);
 
 			/*
-			 * Before the locale passes, so a call that fails in one leaves a document
+			 * Before the locale passes, so an entry that fails in one leaves a document
 			 * the next run knows to be the seed's own and unfinished.
 			 */
 			await remember(saved, open.length === 0 && !translated);
@@ -416,12 +406,12 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 
 		const open = refs.find((ref) => store.get(ref) === undefined);
 
-		/* A seed the plan left out may write the target before this one runs. */
-		if (open && options.unplanned.length === 0) {
+		/* A call the plan does not run may write the target before this one. */
+		if (open && !deps.skipsCalls) {
 			fail(
 				`${collection}: the natural key carries the ref ${describeRef(open)}, ` +
 					"which is not written yet, so the document could not be found again. " +
-					`Add dependsOn: ["${open.collection}"] to seed "${deps.seedId()}".`,
+					"Move the entry that writes it before this one.",
 			);
 		}
 
@@ -430,10 +420,9 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 
 	const doc: DummyWriter["doc"] = async (collection, input, docOptions) => {
 		/* Expanded first, so the queued replay holds plain per-locale data. */
-		const { data, locales } = expandLocalized(
+		const { data, locales = docOptions?.locales } = expandLocalized(
 			collection,
 			input,
-			docOptions?.locales,
 			options.localization,
 		);
 		const declared = await declaredKey(
@@ -443,7 +432,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 		const key = options.identify(collection, declared);
 		const subject = `${collection} "${key}"`;
 		const drafts = options.collectionHasDrafts(collection);
-		const saved = await write({
+		await write({
 			kind: "collection",
 			slug: collection,
 			key,
@@ -452,7 +441,6 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 			locales,
 			drafts,
 			keepIfExists: docOptions?.keepIfExists,
-			keepIfSet: docOptions?.keepIfSet,
 			locate: () => store.locate(collection, declared),
 			save: async (body, stored) => {
 				const args = {
@@ -476,14 +464,13 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 				),
 			replay: () => doc(collection, data, { locales }),
 		});
-
-		return saved.id as DummyDocumentId;
 	};
 
 	const upload: DummyWriter["upload"] = async (
 		collection,
 		filePath,
-		data = {},
+		input = {},
+		uploadOptions,
 	) => {
 		if (!options.isUpload(collection)) {
 			fail(
@@ -509,17 +496,24 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 			);
 		}
 
+		const { data, locales = uploadOptions?.locales } = expandLocalized(
+			collection,
+			input,
+			options.localization,
+		);
+		const drafts = options.collectionHasDrafts(collection);
 		const file = await hashFile(filePath).catch((error: unknown) =>
 			decorate(subject, error),
 		);
-		const saved = await write({
+		await write({
 			kind: "upload",
 			slug: collection,
 			key: filename,
 			subject,
 			data,
+			locales,
 			file,
-			drafts: options.collectionHasDrafts(collection),
+			drafts,
 			locate: () => store.locate(collection, filename),
 			save: async (body, stored, record) => {
 				const args = {
@@ -572,18 +566,21 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 
 				return created;
 			},
-			replay: () => upload(collection, filePath, data),
+			saveLocales: async (translations, { id }) =>
+				await writeDocLocales(
+					payload,
+					{ collection, id: id as DummyDocumentId, subject, drafts },
+					translations,
+				),
+			replay: () => upload(collection, filePath, data, { locales }),
 		});
-
-		return saved.id as DummyDocumentId;
 	};
 
 	const global: DummyWriter["global"] = async (slug, input, globalOptions) => {
 		const subject = `global "${slug}"`;
-		const { data, locales } = expandLocalized(
+		const { data, locales = globalOptions?.locales } = expandLocalized(
 			subject,
 			input,
-			globalOptions?.locales,
 			options.localization,
 		);
 		const drafts = options.globalHasDrafts(slug);
@@ -596,28 +593,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 			data,
 			locales,
 			drafts,
-			keepIfSet: options.fresh ? undefined : globalOptions?.keepIfSet,
-			locate: async () => {
-				const stored = await readStored(payload, slug, undefined);
-
-				if (stored === undefined) {
-					return undefined;
-				}
-
-				/* A keep option asks for the published value in the default locale. */
-				const live: DummyStored = await payload.findGlobal({
-					slug,
-					depth: 0,
-					overrideAccess: true,
-				});
-
-				return {
-					...live,
-					id: undefined,
-					createdAt: stored.createdAt,
-					updatedAt: stored.updatedAt,
-				};
-			},
+			locate: async () => await readStored(payload, slug, undefined),
 			save: async (body) => {
 				const { id, ...saved }: DummyStored = await payload.updateGlobal({
 					slug,
@@ -644,7 +620,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 
 	const reset: DummyWriter["reset"] = async (collections) => {
 		for (const collection of collections) {
-			// eslint-disable-next-line no-await-in-loop -- the reset order is the caller's reverse dependency order
+			// eslint-disable-next-line no-await-in-loop -- the reset order is the caller's
 			const deleted = await payload.delete({
 				collection,
 				where: { id: { exists: true } },
@@ -708,6 +684,15 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 			/* Edited, trashed or untracked: it belongs to whoever left it so. */
 			if (!ledger.owns(record) || stored.deletedAt || !stored.updatedAt) {
 				continue;
+			}
+
+			if (deps.skipsCalls && !warnedUndeclared) {
+				warnedUndeclared = true;
+				reporter.warned?.({
+					message:
+						"a call may still name documents this plan takes for undeclared, " +
+						"and a run then keeps them.",
+				});
 			}
 
 			if (!options.prune) {
@@ -776,7 +761,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 			const subject = subjectOf(record);
 
 			if (written.has(subject)) {
-				/* A seed `only` left out may still declare the call. */
+				/* A seed `only` left out may still declare the entry. */
 				if (!options.partial) {
 					// eslint-disable-next-line no-await-in-loop -- one entry per document
 					await ledger.save({ ...record, pending: undefined });
@@ -786,7 +771,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 					message:
 						`${subject} is missing refs or locales. A failed run left it ` +
 						"unfinished, and this run kept it. Delete it, or run once with " +
-						"force and without a keep option, to have the seed write it again.",
+						"force and without keepIfExists, to have the seed write it again.",
 				});
 			}
 		}

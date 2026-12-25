@@ -8,28 +8,21 @@ written on the [replay pass](./concepts.md#the-replay-pass):
 ```ts
 defineDummySeed({
   id: "authors",
-  run: async (ctx) => {
-    await ctx.doc("authors", {
-      name: "Ada",
-      featuredBook: ctx.ref("books", "Notes"),
-    });
-  },
+  entries: () => [
+    doc("authors", { name: "Ada", featuredBook: ref("books", "Notes") }),
+  ],
 });
 
 defineDummySeed({
   id: "books",
-  dependsOn: ["authors"],
-  run: async (ctx) => {
-    await ctx.doc("books", {
-      title: "Notes",
-      author: ctx.ref("authors", "Ada"),
-    });
-  },
+  entries: () => [
+    doc("books", { title: "Notes", author: ref("authors", "Ada") }),
+  ],
 });
 ```
 
-`authors` is written first without `featuredBook`, and the replay completes it. `dependsOn` in one
-direction decides which of the two is replayed. Without it, declaration order does.
+`authors` is written first without `featuredBook`, and the replay completes it. The order of the
+seeds decides which of the two is replayed.
 
 ## Circular required references
 
@@ -38,42 +31,17 @@ replay, so write a placeholder first and the full document once its targets exis
 
 ```ts
 defineDummySeed({
-  id: "header-placeholder",
-  run: async (ctx) => {
-    await ctx.doc(
-      "headers",
-      { name: "main", links: [] },
-      { keepIfExists: true },
-    );
-  },
-});
-
-defineDummySeed({
   id: "pages",
-  dependsOn: ["header-placeholder"],
-  run: async (ctx) => {
-    await ctx.doc("pages", {
-      slug: "/",
-      title: "Home",
-      header: ctx.ref("headers", "main"),
-    });
-  },
-});
-
-defineDummySeed({
-  id: "header",
-  dependsOn: ["pages"],
-  run: async (ctx) => {
-    await ctx.doc("headers", {
-      name: "main",
-      links: [{ page: ctx.ref("pages", "/") }],
-    });
-  },
+  entries: () => [
+    doc("headers", { name: "main", links: [] }, { keepIfExists: true }),
+    doc("pages", { slug: "/", title: "Home", header: ref("headers", "main") }),
+    doc("headers", { name: "main", links: [{ page: ref("pages", "/") }] }),
+  ],
 });
 ```
 
 `keepIfExists` creates the placeholder on the first run and skips it on later ones, so a second run
-does not empty the header the last unit wrote.
+does not empty the header the last entry wrote.
 
 ## A reference inside a blocks field
 
@@ -81,7 +49,7 @@ A reference works in a block as it does anywhere else. A link field stores
 `{ relationTo, value }`, so it takes `polyRef`:
 
 ```ts
-await ctx.doc("pages", {
+doc("pages", {
   slug: "/about/team",
   title: "The team",
   layout: [
@@ -94,7 +62,7 @@ await ctx.doc("pages", {
           link: {
             type: "reference",
             label: "Hello world",
-            reference: ctx.polyRef("articles", "hello-world"),
+            reference: polyRef("articles", "hello-world"),
           },
         },
       ],
@@ -112,16 +80,17 @@ The `./lexical` entrypoint builds an editor state without spelling out `version`
 `indent` on every node:
 
 ```ts
+import { doc, ref } from "@abinnovision/payloadcms-dummy";
 import * as rt from "@abinnovision/payloadcms-dummy/lexical";
 
-await ctx.doc("pages", {
+doc("pages", {
   slug: "/intro",
   content: rt.richText(
     rt.h("h2", "Getting started"),
     "A string is a plain paragraph.",
     rt.p(
       "Read ",
-      rt.link(ctx.ref("articles", "hello-world"), "this one"),
+      rt.link(ref("articles", "hello-world"), "this one"),
       " or ",
       rt.text("skip it", "bold"),
       ".",
@@ -130,13 +99,13 @@ await ctx.doc("pages", {
       "Second with ",
       rt.link("https://example.com", "a link"),
     ]),
-    rt.upload(ctx.ref("media", "hero.png")),
-    rt.block("cta", { label: "Sign up", page: ctx.ref("pages", "/signup") }),
+    rt.upload(ref("media", "hero.png")),
+    rt.block("cta", { label: "Sign up", page: ref("pages", "/signup") }),
   ),
 });
 ```
 
-`link` and `upload` take either `ctx.ref` or `ctx.polyRef` and store the shape the node needs. A
+`link` and `upload` take either `ref` or `polyRef` and store the shape the node needs. A
 string passed to `link` is a custom URL.
 
 `br()` and `tab()` are the line break and tab nodes. `align("center", rt.h("h1", "Title"))` sets
@@ -145,12 +114,12 @@ the alignment on any element node.
 A link feature with its own fields gets its own builder, with the same signature as `link`:
 
 ```ts
-import { dummyPolyRef } from "@abinnovision/payloadcms-dummy";
+import { polyRef } from "@abinnovision/payloadcms-dummy";
 
 const buttonLink = rt.createLink((to) => ({
   ...(typeof to === "string"
     ? { linkType: "custom", url: to }
-    : { linkType: "internal", doc: dummyPolyRef(to) }),
+    : { linkType: "internal", doc: polyRef(to) }),
   newTab: false,
   appearance: "button",
 }));
@@ -171,16 +140,15 @@ const ASSETS = path.resolve(import.meta.dirname, "assets");
 
 defineDummySeed({
   id: "media",
-  run: async (ctx) => {
-    for (const name of readdirSync(ASSETS)) {
-      await ctx.upload("media", path.join(ASSETS, name), { alt: name });
-    }
-  },
+  entries: () =>
+    readdirSync(ASSETS).map((name) =>
+      upload("media", path.join(ASSETS, name), { alt: name }),
+    ),
 });
 ```
 
-The basename is the natural key, so another unit refers to the upload with
-`ctx.ref("media", "hero.png")`. A changed file is sent again to the same document, and a changed
+The basename is the natural key, so another entry refers to the upload with
+`ref("media", "hero.png")`. A changed file is sent again to the same document, and a changed
 `alt` updates the metadata only.
 
 On Payload 4, and where a hook renames files, give the collection
@@ -188,31 +156,23 @@ On Payload 4, and where a hook renames files, give the collection
 
 `import.meta.dirname` makes `yarn seed` work from any directory, which `process.cwd()` does not.
 
-## A document or global an editor is allowed to own
+## A document the seed only creates
 
 ```ts
-await ctx.global(
-  "site-settings",
-  { title: "Example" },
-  { keepIfSet: "tagline" },
-);
+doc("pages", { slug: "/", title: "Home" }, { keepIfExists: true });
 ```
 
-An edited global is [already kept](./concepts.md#what-the-seed-owns). With `keepIfSet`, the seed
-stops writing it once `tagline` has a value, also under `--force`. Only `--fresh` ignores that.
-
-`ctx.doc` takes the same option. A document that does not exist yet is always written.
+An edited document is [already kept](./concepts.md#what-the-seed-owns). With `keepIfExists`, the
+seed never writes it again, also not when its data changed or under `--force`.
 
 ## A localized site
 
 Pick each localized value with `t`:
 
 ```ts
-import { dummyLocalized } from "@abinnovision/payloadcms-dummy";
-
-await ctx.doc(
+doc(
   "pages",
-  dummyLocalized((t) => ({
+  localized((t) => ({
     slug: "/",
     title: t({ en: "Home", de: "Startseite" }),
     layout: [
@@ -223,44 +183,41 @@ await ctx.doc(
 ```
 
 The builder runs once per configured locale, and the default locale is written first. `t` falls back
-to the default locale's value, so name only the ones that differ. `ctx.localized` is the same
-function, and `ctx.global` accepts the result too. The write is refused if the Payload config has
-localization disabled, or if `locales` is passed as well.
+to the default locale's value, so name only the ones that differ. The run is refused if the Payload
+config has localization disabled.
 
-Or name the overrides directly:
+Do not add or leave out array rows per locale. The writer
+[matches them by position](./concepts.md#localized-writes-and-shared-rows). `t` takes any value, so
+a whole array can come from it where the field itself is localized.
 
-```ts
-await ctx.doc(
-  "pages",
-  { slug: "/", title: "Home" },
-  { locales: { de: { title: "Startseite" } } },
-);
-```
+## Code that creates documents itself
 
-For an array whose rows have a localized field, give both locales the same rows in the same order.
-The writer [matches them by position](./concepts.md#localized-writes-and-shared-rows):
+A function of the app that writes documents goes into a `call`. Check first whether an earlier run
+has done the work:
 
 ```ts
-await ctx.global(
-  "collections-mapping",
-  {
-    collections: [
-      { collectionName: "pages", path: "/*slug" },
-      { collectionName: "sections", path: "/topic/:slug" },
-    ],
-  },
-  {
-    locales: {
-      de: {
-        collections: [
-          { collectionName: "pages", path: "/*slug" },
-          { collectionName: "sections", path: "/thema/:slug" },
-        ],
-      },
-    },
-  },
-);
+defineDummySeed({
+  id: "invoices",
+  entries: () => [
+    doc("customers", { email: "ada@example.com" }),
+    call("issue the first invoice", async ({ payload, id }) => {
+      const customer = await id("customers", "ada@example.com");
+      const { totalDocs } = await payload.count({
+        collection: "invoices",
+        where: { customer: { equals: customer } },
+        overrideAccess: true,
+      });
+
+      if (totalDocs === 0) {
+        await issueInvoice(payload, { customer });
+      }
+    }),
+  ],
+});
 ```
+
+What a call creates belongs to the app, so `--prune` and the reports leave it out. Later entries can
+still reference it by its natural key.
 
 ## A key made of several fields
 
@@ -280,25 +237,24 @@ the fields once the keys are [registered](../README.md#typed-keys):
 ```ts
 defineDummySeed({
   id: "chapters",
-  dependsOn: ["books"],
-  run: async (ctx) => {
-    await ctx.doc("chapters", {
-      book: ctx.ref("books", "Notes"),
+  entries: () => [
+    doc("chapters", {
+      book: ref("books", "Notes"),
       number: 1,
       title: "Beginnings",
-    });
-    await ctx.doc("authors", {
+    }),
+    doc("authors", {
       name: "Ada",
-      favouriteChapter: ctx.ref("chapters", {
-        book: ctx.ref("books", "Notes"),
+      favouriteChapter: ref("chapters", {
+        book: ref("books", "Notes"),
         number: 1,
       }),
-    });
-  },
+    }),
+  ],
 });
 ```
 
-The target of a reference inside a key has to exist already, hence the `dependsOn`. The data has to
+The target of a reference inside a key has to be written by an earlier entry. The data has to
 carry every key field, with `null` for an empty one. An upload takes one field only.
 
 ## Relative dates
@@ -313,25 +269,11 @@ today.setUTCHours(0, 0, 0, 0);
 const daysFromToday = (days: number): string =>
   new Date(today.getTime() + days * 86_400_000).toISOString();
 
-await ctx.doc("posts", {
+doc("posts", {
   title: "Next week",
   publishedAt: daysFromToday(7),
 });
 ```
-
-## A unit as entries
-
-```ts
-const tags = ["news", "guides", "releases"];
-
-defineDummySeed({
-  id: "tags",
-  entries: (d) => tags.map((name) => d.doc("tags", { name })),
-});
-```
-
-`--plan` can preview a unit with `entries`. Use `run` where a unit needs an id back, reads with
-`ctx.id` or `ctx.lookup`, or calls `ctx.payload`.
 
 ## Checking a change with `--plan`
 
@@ -343,8 +285,9 @@ It writes nothing. It prints a line for each document a run would create, write,
 line for each undeclared one, and a tally with the number of unchanged ones. Add `--force` or
 `--prune` to see what those would do.
 
-`run` units are not executed. A warning names them, and undeclared documents are then not reported.
-A reference that only a `run` unit could satisfy is a warning too.
+A `call` is named but not run. A reference that is still open is then a warning, because the call may
+write its target. A document reported as undeclared may still be named by the call's `id`, and the
+run then keeps it.
 
 Validation errors, hooks and mismatched locale rows show only in a real run.
 
@@ -358,4 +301,4 @@ export const seeds =
 ```
 
 Do not use `--prune` with a smaller set than the database was seeded with. It deletes the documents
-of the units left out.
+of the seeds left out.

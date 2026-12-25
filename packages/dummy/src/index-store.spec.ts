@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createIndexStore, describeUnresolved } from "./index-store.js";
-import { dummyRef } from "./ref.js";
+import { ref } from "./ref.js";
 
 import type { DummyIndexStore } from "./index-store.js";
 import type { Payload } from "payload";
@@ -48,34 +48,34 @@ describe("createIndexStore", () => {
 		const store = createStore(payload);
 
 		store.record("pages", "/", "p1");
-		await store.warm([dummyRef("pages", "/")]);
+		await store.warm([ref("pages", "/")]);
 
-		expect(store.get(dummyRef("pages", "/"))).toBe("p1");
+		expect(store.get(ref("pages", "/"))).toBe("p1");
 		expect(calls()).toBe(0);
 	});
 
 	it("falls back to the database, so a skipped step still resolves", async () => {
 		const store = createStore(stub({ "pages:/": "p9" }).payload);
 
-		await store.warm([dummyRef("pages", "/")]);
+		await store.warm([ref("pages", "/")]);
 
-		expect(store.get(dummyRef("pages", "/"))).toBe("p9");
+		expect(store.get(ref("pages", "/"))).toBe("p9");
 	});
 
 	it("answers undefined for a key nothing has written", async () => {
 		const store = createStore(stub().payload);
 
-		await store.warm([dummyRef("pages", "/")]);
+		await store.warm([ref("pages", "/")]);
 
-		expect(store.get(dummyRef("pages", "/"))).toBeUndefined();
+		expect(store.get(ref("pages", "/"))).toBeUndefined();
 	});
 
 	it("caches a hit but retries a miss, because a later seed may write it", async () => {
 		const { payload, calls } = stub({ "pages:/": "p1" });
 		const store = createStore(payload);
 
-		await store.warm([dummyRef("pages", "/"), dummyRef("pages", "/gone")]);
-		await store.warm([dummyRef("pages", "/"), dummyRef("pages", "/gone")]);
+		await store.warm([ref("pages", "/"), ref("pages", "/gone")]);
+		await store.warm([ref("pages", "/"), ref("pages", "/gone")]);
 
 		// Three: both keys the first time, then only the miss the second.
 		expect(calls()).toBe(3);
@@ -85,7 +85,7 @@ describe("createIndexStore", () => {
 		const { payload, calls } = stub();
 		const store = createStore(payload);
 
-		await store.warm([dummyRef("pages", "/"), dummyRef("pages", "/")]);
+		await store.warm([ref("pages", "/"), ref("pages", "/")]);
 
 		expect(calls()).toBe(1);
 	});
@@ -105,9 +105,9 @@ describe("describeUnresolved", () => {
 	it("says no seed wrote to the collection when none did", () => {
 		const store = createStore(stub().payload);
 
-		expect(
-			describeUnresolved(dummyRef("sections", "journal"), store),
-		).toContain('no seed wrote to "sections"');
+		expect(describeUnresolved(ref("sections", "journal"), store)).toContain(
+			'no seed wrote to "sections"',
+		);
 	});
 
 	it("names the ref and the keys the collection does have", () => {
@@ -116,7 +116,7 @@ describe("describeUnresolved", () => {
 		store.record("authors", "aerin", "1");
 		store.record("authors", "alan", "2");
 
-		const message = describeUnresolved(dummyRef("authors", "ada"), store);
+		const message = describeUnresolved(ref("authors", "ada"), store);
 
 		expect(message).toContain('authors:"ada"');
 		expect(message).toContain('"authors" has: aerin, alan');
@@ -129,7 +129,7 @@ describe("describeUnresolved", () => {
 			store.record("authors", key, key);
 		}
 
-		expect(describeUnresolved(dummyRef("authors", "z"), store)).toContain(
+		expect(describeUnresolved(ref("authors", "z"), store)).toContain(
 			"has: a, b, c, and 2 more",
 		);
 	});

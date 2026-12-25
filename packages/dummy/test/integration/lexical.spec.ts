@@ -8,7 +8,9 @@ import {
 	writePixelFile,
 } from "./helpers/payload.js";
 import { defineDummySeed } from "../../src/define-seed.js";
+import { doc, upload } from "../../src/entries.js";
 import * as rt from "../../src/lexical/index.js";
+import { ref } from "../../src/ref.js";
 import { runDummySeeds } from "../../src/run.js";
 import { ctaBlock } from "../fixtures/blocks.js";
 import { MEDIA_DIR } from "../fixtures/collections.js";
@@ -57,17 +59,17 @@ describe("lexical builders", () => {
 			seeds: [
 				defineDummySeed({
 					id: "articles",
-					run: async (ctx) => {
-						await ctx.upload("media", file, { alt: "Pixel" });
-						await ctx.doc("pages", { slug: "/target", title: "Target" });
-						await ctx.doc("articles", {
+					entries: () => [
+						upload("media", file, { alt: "Pixel" }),
+						doc("pages", { slug: "/target", title: "Target" }),
+						doc("articles", {
 							slug: "intro",
 							content: rt.richText(
 								rt.h("h2", "Getting started"),
 								"Plain paragraph.",
 								rt.p(
 									"Read ",
-									rt.link(ctx.ref("pages", "/target"), "this"),
+									rt.link(ref("pages", "/target"), "this"),
 									" or ",
 									rt.text("skip it", "bold"),
 								),
@@ -75,14 +77,14 @@ describe("lexical builders", () => {
 									"Second ",
 									rt.link("https://example.com", "link"),
 								]),
-								rt.upload(ctx.ref("media", "lexical.png")),
+								rt.upload(ref("media", "lexical.png")),
 								rt.block("cta", {
 									label: "Go",
-									page: ctx.ref("pages", "/target"),
+									page: ref("pages", "/target"),
 								}),
 							),
-						});
-					},
+						}),
+					],
 				}),
 			],
 		});

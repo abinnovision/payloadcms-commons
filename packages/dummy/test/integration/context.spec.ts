@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bootPayload } from "./helpers/payload.js";
 import { isDummyWrite } from "../../src/context.js";
 import { defineDummySeed } from "../../src/define-seed.js";
+import { doc } from "../../src/entries.js";
 import { runDummySeeds } from "../../src/run.js";
 
 import type { CollectionConfig, Payload } from "payload";
@@ -41,9 +42,7 @@ describe("isDummyWrite", () => {
 		const seeds = [
 			defineDummySeed({
 				id: "hooked",
-				run: async (ctx) => {
-					await ctx.doc("hooked" as never, { slug: "a" });
-				},
+				entries: () => [doc("hooked" as never, { slug: "a" })],
 			}),
 		];
 

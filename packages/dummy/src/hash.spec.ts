@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { hash } from "./hash.js";
-import { dummyPolyRef, dummyRef } from "./ref.js";
+import { polyRef, ref } from "./ref.js";
 
 describe("hash", () => {
 	it("ignores the order of object keys, at every depth", () => {
@@ -26,16 +26,16 @@ describe("hash", () => {
 	});
 
 	it("reads a ref by its collection, key and kind", () => {
-		const ref = hash({ to: dummyRef("pages", "/") });
+		const expected = hash({ to: ref("pages", "/") });
 
-		expect(hash({ to: dummyRef("pages", "/") })).toBe(ref);
-		expect(hash({ to: dummyRef("pages", "/about") })).not.toBe(ref);
-		expect(hash({ to: dummyRef("posts", "/") })).not.toBe(ref);
-		expect(hash({ to: dummyPolyRef("pages", "/") })).not.toBe(ref);
+		expect(hash({ to: ref("pages", "/") })).toBe(expected);
+		expect(hash({ to: ref("pages", "/about") })).not.toBe(expected);
+		expect(hash({ to: ref("posts", "/") })).not.toBe(expected);
+		expect(hash({ to: polyRef("pages", "/") })).not.toBe(expected);
 	});
 
 	it("reads a ref by its target where one is known", () => {
-		const data = { to: dummyRef("pages", "/") };
+		const data = { to: ref("pages", "/") };
 		const first = hash(data, () => ({ id: 1, createdAt: "a" }));
 
 		expect(hash(data, () => ({ id: 1, createdAt: "a" }))).toBe(first);

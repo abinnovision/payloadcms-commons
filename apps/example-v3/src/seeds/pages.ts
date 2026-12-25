@@ -1,6 +1,9 @@
-import { defineDummySeed } from "@abinnovision/payloadcms-dummy";
-
-import type { DummyEntriesContext } from "@abinnovision/payloadcms-dummy";
+import {
+	defineDummySeed,
+	doc,
+	localized,
+	polyRef,
+} from "@abinnovision/payloadcms-dummy";
 
 /**
  * A Lexical editor state written by hand, so the seed can show the two richtext
@@ -16,7 +19,7 @@ import type { DummyEntriesContext } from "@abinnovision/payloadcms-dummy";
  * union Lexical produces, which is wider than anything worth restating here.
  * The ref itself is still typed, because `polyRef` returns one.
  */
-const introContent = (d: DummyEntriesContext) => ({
+const introContent = () => ({
 	root: {
 		type: "root",
 		format: "",
@@ -50,7 +53,7 @@ const introContent = (d: DummyEntriesContext) => ({
 							link: {
 								type: "reference",
 								label: "Hello world",
-								reference: d.polyRef("articles", "hello-world"),
+								reference: polyRef("articles", "hello-world"),
 							},
 						},
 						children: [
@@ -92,12 +95,11 @@ const introContent = (d: DummyEntriesContext) => ({
 
 export const pagesSeed = defineDummySeed({
 	id: "pages",
-	dependsOn: ["articles"],
-	entries: (d) => [
-		d.doc(
+	entries: () => [
+		doc(
 			"pages",
-			{
-				title: "Home",
+			localized((t) => ({
+				title: t({ en: "Home", de: "Startseite" }),
 				slug: "/",
 				layout: [
 					{
@@ -116,16 +118,15 @@ export const pagesSeed = defineDummySeed({
 					},
 					{
 						blockType: "rich-text-module",
-						content: introContent(d) as never,
+						content: introContent() as never,
 					},
 				],
-			},
-			{ locales: { de: { title: "Startseite" } } },
+			})),
 		),
-		d.doc(
+		doc(
 			"pages",
-			{
-				title: "The team",
+			localized((t) => ({
+				title: t({ en: "The team", de: "Das Team" }),
 				slug: "/about/team",
 				layout: [
 					{
@@ -144,14 +145,13 @@ export const pagesSeed = defineDummySeed({
 								link: {
 									type: "reference",
 									label: "Hello world",
-									reference: d.polyRef("articles", "hello-world"),
+									reference: polyRef("articles", "hello-world"),
 								},
 							},
 						],
 					},
 				],
-			},
-			{ locales: { de: { title: "Das Team" } } },
+			})),
 		),
 	],
 });
