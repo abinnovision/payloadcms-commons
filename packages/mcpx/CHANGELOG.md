@@ -1,5 +1,51 @@
 # Changelog
 
+## [3.0.0](https://github.com/abinnovision/payloadcms-commons/compare/payloadcms-mcpx-v2.1.0...payloadcms-mcpx-v3.0.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mcpx:** refuse createMcpxClient without a known scope ([#274](https://github.com/abinnovision/payloadcms-commons/issues/274))
+* **mcpx:** add a machine-readable code to tool error results ([#268](https://github.com/abinnovision/payloadcms-commons/issues/268))
+* **mcpx:** type slugs, scopes and operations from the Payload config ([#267](https://github.com/abinnovision/payloadcms-commons/issues/267))
+* **mcpx:** trim the public API surface and add mcpxSettingsOf ([#265](https://github.com/abinnovision/payloadcms-commons/issues/265))
+* **mcpx:** replace presets with OAuth scopes and Payload access ([#255](https://github.com/abinnovision/payloadcms-commons/issues/255))
+* **mcpx:** run annotated collection and global endpoints through runAction ([#244](https://github.com/abinnovision/payloadcms-commons/issues/244))
+* **mcpx:** authenticate MCP through Payload strategies and OAuth connections ([#242](https://github.com/abinnovision/payloadcms-commons/issues/242))
+* **mcpx:** accept capabilities from Payload auth strategies ([#227](https://github.com/abinnovision/payloadcms-commons/issues/227))
+* **mcpx:** support Payload 4 ([#196](https://github.com/abinnovision/payloadcms-commons/issues/196))
+
+### Features
+
+* **mcpx:** accept capabilities from Payload auth strategies ([#227](https://github.com/abinnovision/payloadcms-commons/issues/227)) ([eb6851d](https://github.com/abinnovision/payloadcms-commons/commit/eb6851d6b9a7308740a11338f3f039fd294dbc56))
+* **mcpx:** add a machine-readable code to tool error results ([#268](https://github.com/abinnovision/payloadcms-commons/issues/268)) ([d353707](https://github.com/abinnovision/payloadcms-commons/commit/d3537071f279ad2c15e269ff7139d2da47537172))
+* **mcpx:** add an in-process MCP client under ./local ([#140](https://github.com/abinnovision/payloadcms-commons/issues/140)) ([95856c0](https://github.com/abinnovision/payloadcms-commons/commit/95856c0102c2bc383e3c15a04f563d9b0e12446a))
+* **mcpx:** add change sets that agents propose and a person approves [ABIS-79] ([#263](https://github.com/abinnovision/payloadcms-commons/issues/263)) ([19838a6](https://github.com/abinnovision/payloadcms-commons/commit/19838a63d438e93935661154a5dd14afe8f27fb1))
+* **mcpx:** add upstream MCP tool proxy subpath ([#252](https://github.com/abinnovision/payloadcms-commons/issues/252)) ([bd2638b](https://github.com/abinnovision/payloadcms-commons/commit/bd2638b29a9697002c377d288073e202a060fcee))
+* **mcpx:** authenticate MCP through Payload strategies and OAuth connections ([#242](https://github.com/abinnovision/payloadcms-commons/issues/242)) ([03604d1](https://github.com/abinnovision/payloadcms-commons/commit/03604d1bedf228875eb586aff265bc7fbeeb8abd))
+* **mcpx:** let MCP clients see an image and set its focal point [ABIS-77] ([#262](https://github.com/abinnovision/payloadcms-commons/issues/262)) ([eea324a](https://github.com/abinnovision/payloadcms-commons/commit/eea324af23a32648972d9a6510c3ff9030240f54))
+* **mcpx:** replace presets with OAuth scopes and Payload access ([#255](https://github.com/abinnovision/payloadcms-commons/issues/255)) ([07e4985](https://github.com/abinnovision/payloadcms-commons/commit/07e4985da123934303e018acff830fe730f3537f))
+* **mcpx:** return Payload 4 LLM instructions from describeSchema ([#247](https://github.com/abinnovision/payloadcms-commons/issues/247)) ([2bc2379](https://github.com/abinnovision/payloadcms-commons/commit/2bc237993517fab243810517c69ea02d2d7fa247))
+* **mcpx:** run annotated collection and global endpoints through runAction ([#244](https://github.com/abinnovision/payloadcms-commons/issues/244)) ([b62a8d2](https://github.com/abinnovision/payloadcms-commons/commit/b62a8d2dd41436bb68a0b99aba22a28444bdec91))
+* **mcpx:** support Payload 4 ([#196](https://github.com/abinnovision/payloadcms-commons/issues/196)) ([de906d5](https://github.com/abinnovision/payloadcms-commons/commit/de906d53a15617beedb21758c9e2f93ffa575b2a))
+* **mcpx:** type slugs, scopes and operations from the Payload config ([#267](https://github.com/abinnovision/payloadcms-commons/issues/267)) ([2a04a5f](https://github.com/abinnovision/payloadcms-commons/commit/2a04a5fc8a1c70674e4e92e5a9839fff06ceb594))
+
+
+### Bug Fixes
+
+* **mcpx:** drop the 2.x API key collection ([#250](https://github.com/abinnovision/payloadcms-commons/issues/250)) ([2d8686f](https://github.com/abinnovision/payloadcms-commons/commit/2d8686f940f30b1d50cedcf8e7a3be2573888fe6))
+* **mcpx:** keep the propose scope when editing a connection ([#264](https://github.com/abinnovision/payloadcms-commons/issues/264)) ([9cfa52b](https://github.com/abinnovision/payloadcms-commons/commit/9cfa52b1b4a47da0c931cfbe8f2e3923292b5d40))
+* **mcpx:** list publish only where the publish rule allows it ([#272](https://github.com/abinnovision/payloadcms-commons/issues/272)) ([ca069a9](https://github.com/abinnovision/payloadcms-commons/commit/ca069a90a35765b6edde0eb1c37e860e8bbaec85))
+* **mcpx:** refuse change sets from a revoked connection ([#273](https://github.com/abinnovision/payloadcms-commons/issues/273)) ([24d6253](https://github.com/abinnovision/payloadcms-commons/commit/24d62530a4bad031ef1db75974101c678c4d17a7))
+* **mcpx:** refuse createMcpxClient without a known scope ([#274](https://github.com/abinnovision/payloadcms-commons/issues/274)) ([9c346e5](https://github.com/abinnovision/payloadcms-commons/commit/9c346e5108b27fc4b7b03d2fa59c99c78fe1dda7))
+* **mcpx:** register the consent view regardless of oauth ([#248](https://github.com/abinnovision/payloadcms-commons/issues/248)) ([0ea8948](https://github.com/abinnovision/payloadcms-commons/commit/0ea89480bc449aa442b2bae6690f2defc1a120d8))
+* **mcpx:** report the installed package version in listCapabilities ([#271](https://github.com/abinnovision/payloadcms-commons/issues/271)) ([cb2e264](https://github.com/abinnovision/payloadcms-commons/commit/cb2e264ff556ad558066de42280889b7b490b6aa))
+
+
+### Code Refactoring
+
+* **mcpx:** trim the public API surface and add mcpxSettingsOf ([#265](https://github.com/abinnovision/payloadcms-commons/issues/265)) ([4bc832d](https://github.com/abinnovision/payloadcms-commons/commit/4bc832d37466957e0ddd1af1e8b209342bb49c9c))
+
 ## [2.1.0](https://github.com/abinnovision/payloadcms-commons/compare/payloadcms-mcpx-v2.0.0...payloadcms-mcpx-v2.1.0) (2026-10-09)
 
 
