@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/abinnovision/payloadcms-commons/compare/payloadcms-quickfilters-v0.1.0...payloadcms-quickfilters-v0.2.0) (2026-12-25)
+
+
+### Features
+
+* **quickfilters:** let a quick filter set the list grouping ([#287](https://github.com/abinnovision/payloadcms-commons/issues/287)) ([c131a84](https://github.com/abinnovision/payloadcms-commons/commit/c131a846f382081982b2060965aed727dcae0f33))
+
 ## 0.1.0 (2026-12-21)
 
 
