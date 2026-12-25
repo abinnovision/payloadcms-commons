@@ -20,7 +20,7 @@
 	},
 	"prettier": "@abinnovision/prettier-config",
 	"dependencies": {
-		"typescript": "^6.0.3"
+		"typescript": "^7.1.2"
 	},
 	"devDependencies": {
 		"@abinnovision/eslint-config-base": "^3.4.2",
