@@ -273,6 +273,34 @@ defineDummySeed({
 The target of a reference inside a key has to be written by an earlier entry. The data has to
 carry every key field, with `null` for an empty one. An upload takes one field only.
 
+## Writing as a user
+
+A hook that takes the author from `req.user` finds nobody there, because a seed runs as the system.
+Name the account in the options, and add what else the hook reads from the request to `context`:
+
+```ts
+defineDummySeed({
+  id: "comments",
+  entries: () => [
+    doc("users", { email: "ada@example.com", password: "test" }),
+    doc(
+      "comments",
+      { slug: "first", text: "Looks good." },
+      { user: ref("users", "ada@example.com"), context: { source: "import" } },
+    ),
+  ],
+});
+```
+
+The account has to exist by then: an entry that writes it comes first. A plan runs no hooks, so it
+fails for an account that a hook would create. `user` does not turn on access control, so the write
+succeeds also where the account may not make it.
+
+Changing only `user` or `context` does not write the document again. To change the author of an
+existing one, delete the document permanently and run the seed again. `--force` writes it as the new
+user too, unless the entry has `keepIfExists`, but also overwrites every other edited document of
+the seeds it runs.
+
 ## A collection without an obvious key
 
 A field that a hook derives works as the key, such as a summary taken from the text. Declare it as

@@ -22,6 +22,7 @@ import type { DummyLedger } from "./ledger.js";
 import type { NormalizedOptions } from "./options.js";
 import type { DummyWriteEvent } from "./reporter.js";
 import type {
+	DummyDocOptions,
 	DummyDocumentId,
 	DummyFile,
 	DummyRecord,
@@ -46,9 +47,8 @@ export interface DummyWriter {
 	doc: (
 		collection: CollectionSlug,
 		data: unknown,
-		options?: {
+		options?: DummyDocOptions & {
 			locales?: Record<string, unknown> | undefined;
-			keepIfExists?: boolean | undefined;
 		},
 	) => Promise<void>;
 	upload: (
@@ -98,6 +98,8 @@ interface Call {
 	file?: string | undefined;
 	drafts: boolean;
 	keepIfExists?: boolean | undefined;
+	/** Whom the write is made as. Has to exist by then. */
+	user?: DummyRef | undefined;
 	locate: () => Promise<DummyStored | undefined>;
 	/** Creates the document, or updates the stored one. */
 	save: (
@@ -217,12 +219,22 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 		);
 	};
 
+	/* Hooks may fix the author at creation, so a user cannot wait for the replay. */
+	const requireUser = ({ subject, user }: Call): void => {
+		if (user && store.get(user) === undefined && !deps.skipsCalls) {
+			fail(
+				`${subject}: its user ${describeRef(user)} is not written yet. Move ` +
+					"the entry that writes it before this one.",
+			);
+		}
+	};
+
 	/* The one path every entry takes: resolve, decide, write, remember. */
 	const write = async (call: Call): Promise<DummyStored> => {
-		const { kind, slug, key, subject, data, locales, file } = call;
+		const { kind, slug, key, subject, data, locales, file, user } = call;
 		const refs = collectRefs([data, locales]);
 
-		await store.warm(refs);
+		await store.warm([...refs, ...collectRefs(user)]);
 
 		const open = refs.filter((ref) => store.get(ref) === undefined);
 		const applied = applyRefs(data, store.get);
@@ -268,6 +280,8 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 
 				return stored;
 			}
+
+			requireUser(call);
 
 			/* The replay does not pass `keepIfExists`, so it completes what this creates. */
 			if (open.length > 0 && !deps.replaying()) {
@@ -419,6 +433,18 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 		return key;
 	};
 
+	/* Payload takes a user without `collection` for one of the admin collection. */
+	const loadUser = async (author: DummyRef): Promise<DummyStored> => ({
+		...(await payload.findByID({
+			collection: author.collection,
+			id: store.get(author) as DummyDocumentId,
+			depth: 0,
+			trash: true,
+			overrideAccess: true,
+		})),
+		collection: author.collection,
+	});
+
 	const doc: DummyWriter["doc"] = async (collection, input, docOptions) => {
 		/* Expanded first, so the queued replay holds plain per-locale data. */
 		const { data, locales = docOptions?.locales } = expandLocalized(
@@ -433,6 +459,9 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 		const key = options.identify(collection, declared);
 		const subject = `${collection} "${key}"`;
 		const drafts = options.collectionHasDrafts(collection);
+		const { user: author, context } = docOptions ?? {};
+		let user: DummyStored | undefined;
+
 		await write({
 			kind: "collection",
 			slug: collection,
@@ -442,15 +471,19 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 			locales,
 			drafts,
 			keepIfExists: docOptions?.keepIfExists,
+			user: author,
 			locate: () => store.locate(collection, declared),
 			save: async (body, stored) => {
+				user = author && (await loadUser(author));
+
 				const args = {
 					collection,
 					data: body as never,
 					draft: false,
 					depth: 0,
 					overrideAccess: true,
-					context: dummyContext(),
+					user: user as never,
+					context: dummyContext(context),
 				} as const;
 
 				return stored?.id === undefined
@@ -460,10 +493,17 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 			saveLocales: async (translations, { id }) =>
 				await writeDocLocales(
 					payload,
-					{ collection, id: id as DummyDocumentId, subject, drafts },
+					{
+						collection,
+						id: id as DummyDocumentId,
+						subject,
+						drafts,
+						user,
+						context,
+					},
 					translations,
 				),
-			replay: () => doc(collection, data, { locales }),
+			replay: () => doc(collection, data, { locales, user: author, context }),
 		});
 	};
 

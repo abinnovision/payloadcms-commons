@@ -22,7 +22,7 @@ import type {
  *
  * @param collection The collection to write to.
  * @param data The document's data, plain or from `localized`.
- * @param options When to leave an existing document alone.
+ * @param options When to leave an existing document alone, and who writes it.
  */
 export const doc = <TSlug extends CollectionSlug>(
 	collection: TSlug,

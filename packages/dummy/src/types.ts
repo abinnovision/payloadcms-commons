@@ -6,6 +6,7 @@ import type {
 	File,
 	GlobalSlug,
 	Payload,
+	RequestContext,
 	RequiredDataFromCollectionSlug,
 	TypedLocale,
 } from "payload";
@@ -187,6 +188,10 @@ export interface DummyDocOptions {
 	 * the replay.
 	 */
 	keepIfExists?: boolean | undefined;
+	/** Whom hooks see as `req.user`. Access control stays off. */
+	user?: DummyRef | undefined;
+	/** Added to the request context of the write, next to `dummy: true`. */
+	context?: RequestContext | undefined;
 }
 
 /** What the function of a `call` entry is handed. */

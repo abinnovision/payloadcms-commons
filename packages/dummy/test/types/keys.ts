@@ -2,7 +2,7 @@
  * Compiled, never run. A registration applies to a whole program, so this one
  * has a tsconfig of its own. The example apps register through the package.
  */
-import { upload } from "../../src/entries.js";
+import { doc, upload } from "../../src/entries.js";
 import { polyRef, ref } from "../../src/ref.js";
 
 import type {
@@ -71,6 +71,13 @@ upload("books", {
 });
 // @ts-expect-error -- a file from memory without its bytes
 upload("books", { name: "a.txt", mimetype: "text/plain" });
+
+doc(
+	"books",
+	{ title: "Notes" },
+	// @ts-expect-error -- a string for a key of several fields
+	{ user: ref("chapters", "Notes") },
+);
 
 export const read = async (ctx: DummyCallContext): Promise<number> => {
 	// @ts-expect-error -- a field is missing

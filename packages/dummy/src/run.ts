@@ -3,7 +3,7 @@ import { createIndexStore, describeUnresolved } from "./index-store.js";
 import { openLedger } from "./ledger.js";
 import { expandLocalized } from "./localized.js";
 import { normalizeOptions } from "./options.js";
-import { ref } from "./ref.js";
+import { describeRef, ref } from "./ref.js";
 import { collectRefs } from "./resolve.js";
 import { createWriter } from "./writer.js";
 
@@ -26,6 +26,7 @@ const readEntries = async ({
 	seeds,
 	keyFor,
 	identify,
+	isAuth,
 	localization,
 }: NormalizedOptions): Promise<ReadonlyMap<string, readonly DummyEntry[]>> => {
 	const declared = new Map<string, readonly DummyEntry[]>();
@@ -60,7 +61,16 @@ const readEntries = async ({
 				localization,
 			);
 
-			for (const { collection, key } of collectRefs([data, locales])) {
+			const user = entry.type === "doc" ? entry.options?.user : undefined;
+
+			if (user && !isAuth(user.collection)) {
+				fail(
+					`${entry.slug}: the user ${describeRef(user)} is not in a collection ` +
+						"with auth, so it cannot write a document.",
+				);
+			}
+
+			for (const { collection, key } of collectRefs([data, locales, user])) {
 				identify(collection, key);
 			}
 		}
