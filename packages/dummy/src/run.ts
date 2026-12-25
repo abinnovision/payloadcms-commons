@@ -121,7 +121,6 @@ export const runDummySeeds = async (
 		records: ledger.records,
 	});
 	const declared = await readEntries(normalized);
-	/* What a skipped call would write is not known, so an open ref is no error. */
 	const skipsCalls =
 		plan && [...declared.values()].flat().some((it) => it.type === "call");
 	const isOpen = (ref: DummyRef): boolean => store.get(ref) === undefined;
@@ -217,7 +216,7 @@ export const runDummySeeds = async (
 		replaying = true;
 
 		for (const entry of pending) {
-			if (skipsCalls && entry.refs.some(isOpen)) {
+			if (plan && entry.refs.some(isOpen)) {
 				continue;
 			}
 
@@ -246,14 +245,14 @@ export const runDummySeeds = async (
 				.join("\n");
 			const count = String(stranded.length);
 
-			if (!skipsCalls) {
+			if (!plan) {
 				fail(`${count} refs never resolved:\n${lines}`);
 			}
 
 			reporter.warned?.({
 				message:
-					`${count} refs stay open in this plan. A call may write their ` +
-					`targets:\n${lines}`,
+					`${count} refs stay open in this plan. A run fails unless a hook or a ` +
+					`call writes their targets:\n${lines}`,
 			});
 		}
 

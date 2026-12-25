@@ -293,8 +293,8 @@ defineDummySeed({
 ```
 
 The account has to exist by then: an entry that writes it comes first. A plan runs no hooks, so it
-fails for an account that a hook would create. `user` does not turn on access control, so the write
-succeeds also where the account may not make it.
+warns about an account that a hook would create. `user` does not turn on access control, so the
+write succeeds also where the account may not make it.
 
 Changing only `user` or `context` does not write the document again. To change the author of an
 existing one, delete the document permanently and run the seed again. `--force` writes it as the new
@@ -386,9 +386,13 @@ It writes nothing. It prints a line for each document a run would create, write,
 line for each undeclared one, and a tally with the number of unchanged ones. Add `--force` or
 `--prune` to see what those would do.
 
-A `call` is named but not run. A reference that is still open is then a warning, because the call may
-write its target. A document reported as undeclared may still be named by the call's `id`, and the
-run then keeps it.
+A `call` is named but not run, and no hook runs. A reference that is still open is therefore a
+warning, because either may write its target. If neither does, as with a mistyped key, the plan still
+exits with 0 and the run fails. While a reference is open, the tally and the documents `--prune`
+would delete are provisional: a target that a hook writes later costs the run one more update, and a
+run that fails on a reference deletes nothing.
+
+A document reported as undeclared may still be named by a call's `id`, and the run then keeps it.
 
 Validation errors, hooks and mismatched locale rows show only in a real run.
 

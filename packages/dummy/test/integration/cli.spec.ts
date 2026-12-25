@@ -260,13 +260,16 @@ describe("runDummyCli", () => {
 		).toEqual({ totalDocs: 1 });
 	});
 
-	it("answers 1 when a planned ref can never resolve", async () => {
-		const { code, out } = await run(
-			["--plan"],
-			content(() => [
-				doc("books", { title: "Lost", author: ref("authors", "Nobody") }),
-			]),
-		);
+	it("warns of an open ref in a plan, and answers 1 for it in a run", async () => {
+		const seeds = content(() => [
+			doc("books", { title: "Lost", author: ref("authors", "Nobody") }),
+		]);
+		const plan = await run(["--plan"], seeds);
+
+		expect(plan.code).toBe(0);
+		expect(plan.out).toMatch(/warning: 1 refs stay open.*authors:"Nobody"/s);
+
+		const { code, out } = await run([], seeds);
 
 		expect(code).toBe(1);
 		expect(out).toMatch(/failed: 1 refs never resolved:.*authors:"Nobody"/s);

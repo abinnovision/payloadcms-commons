@@ -285,7 +285,9 @@ export interface DummyRunOptions {
 	 * run would do.
 	 *
 	 * Decides from the stored state alone. Validation, hooks and the row counts
-	 * of locales show only in a run. Refused together with `fresh`.
+	 * of locales show only in a run. A ref that stays open is a warning, because
+	 * a hook or a call may write its target. What the plan counts and deletes is
+	 * provisional then. Refused together with `fresh`.
 	 */
 	plan?: boolean | undefined;
 	/** Runs only these seeds. A ref to another seed's document needs it stored. */
