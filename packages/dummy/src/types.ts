@@ -3,6 +3,7 @@ import type {
 	CollectionSlug,
 	DataFromCollectionSlug,
 	DataFromGlobalSlug,
+	File,
 	GlobalSlug,
 	Payload,
 	RequiredDataFromCollectionSlug,
@@ -201,6 +202,9 @@ export interface DummyCallContext {
 	) => Promise<DataFromCollectionSlug<TSlug>["id"]>;
 }
 
+/** A file from memory. `name` identifies the upload, as a path's basename does. */
+export type DummyFile = Pick<File, "data" | "mimetype" | "name">;
+
 /** One step of a seed, built by `doc`, `upload`, `global` or `call`. */
 export type DummyEntry =
 	| {
@@ -222,7 +226,7 @@ export type DummyEntry =
 	| {
 			readonly type: "upload";
 			readonly slug: CollectionSlug;
-			readonly filePath: string;
+			readonly file: DummyFile | string;
 			readonly data?: unknown;
 	  };
 

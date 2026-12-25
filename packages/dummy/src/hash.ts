@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { isDummyRef } from "./ref.js";
 import { isPlainObject } from "./walk.js";
 
-import type { DummyRef } from "./types.js";
+import type { DummyFile, DummyRef } from "./types.js";
 
 /** Answers what identifies a ref's target, or undefined while it is open. */
 type Target = (ref: DummyRef) => unknown;
@@ -46,8 +46,8 @@ export const hash = (
 		.update(JSON.stringify(canonical(value, target)))
 		.digest("hex");
 
-/** Hashes the bytes of a local file. */
-export const hashFile = async (filePath: string): Promise<string> =>
+/** Hashes the bytes of a local file, or of one from memory. */
+export const hashFile = async (file: DummyFile | string): Promise<string> =>
 	createHash("sha256")
-		.update(await readFile(filePath))
+		.update(typeof file === "string" ? await readFile(file) : file.data)
 		.digest("hex");

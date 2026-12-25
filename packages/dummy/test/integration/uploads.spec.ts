@@ -37,12 +37,19 @@ const sourced: CollectionConfig = {
 	],
 };
 
+/** Takes any file, also one whose bytes do not tell its type. */
+const files: CollectionConfig = {
+	slug: "files",
+	upload: { staticDir: MEDIA_DIR },
+	fields: [{ name: "note", type: "text" }],
+};
+
 let payload: Payload;
 
 beforeAll(async () => {
 	({ payload } = await bootPayload({
 		key: "uploads",
-		collections: [drafted, sourced],
+		collections: [drafted, sourced, files],
 	}));
 });
 
@@ -499,4 +506,84 @@ describe("an upload identified by a field of its own", () => {
 			await findAll(payload, "sourced-media", { alt: { equals: "Several" } }),
 		).toEqual([]);
 	});
+});
+
+describe("an upload from memory", () => {
+	const mail = (name: string, text: string) => ({
+		name,
+		data: Buffer.from(text),
+		mimetype: "message/rfc822",
+	});
+	const run = async (file: ReturnType<typeof mail> | string) =>
+		await runDummySeeds({
+			payload,
+			seeds: [
+				defineDummySeed({
+					id: "files",
+					entries: () => [
+						doc("tags", { name: "Before the file" }),
+						upload("files", file),
+					],
+				}),
+			],
+		});
+	const bytes = (stored: Record<string, unknown>) =>
+		readFileSync(path.join(MEDIA_DIR, String(stored["filename"])), "utf8");
+
+	it("stores its bytes, type and size, and changes the same document", async () => {
+		await run(mail("quote.eml", "Subject: One"));
+
+		const [first] = await findAll(payload, "files");
+
+		expect(first).toMatchObject({
+			mimeType: "message/rfc822",
+			filesize: 12,
+			filename: expect.stringMatching(/^quote(-original)?\.eml$/) as unknown,
+		});
+		expect(bytes(first ?? {})).toBe("Subject: One");
+
+		const same = await run(mail("quote.eml", "Subject: One"));
+
+		expect(same.writes.get("files")).toMatchObject({ unchanged: 1 });
+
+		await run(mail("quote.eml", "Subject: Two!"));
+
+		const after = await findAll(payload, "files");
+
+		expect(after).toHaveLength(1);
+		expect(after[0]).toMatchObject({ id: first?.id, filesize: 13 });
+		expect(bytes(after[0] ?? {})).toBe("Subject: Two!");
+	});
+
+	it("is the same upload as a path with its name and bytes", async () => {
+		const file = writePixelFile("both.png");
+
+		await run(file);
+
+		const result = await run({
+			name: "both.png",
+			data: readFileSync(file),
+			mimetype: "image/png",
+		});
+
+		expect(result.writes.get("files")).toMatchObject({ unchanged: 1 });
+	});
+
+	it.each(["mails/quote.eml", "mails\\quote.eml", ""])(
+		"is refused before the first write when it is named %j",
+		async (name) => {
+			await payload.delete({
+				collection: "tags",
+				where: { name: { equals: "Before the file" } },
+				overrideAccess: true,
+			});
+
+			await expect(run(mail(name, "Hi"))).rejects.toThrow(
+				/files: the file name ".*" is empty or contains a path/,
+			);
+			expect(
+				await findAll(payload, "tags", { name: { equals: "Before the file" } }),
+			).toEqual([]);
+		},
+	);
 });

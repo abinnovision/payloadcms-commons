@@ -1,9 +1,21 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { hash } from "./hash.js";
+import { hash, hashFile } from "./hash.js";
 import { polyRef, ref } from "./ref.js";
 
 describe("hash", () => {
+	/* A stored record holds this value, so a change of it rewrites every document. */
+	it("stays the same across versions", () => {
+		expect(
+			hash({ data: { title: "A", to: ref("pages", "/") }, file: "f" }),
+		).toBe("3d28d8fade989809f7e9e581b90cf443fc1a5584007be06550cb1929cda83012");
+		expect(
+			hash({ to: ref("pages", "/") }, () => ({ id: 1, createdAt: "a" })),
+		).toBe("0170d77756fc03d594704666f3e63c2bfd7767296659559a5ce58dbc351f01ac");
+	});
+
 	it("ignores the order of object keys, at every depth", () => {
 		expect(hash({ a: 1, b: { c: 2, d: 3 } })).toBe(
 			hash({ b: { d: 3, c: 2 }, a: 1 }),
@@ -41,5 +53,19 @@ describe("hash", () => {
 		expect(hash(data, () => ({ id: 1, createdAt: "a" }))).toBe(first);
 		expect(hash(data, () => ({ id: 1, createdAt: "b" }))).not.toBe(first);
 		expect(hash(data, () => undefined)).toBe(hash(data));
+	});
+});
+
+describe("hashFile", () => {
+	it("reads a path and a file from memory with the same bytes alike", async () => {
+		const file = fileURLToPath(import.meta.url);
+
+		expect(
+			await hashFile({
+				name: "other.txt",
+				data: readFileSync(file),
+				mimetype: "text/plain",
+			}),
+		).toBe(await hashFile(file));
 	});
 });

@@ -23,6 +23,7 @@ import type { NormalizedOptions } from "./options.js";
 import type { DummyWriteEvent } from "./reporter.js";
 import type {
 	DummyDocumentId,
+	DummyFile,
 	DummyRecord,
 	DummyRef,
 	DummyStored,
@@ -52,7 +53,7 @@ export interface DummyWriter {
 	) => Promise<void>;
 	upload: (
 		collection: CollectionSlug,
-		filePath: string,
+		file: DummyFile | string,
 		data?: unknown,
 		options?: { locales?: Record<string, unknown> | undefined },
 	) => Promise<void>;
@@ -93,7 +94,7 @@ interface Call {
 	subject: string;
 	data: unknown;
 	locales?: Record<string, unknown> | undefined;
-	/** Uploads: hash of the local file. */
+	/** Uploads: hash of the file. */
 	file?: string | undefined;
 	drafts: boolean;
 	keepIfExists?: boolean | undefined;
@@ -468,7 +469,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 
 	const upload: DummyWriter["upload"] = async (
 		collection,
-		filePath,
+		source,
 		input = {},
 		uploadOptions,
 	) => {
@@ -479,7 +480,8 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 			);
 		}
 
-		const filename = path.basename(filePath);
+		const filename =
+			typeof source === "string" ? path.basename(source) : source.name;
 		const subject = `${collection} "${filename}"`;
 		/*
 		 * Payload derives `filename` from the basename and rewrites it only on a
@@ -502,7 +504,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 			options.localization,
 		);
 		const drafts = options.collectionHasDrafts(collection);
-		const file = await hashFile(filePath).catch((error: unknown) =>
+		const file = await hashFile(source).catch((error: unknown) =>
 			decorate(subject, error),
 		);
 		await write({
@@ -522,6 +524,10 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 					overrideAccess: true,
 					context: dummyContext(),
 				} as const;
+				const sent =
+					typeof source === "string"
+						? { filePath: source }
+						: { file: { ...source, size: source.data.length } };
 				const keyed: unknown = { ...(body as object), [key]: filename };
 
 				if (stored?.id !== undefined) {
@@ -532,7 +538,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 						data: (key === "filename" ? body : keyed) as never,
 						...(options.force || file !== record?.file
 							? {
-									filePath,
+									...sent,
 									/* Under another name, the wanted one is somebody else's file. */
 									overwriteExistingFiles: options
 										.uploadFilenames(collection, filename)
@@ -545,7 +551,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 				const created: DummyStored = await payload.create({
 					...args,
 					data: keyed as never,
-					filePath,
+					...sent,
 				});
 				const storedAs = String(created["filename"]);
 
@@ -572,7 +578,7 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 					{ collection, id: id as DummyDocumentId, subject, drafts },
 					translations,
 				),
-			replay: () => upload(collection, filePath, data, { locales }),
+			replay: () => upload(collection, source, data, { locales }),
 		});
 	};
 

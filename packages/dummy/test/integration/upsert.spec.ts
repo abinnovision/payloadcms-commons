@@ -35,10 +35,59 @@ const rounds: CollectionConfig = {
 	],
 };
 
+/** A hook stores the summary in its own form, as one derived from a text is. */
+const notes: CollectionConfig = {
+	slug: "notes",
+	fields: [{ name: "summary", type: "text" }],
+	hooks: {
+		beforeChange: [
+			({ data }) => ({ ...data, summary: String(data["summary"]).slice(0, 8) }),
+		],
+	},
+};
+
+/** Creates a stage, whose key holds a reference to the season. */
+const seasons: CollectionConfig = {
+	slug: "seasons",
+	fields: [{ name: "name", type: "text", unique: true }],
+	hooks: {
+		afterChange: [
+			async ({ doc, operation, req }) => {
+				if (operation === "create") {
+					await req.payload.create({
+						collection: "stages",
+						data: {
+							season: doc.id,
+							kind: "review",
+							state: "open",
+							note: "By a hook",
+						},
+						overrideAccess: true,
+						req,
+					});
+				}
+			},
+		],
+	},
+};
+
+const stages: CollectionConfig = {
+	slug: "stages",
+	fields: [
+		{ name: "season", type: "relationship", relationTo: "seasons" },
+		{ name: "kind", type: "text" },
+		{ name: "state", type: "text" },
+		{ name: "note", type: "text" },
+	],
+};
+
 let payload: Payload;
 
 beforeAll(async () => {
-	({ payload } = await bootPayload({ key: "upsert", collections: [rounds] }));
+	({ payload } = await bootPayload({
+		key: "upsert",
+		collections: [rounds, notes, seasons, stages],
+	}));
 });
 
 afterAll(async () => {
@@ -537,5 +586,57 @@ describe("a natural key of several fields", () => {
 		expect(
 			await findAll(payload, "rounds", { kind: { equals: "early" } }),
 		).toEqual([]);
+	});
+});
+
+describe("a natural key that a hook overwrites", () => {
+	it("finds each document again by the seed's record", async () => {
+		const seeds = content(() => [
+			doc("notes", { summary: "Longer than eight" }),
+			doc("notes", { summary: "Longer than eight, too" }),
+		]);
+		const options = { payload, seeds, naturalKeys: { notes: "summary" } };
+
+		await runDummySeeds(options);
+
+		const first = await findAll(payload, "notes");
+
+		expect(first).toHaveLength(2);
+
+		await runDummySeeds(options);
+		await runDummySeeds({ ...options, force: true });
+
+		expect((await findAll(payload, "notes")).map((it) => it.id)).toEqual(
+			first.map((it) => it.id),
+		);
+	});
+});
+
+describe("a document a hook created, named by a key of several fields", () => {
+	it("gets the entry's fields and keeps the others", async () => {
+		const seeds = content(() => [
+			doc("seasons", { name: "Hooked" }),
+			doc("stages", {
+				season: ref("seasons", "Hooked"),
+				kind: "review",
+				state: "skipped",
+			}),
+		]);
+		const options = {
+			payload,
+			seeds,
+			naturalKeys: { stages: ["season", "kind"] },
+		};
+
+		await runDummySeeds(options);
+
+		const found = await findAll(payload, "stages");
+
+		expect(found).toHaveLength(1);
+		expect(found[0]).toMatchObject({ state: "skipped", note: "By a hook" });
+
+		const again = await runDummySeeds(options);
+
+		expect(again.writes.get("stages")).toMatchObject({ unchanged: 1 });
 	});
 });
