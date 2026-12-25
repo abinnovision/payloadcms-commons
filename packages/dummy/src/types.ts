@@ -1,6 +1,7 @@
 import type { DummyReporter } from "./reporter.js";
 import type {
 	CollectionSlug,
+	DataFromCollectionSlug,
 	DataFromGlobalSlug,
 	GlobalSlug,
 	Payload,
@@ -137,6 +138,47 @@ export type DummyNaturalKeys = {
 		| readonly (keyof RequiredDataFromCollectionSlug<K> & string)[];
 };
 
+/**
+ * Augmented by an app with the type of its {@link DummyNaturalKeys}, so that
+ * every key is checked against them.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by declaration merging
+export interface DummyRegister {}
+
+type Scalar<T> = Extract<T, boolean | number | string | null>;
+
+/**
+ * The key of a collection's documents under `TKeys`. Any {@link DummyKey} where
+ * nothing is registered, or where an annotation widened what is.
+ */
+export type DummyKeyUnder<
+	TKeys,
+	TSlug extends CollectionSlug,
+> = DummyNaturalKeys extends TKeys
+	? DummyKey
+	: TSlug extends keyof TKeys
+		? TKeys[TSlug] extends readonly (infer TField)[]
+			? {
+					readonly [
+						K in keyof RequiredDataFromCollectionSlug<TSlug> & TField
+					]-?:
+						| DummyRef
+						| Scalar<RequiredDataFromCollectionSlug<TSlug>[K]>
+						| (undefined extends RequiredDataFromCollectionSlug<TSlug>[K]
+								? null
+								: never);
+				}
+			: TKeys[TSlug] extends string
+				? string
+				: DummyKey
+		: string;
+
+/** The key that names a document of a collection, as {@link DummyRegister} types it. */
+export type DummyKeyOf<TSlug extends CollectionSlug> = DummyKeyUnder<
+	DummyRegister extends { naturalKeys: infer TKeys } ? TKeys : unknown,
+	TSlug
+>;
+
 export interface DummyDocOptions<TSlug extends CollectionSlug> {
 	/**
 	 * Leaves an existing document alone and only creates a missing one, such as
@@ -187,6 +229,16 @@ export interface DummyEntry {
 	readonly args: readonly [slug: string, ...rest: unknown[]];
 }
 
+/** {@link dummyPolyRef}, from a collection and a key or from another ref. */
+export interface DummyPolyRef {
+	(ref: DummyRef): DummyRef;
+	/* Last, because `Parameters` reads the last overload. */
+	<TSlug extends CollectionSlug>(
+		collection: TSlug,
+		key: DummyKeyOf<TSlug>,
+	): DummyRef;
+}
+
 /** The writes a seed can make, which only differ in what they answer. */
 interface DummyWrites<TDocument, TGlobal> {
 	/**
@@ -217,9 +269,12 @@ interface DummyWrites<TDocument, TGlobal> {
 		options?: DummyGlobalOptions<TSlug>,
 	) => TGlobal;
 	/** {@link dummyRef}, so a seed does not have to import it. */
-	ref: (collection: CollectionSlug, key: DummyKey) => DummyRef;
+	ref: <TSlug extends CollectionSlug>(
+		collection: TSlug,
+		key: DummyKeyOf<TSlug>,
+	) => DummyRef;
 	/** {@link dummyPolyRef}, for a polymorphic relationship or a link node. */
-	polyRef: (collection: CollectionSlug, key: DummyKey) => DummyRef;
+	polyRef: DummyPolyRef;
 	/** {@link dummyLocalized}, for data written once per locale. */
 	localized: <T>(build: (t: DummyTranslate) => T) => DummyLocalizedData<T>;
 }
@@ -236,10 +291,15 @@ export interface DummyContext extends DummyWrites<
 	 * The id of the document with a natural key, from this run or the database,
 	 * or undefined where there is none yet.
 	 */
-	lookup: (
-		collection: CollectionSlug,
-		key: DummyKey,
+	lookup: <TSlug extends CollectionSlug>(
+		collection: TSlug,
+		key: DummyKeyOf<TSlug>,
 	) => Promise<DummyDocumentId | undefined>;
+	/** Like `lookup`, but fails where there is no such document yet. */
+	id: <TSlug extends CollectionSlug>(
+		collection: TSlug,
+		key: DummyKeyOf<TSlug>,
+	) => Promise<DataFromCollectionSlug<TSlug>["id"]>;
 	/** The escape hatch for an operation the writer does not cover. */
 	payload: Payload;
 }

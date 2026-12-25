@@ -16,6 +16,12 @@ describe("dummyPolyRef", () => {
 	it("is distinguishable from an id ref", () => {
 		expect(dummyPolyRef("authors", "ada").__dummyRef).toBe("polymorphic");
 	});
+
+	it("takes another ref in place of a collection and a key", () => {
+		expect(dummyPolyRef(dummyRef("authors", "ada"))).toEqual(
+			dummyPolyRef("authors", "ada"),
+		);
+	});
 });
 
 describe("isDummyRef", () => {

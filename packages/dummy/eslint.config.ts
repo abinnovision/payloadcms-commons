@@ -20,6 +20,12 @@ export default defineConfig([
 		},
 	},
 	{
+		files: ["test/types/**/*.ts"],
+		languageOptions: {
+			parserOptions: { project: "test/types/tsconfig.json" },
+		},
+	},
+	{
 		files: ["src/**/*.ts"],
 		ignores: ["src/cli/**/*.ts"],
 		rules: {

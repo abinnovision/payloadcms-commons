@@ -82,12 +82,13 @@ nothing.
 A unit has an `id`, an optional `dependsOn`, and either `run` or [`entries`](#entries). `run`
 writes through its context:
 
-| Call                                  | Does                                                                |
-| ------------------------------------- | ------------------------------------------------------------------- |
-| `ctx.doc(collection, data, options?)` | Upserts a document by its natural key and answers its id.           |
-| `ctx.upload(collection, path, data?)` | Uploads a local file, reusing the document for that basename.       |
-| `ctx.global(slug, data, options?)`    | Writes a global.                                                    |
-| `ctx.lookup(collection, key)`         | The id of a document from this run or the database, or `undefined`. |
+| Call                                  | Does                                                                        |
+| ------------------------------------- | --------------------------------------------------------------------------- |
+| `ctx.doc(collection, data, options?)` | Upserts a document by its natural key and answers its id.                   |
+| `ctx.upload(collection, path, data?)` | Uploads a local file, reusing the document for that basename.               |
+| `ctx.global(slug, data, options?)`    | Writes a global.                                                            |
+| `ctx.id(collection, key)`             | The id of a document from this run or the database. Fails if there is none. |
+| `ctx.lookup(collection, key)`         | The same, but answers `undefined` if there is none.                         |
 
 `ctx.doc` and `ctx.global` take `keepIfSet: "field"`, which leaves the document alone once that
 field has a value. `ctx.doc` also takes `keepIfExists: true`, which creates the document once and
@@ -114,7 +115,7 @@ defineDummySeed({
 ```
 
 `d` has `doc`, `upload`, `global`, `ref`, `polyRef` and `localized`, with the same arguments as on
-`ctx`, but no `lookup` or `payload`. `entries` may be async. [`--plan`](#options) can only preview
+`ctx`, but no `id`, `lookup` or `payload`. `entries` may be async. [`--plan`](#options) can only preview
 units written this way.
 
 ## Natural keys
@@ -132,11 +133,36 @@ await runDummySeeds({
 
 A run that writes to a collection without a clear key fails and names the candidates.
 
+### Typed keys
+
+Register the natural keys once, and TypeScript checks every key passed to `ref`, `polyRef`, `id`
+and `lookup`:
+
+```ts
+// src/seeds/natural-keys.ts
+import type { DummyNaturalKeys } from "@abinnovision/payloadcms-dummy";
+
+export const naturalKeys = {
+  articles: "slug",
+  chapters: ["book", "number"],
+} satisfies DummyNaturalKeys;
+
+declare module "@abinnovision/payloadcms-dummy" {
+  interface DummyRegister {
+    naturalKeys: typeof naturalKeys;
+  }
+}
+```
+
+A typo, a missing field or a string for a key of several fields no longer compiles. Use
+`satisfies`, because `const naturalKeys: DummyNaturalKeys` hides the field names and turns the
+check off. Pass the same object to the run as `naturalKeys`.
+
 ## References
 
 `ctx.ref(collection, key)` resolves to the document's id, for a relationship, a `hasMany` entry or
 an upload field. `ctx.polyRef` resolves to `{ relationTo, value }`, for a polymorphic relationship
-or a rich text link. Both work at any depth, in arrays, blocks and Lexical nodes. The `./lexical`
+or a rich text link, and also takes a reference in place of the two arguments. Both work at any depth, in arrays, blocks and Lexical nodes. The `./lexical`
 entrypoint has [builders for Lexical states](./docs/recipes.md#a-reference-inside-a-lexical-state).
 
 A reference may point at a document that a later unit writes. The field is left out of the first
