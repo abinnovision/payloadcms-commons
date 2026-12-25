@@ -10,6 +10,7 @@ export type {
 	DummyCallContext,
 	DummyData,
 	DummyDocData,
+	DummyDocOptions,
 	DummyEntry,
 	DummyFile,
 	DummyGlobalData,
