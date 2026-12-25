@@ -614,7 +614,7 @@ describe("finding a document again after its key was changed", () => {
 		await runDummySeeds({ payload, seeds, reporter });
 
 		expect(events).toEqual([
-			expect.objectContaining({ key: "reused.png", action: "unchanged" }),
+			expect.objectContaining({ key: "reused.png", reason: "edited" }),
 			expect.objectContaining({ slug: "posts", action: "unchanged" }),
 		]);
 		expect(

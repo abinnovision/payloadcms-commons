@@ -28,20 +28,21 @@ are such saves. Saves during a run, by hooks or through `ctx.payload`, are not.
 
 A call has one of these outcomes:
 
-| The document                                             | The run                            |
-| -------------------------------------------------------- | ---------------------------------- |
-| does not exist                                           | creates it                         |
-| is in the trash                                          | keeps it and reports it            |
-| is left alone by `keepIfExists` or `keepIfSet`           | keeps it                           |
-| was not created by a seed run                            | keeps it and reports it            |
-| was last written with the same data, edited since or not | writes nothing, counts `unchanged` |
-| is owned, and the seed's data changed                    | writes it                          |
-| was edited, and the seed's data changed                  | keeps it and reports it            |
+| The document                                   | The run                            |
+| ---------------------------------------------- | ---------------------------------- |
+| does not exist                                 | creates it                         |
+| is in the trash                                | keeps it and reports it            |
+| is left alone by `keepIfExists` or `keepIfSet` | keeps it                           |
+| was not created by a seed run                  | keeps it and reports it            |
+| was edited                                     | keeps it and reports it            |
+| is owned, and the seed's data is the same      | writes nothing, counts `unchanged` |
+| is owned, and the seed's data changed          | writes it                          |
 
 A reported document is kept whole, without merging in the seed's changes, and is reported again on
-every run until the seed or the document changes. "Same data" includes an upload's file and the
-documents its references resolve to, so an owned document is repaired after one it points at was
-recreated.
+every run. For edited ones, the report says for how many the seed has newer data.
+
+"Same data" includes an upload's file and the documents its references resolve to, so an owned
+document is repaired after one it points at was recreated.
 
 A document whose key somebody changed, or whose upload file somebody replaced, is still found
 through its record. It is not created again, and references still resolve to it. If another document

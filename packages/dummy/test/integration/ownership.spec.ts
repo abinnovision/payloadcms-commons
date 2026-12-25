@@ -241,7 +241,12 @@ describe("a document a person edited", () => {
 			const { events } = await run(changed);
 
 			expect(events, `run ${String(attempt)}`).toEqual([
-				reported("/edited", "edited"),
+				expect.objectContaining({
+					key: "/edited",
+					action: "skipped",
+					reason: "edited",
+					outdated: true,
+				}),
 			]);
 		}
 
@@ -263,15 +268,18 @@ describe("a document a person edited", () => {
 		expect(writes("pages")).toMatchObject({ updated: 1 });
 	});
 
-	it("is not reported while the seed has not changed", async () => {
+	it("is kept and reported while the seed has not changed", async () => {
 		await run(pageSeed("/quiet", "Seeded"));
 		await edit(payload, "pages", (await page("/quiet")).id, {
 			title: "By a person",
 		});
 
-		const { writes } = await run(pageSeed("/quiet", "Seeded"));
+		const { events, writes } = await run(pageSeed("/quiet", "Seeded"));
 
-		expect(writes("pages")).toMatchObject({ unchanged: 1, skipped: 0 });
+		expect(writes("pages")).toMatchObject({ unchanged: 0, skipped: 1 });
+		expect(events).toEqual([reported("/quiet", "edited")]);
+		expect(events).not.toEqual([expect.objectContaining({ outdated: true })]);
+		expect((await page("/quiet"))["title"]).toBe("By a person");
 	});
 
 	it("keeps a translation added to a row the seed shares", async () => {

@@ -54,8 +54,8 @@ see an edit, so a seed change overwrites it. `--prune` skips these documents, an
 somebody changed is created again. Turn timestamps on, or pass `keepIfExists`.
 
 **A job or hook that saves a document between runs ends ownership.** So do a failed login and a
-password reset request on an account, because they move `updatedAt`. Run that unit with
-`--force --only <id>`.
+password reset request on an account, because they move `updatedAt`. The document is reported as
+edited on every run until you run that unit with `--force --only <id>`.
 
 **A save made during a run counts as the run's own.** A later seed change can overwrite it, so do not
 edit while seeding. If the process is killed, the document it was writing may be reported as
@@ -64,8 +64,8 @@ somebody else's. Run that unit with `--force --only <id>`.
 **The KV adapter has to be persistent.** With an in-memory adapter, every run treats all documents as
 somebody else's. Payload's default adapter keeps the records in the database they describe.
 
-**Calls that set different data on one document write it on every run.** Put the data in one call if
-the extra writes and versions matter.
+**Calls that set different data on one document write it on every run.** Once edited, it is
+always reported as having newer data in the seed. Put the data in one call if that matters.
 
 **A hand-written Lexical state needs a cast.** A literal rarely satisfies the generated node type.
 The [builders](./recipes.md#a-reference-inside-a-lexical-state) need none.

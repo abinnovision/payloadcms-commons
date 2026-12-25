@@ -13,6 +13,8 @@ export interface DummyWriteEvent {
 	 * the trash, was not created by a seed, or was saved since the seed wrote it.
 	 */
 	reason?: "edited" | "option" | "trashed" | "unowned";
+	/** For `"edited"`: the seed would write something it has not written yet. */
+	outdated?: true;
 }
 
 /**
@@ -103,6 +105,7 @@ export const createDummyConsoleReporter = (
 
 	/* Sets, because two calls may name the same document. */
 	const edited = new Set<string>();
+	const outdated = new Set<string>();
 	const unowned = new Set<string>();
 	const trashed = new Set<string>();
 	const undeclared = new Set<string>();
@@ -126,8 +129,12 @@ export const createDummyConsoleReporter = (
 
 		if (edited.size > 0) {
 			write(
-				`dummy  kept  ${listNames(edited)} ${has} saved since ${it} seeded. ` +
-					"--force writes the seed's version.",
+				`dummy  kept  ${listNames(edited)} ${has} saved since ${it} seeded.` +
+					(outdated.size > 0
+						? ` The seed has newer data for ` +
+							`${edited.size === 1 ? "it" : `${String(outdated.size)} of them`}.`
+						: "") +
+					" --force writes the seed's version.",
 			);
 		}
 
@@ -158,7 +165,14 @@ export const createDummyConsoleReporter = (
 
 	return {
 		runStarted: (event) => {
-			for (const names of [edited, unowned, trashed, undeclared, planned]) {
+			for (const names of [
+				edited,
+				outdated,
+				unowned,
+				trashed,
+				undeclared,
+				planned,
+			]) {
 				names.clear();
 			}
 
@@ -187,15 +201,21 @@ export const createDummyConsoleReporter = (
 			if (event.reason !== undefined && event.reason !== "option") {
 				lists[event.reason].add(nameOf(event));
 			}
+
+			if (event.outdated) {
+				outdated.add(nameOf(event));
+			}
 		},
 		planned: (event) => {
 			const verb = VERBS[event.action];
 
 			if (verb) {
+				const reason = event.reason ? REASONS[event.reason] : "";
+
 				writePlanned(
 					verb,
 					nameOf(event),
-					event.reason && REASONS[event.reason],
+					event.outdated ? `newer data in the seed, ${reason}` : reason,
 				);
 			}
 		},

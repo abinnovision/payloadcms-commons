@@ -58,8 +58,8 @@ await runDummySeeds({
 ```
 
 `wrote` fires for every call, also for unchanged and kept documents. A `skipped` action has a
-`reason`: `option`, `trashed`, `unowned` or `edited`. With `plan`, `planned` receives these events
-instead.
+`reason`: `option`, `trashed`, `unowned` or `edited`. An `edited` one has `outdated: true` if the
+seed has newer data for it. With `plan`, `planned` receives these events instead.
 
 ## Hooks with side effects
 
