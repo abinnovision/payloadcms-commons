@@ -75,7 +75,7 @@ export interface WriterDeps {
 	ledger: DummyLedger;
 	tally: Map<string, DummyWriteTally>;
 	pending: PendingWrite[];
-	/** Whether a plan left out calls, which may write the target of an open ref. */
+	/** Whether a plan left out calls, which may name documents. */
 	skipsCalls: boolean;
 	/** When the run started, in milliseconds. */
 	startedAt: number;
@@ -219,10 +219,24 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 		);
 	};
 
+	/* A plan runs neither hooks nor calls, and either may write the target. */
+	const refuseOpen = (message: string): void => {
+		if (!options.plan) {
+			fail(message);
+		}
+
+		/* The replay repeats an entry that has warned already. */
+		if (!deps.replaying()) {
+			reporter.warned?.({
+				message: `${message} A run fails unless a hook or a call writes it first.`,
+			});
+		}
+	};
+
 	/* Hooks may fix the author at creation, so a user cannot wait for the replay. */
 	const requireUser = ({ subject, user }: Call): void => {
-		if (user && store.get(user) === undefined && !deps.skipsCalls) {
-			fail(
+		if (user && store.get(user) === undefined) {
+			refuseOpen(
 				`${subject}: its user ${describeRef(user)} is not written yet. Move ` +
 					"the entry that writes it before this one.",
 			);
@@ -419,11 +433,8 @@ export const createWriter = (deps: WriterDeps): DummyWriter => {
 
 		await store.warm(refs);
 
-		const open = refs.find((ref) => store.get(ref) === undefined);
-
-		/* A call the plan does not run may write the target before this one. */
-		if (open && !deps.skipsCalls) {
-			fail(
+		for (const open of refs.filter((ref) => store.get(ref) === undefined)) {
+			refuseOpen(
 				`${collection}: the natural key carries the ref ${describeRef(open)}, ` +
 					"which is not written yet, so the document could not be found again. " +
 					"Move the entry that writes it before this one.",

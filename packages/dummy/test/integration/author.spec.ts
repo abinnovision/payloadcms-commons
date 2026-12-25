@@ -14,7 +14,7 @@ import type {
 	DummyRunOptions,
 	DummySeed,
 } from "../../src/types.js";
-import type { CollectionConfig, Payload } from "payload";
+import type { CollectionConfig, Payload, PayloadRequest } from "payload";
 
 interface Seen {
 	operation: string;
@@ -59,6 +59,27 @@ const members: CollectionConfig = {
 	fields: [],
 };
 
+const invite = async (raw: Payload, req?: PayloadRequest) =>
+	await raw.create({
+		collection: "members",
+		data: { email: "invited@example.com", password: "secret" },
+		overrideAccess: true,
+		...(req && { req }),
+	});
+
+/** Its hook creates a member. */
+const teams: CollectionConfig = {
+	slug: "teams",
+	fields: [{ name: "name", type: "text", unique: true }],
+	hooks: {
+		afterChange: [
+			async ({ req }) => {
+				await invite(req.payload, req);
+			},
+		],
+	},
+};
+
 const ada = ref("members", "ada@example.com");
 const member = doc("members", { email: "ada@example.com", password: "secret" });
 
@@ -67,7 +88,7 @@ let payload: Payload;
 beforeAll(async () => {
 	({ payload } = await bootPayload({
 		key: "author",
-		collections: [messages, members],
+		collections: [messages, members, teams],
 	}));
 });
 
@@ -219,27 +240,28 @@ describe("a user that cannot write", () => {
 		expect(await messagesOf("before")).toEqual([]);
 	});
 
-	it.each([{ plan: false }, { plan: true }])(
-		"names one that only a later entry writes, with plan $plan",
-		async ({ plan }) => {
-			await expect(
-				run(
-					content(() => [
-						doc(
-							"messages",
-							{ key: "too early" },
-							{ user: ref("members", "late@example.com") },
-						),
-						doc("members", { email: "late@example.com", password: "secret" }),
-					]),
-					{ plan },
-				),
-			).rejects.toThrow(
-				/its user members:"late@example.com" is not written yet\. Move the entry/,
-			);
-			expect(await messagesOf("too early")).toEqual([]);
-		},
-	);
+	it("names one that only a later entry writes", async () => {
+		const seeds = content(() => [
+			doc(
+				"messages",
+				{ key: "too early" },
+				{ user: ref("members", "late@example.com") },
+			),
+			doc("members", { email: "late@example.com", password: "secret" }),
+		]);
+		const message =
+			/its user members:"late@example.com" is not written yet\. Move the entry/;
+		const warnings: string[] = [];
+
+		await run(seeds, {
+			plan: true,
+			reporter: { warned: (event) => warnings.push(event.message) },
+		});
+
+		expect(warnings).toEqual([expect.stringMatching(message)]);
+		await expect(run(seeds)).rejects.toThrow(message);
+		expect(await messagesOf("too early")).toEqual([]);
+	});
 });
 
 describe("a plan with a user", () => {
@@ -270,19 +292,51 @@ describe("a plan with a user", () => {
 		expect(writes).toEqual(plan.writes);
 	});
 
-	it("accepts one that a call may write", async () => {
-		const { writes } = await run(
-			content(() => [
-				call("invite", () => Promise.resolve()),
+	it.each([
+		{
+			writer: "a call",
+			entry: call("invite", async ({ payload: raw }) => {
+				await invite(raw);
+			}),
+		},
+		{ writer: "a hook", entry: doc("teams", { name: "Invites" }) },
+	])(
+		"warns once of one that $writer writes, and the run succeeds",
+		async ({ entry }) => {
+			await payload.delete({
+				collection: "members",
+				where: { email: { equals: "invited@example.com" } },
+				overrideAccess: true,
+			});
+
+			const key = `invited by ${entry.type}`;
+			const seeds = content(() => [
+				entry,
+				/* The forward ref queues the entry, so the replay meets the user again. */
 				doc(
 					"messages",
-					{ key: "invited" },
+					{ key, answer: ref("messages", `${key}, later`) },
 					{ user: ref("members", "invited@example.com") },
 				),
-			]),
-			{ plan: true },
-		);
+				doc("messages", { key: `${key}, later` }),
+			]);
+			const warnings: string[] = [];
+			const reporter: DummyReporter = {
+				warned: ({ message }) => warnings.push(message),
+			};
 
-		expect(writes.get("messages")).toMatchObject({ created: 1 });
-	});
+			await run(seeds, { plan: true, reporter });
+
+			expect(warnings.filter((it) => it.includes("its user"))).toEqual([
+				expect.stringMatching(
+					/members:"invited@example.com" is not written yet/,
+				),
+			]);
+			expect(await messagesOf(key)).toEqual([]);
+
+			await run(seeds);
+
+			expect(await messagesOf(key)).toHaveLength(1);
+		},
+	);
 });

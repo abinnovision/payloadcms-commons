@@ -32,6 +32,26 @@ const rounds: CollectionConfig = {
 	],
 };
 
+/** Its hook creates a tag of the same name. */
+const leagues: CollectionConfig = {
+	slug: "leagues",
+	fields: [{ name: "name", type: "text", unique: true }],
+	hooks: {
+		afterChange: [
+			async ({ doc: league, operation, req }) => {
+				if (operation === "create") {
+					await req.payload.create({
+						collection: "tags",
+						data: { name: (league as { name: string }).name },
+						overrideAccess: true,
+						req,
+					});
+				}
+			},
+		],
+	},
+};
+
 const roundKey: Partial<DummyRunOptions> = {
 	naturalKeys: { rounds: ["season", "number"] },
 };
@@ -40,6 +60,7 @@ const COLLECTIONS = [
 	"ambiguous",
 	"authors",
 	"books",
+	"leagues",
 	"media",
 	"pages",
 	"posts",
@@ -55,7 +76,7 @@ let payload: Payload;
 beforeAll(async () => {
 	({ payload } = await bootPayload({
 		key: "plan",
-		collections: [rounds],
+		collections: [leagues, rounds],
 	}));
 });
 
@@ -598,27 +619,65 @@ describe("a plan of undeclared documents", () => {
 });
 
 describe("a plan of a ref that nothing satisfies", () => {
-	const mistyped = content(() => [
-		doc("authors", { name: "Plan known" }),
-		doc("books", {
-			title: "Plan mistyped",
-			author: ref("authors", "Plan knwon"),
-		}),
-	]);
+	it.each([
+		{
+			where: "the data",
+			entry: doc("books", {
+				title: "Plan mistyped",
+				author: ref("authors", "Plan knwon"),
+			}),
+			message: /1 refs never resolved:.*authors:"Plan knwon".*has: Plan known/s,
+		},
+		{
+			where: "the natural key",
+			entry: doc("rounds", {
+				season: ref("authors", "Plan knwon"),
+				number: 9,
+			}),
+			message: /the natural key carries the ref authors:"Plan knwon"/,
+		},
+	])(
+		"warns with the known keys for $where, and the run fails",
+		async ({ entry, message }) => {
+			const seeds = content(() => [
+				doc("authors", { name: "Plan known" }),
+				entry,
+			]);
+			const before = await everything();
+			const plan = await observe(seeds, { ...roundKey, plan: true });
 
-	it("fails with the message of the run, and writes nothing", async () => {
-		const failure = async (plan: boolean): Promise<unknown> =>
-			await runDummySeeds({ payload, seeds: mistyped, plan }).catch(
-				(error: unknown) => error,
+			expect(await everything()).toEqual(before);
+			expect(plan.warnings.at(-1)).toMatch(
+				/1 refs stay open.*authors:"Plan knwon".*has: Plan known/s,
 			);
+			await expect(observe(seeds, roundKey)).rejects.toThrow(message);
+		},
+	);
+});
+
+describe("a plan of refs to what a hook creates", () => {
+	it("warns of each, and the run succeeds", async () => {
+		const seeds = content(() => [
+			doc("leagues", { name: "Plan league" }),
+			doc("posts", {
+				title: "Refers to a hooked tag",
+				tags: [ref("tags", "Plan league")],
+			}),
+			doc("rounds", { season: ref("tags", "Plan league"), number: 2 }),
+		]);
 		const before = await everything();
-		const planned = await failure(true);
+		const plan = await observe(seeds, { ...roundKey, plan: true });
 
 		expect(await everything()).toEqual(before);
-		expect(String(planned)).toMatch(
-			/1 refs never resolved:.*books "Plan mistyped".*authors:"Plan knwon".*has: Plan known/s,
-		);
-		expect(planned).toEqual(await failure(false));
+		expect(plan.warnings).toEqual([
+			expect.stringMatching(/natural key carries the ref tags:"Plan league"/),
+			expect.stringMatching(/2 refs stay open.*unless a hook or a call/s),
+		]);
+
+		const run = await observe(seeds, roundKey);
+
+		expect(plan.planned).toEqual(run.wrote);
+		expect(run.warnings).toEqual([]);
 	});
 });
 
@@ -667,8 +726,9 @@ describe("a plan with a call", () => {
 			key: "Declared once",
 		});
 		expect(plan.warnings).toEqual([
+			expect.stringContaining("the natural key carries the ref"),
 			expect.stringMatching(
-				/2 refs stay open.*A call may write.*tags:"Only a call writes this"/s,
+				/2 refs stay open.*unless a hook or a call.*tags:"Only a call writes this"/s,
 			),
 			expect.stringContaining("a call may still name documents"),
 		]);
