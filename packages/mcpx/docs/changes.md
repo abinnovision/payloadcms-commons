@@ -29,6 +29,19 @@ mcpxPlugin({
 Payload's database KV, which holds the apply claim; startup fails without it.
 Return an id that is unique per proposal, never an email id.
 
+To refuse a set, throw a public Payload `APIError`. The agent gets its message
+and can propose again:
+
+```ts
+throw new APIError("This email is already handled.", 409);
+```
+
+An `APIError` is public unless its status is 500, which is the default; pass
+`isPublic` as the fourth argument to decide it yourself. Any other error, and a
+`ValidationError`, reaches the agent as "could not be submitted for review".
+Every error is logged. `dryRun` does not call `onPropose`, so a set it reports
+as valid may still be refused.
+
 `propose` implies `read`. A connection with `read` and `propose` sees
 `proposeChanges` and no write tool, so it cannot write directly. `write`
 alone does not show `proposeChanges`.

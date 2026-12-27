@@ -3,7 +3,8 @@ import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { APIError, ValidationError } from "payload";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createMcpClient } from "./helpers/mcp.js";
 import {
@@ -487,6 +488,63 @@ describe("change sets", () => {
 			description: { operations: [{ kind: "create" }, { kind: "update" }] },
 		});
 		expect(clientSets).toHaveLength(sinkCalls);
+	});
+
+	describe("a sink that throws", () => {
+		const proposeInto = async (error: Error) => {
+			const post = await newPost("Refused");
+			const throwing = await createMcpxClient(booted.payload, {
+				user: agent,
+				scopes: ["read", "propose"],
+				onPropose: () => Promise.reject(error),
+			});
+			const log = vi
+				.spyOn(booted.payload.logger, "error")
+				.mockImplementation(() => undefined);
+
+			try {
+				const result = (await throwing.callTool({
+					name: "proposeChanges",
+					arguments: exampleCall(post.id),
+				})) as CallToolResult;
+
+				expect(log).toHaveBeenCalledWith(
+					expect.objectContaining({ err: error }),
+				);
+				expect(result.isError).toBe(true);
+
+				return dataOf(result);
+			} finally {
+				log.mockRestore();
+				await throwing.close();
+			}
+		};
+
+		it("gives the agent the message of a public error", async () => {
+			expect(
+				await proposeInto(new APIError("The email is already handled.", 409)),
+			).toEqual({
+				error: "The email is already handled.",
+				code: "conflict",
+				status: 409,
+			});
+		});
+
+		it.each([
+			["a private error", new APIError("secret")],
+			[
+				"a validation error",
+				new ValidationError({
+					errors: [{ message: "secret", path: "secret" }],
+				}),
+			],
+		])("keeps %s from the agent", async (_, error) => {
+			expect(await proposeInto(error)).toEqual({
+				error:
+					"The change set could not be submitted for review. Nothing was proposed.",
+				code: "unavailable",
+			});
+		});
 	});
 
 	describe("over a remote connection", () => {

@@ -1,3 +1,4 @@
+import { APIError, ValidationError } from "payload";
 import { z } from "zod";
 
 import { describeWith } from "./describe.js";
@@ -5,6 +6,7 @@ import { changeEnv } from "./evaluate.js";
 import { proposeWith } from "./propose.js";
 import { CHANGE_TOOLS, OPERATIONS_LIMIT } from "./protocol.js";
 import { isToolVisible, toolInputSchema } from "../define-tool.js";
+import { toToolError } from "../endpoint/errors.js";
 import { jsonResult, toolError } from "../result.js";
 import { hasScope } from "../scopes.js";
 import { BUILTIN_TOOLS } from "../tools/builtin.js";
@@ -189,6 +191,15 @@ export const createProposeChangesTool = (
 				err: error,
 				msg: "[payloadcms-mcpx] The change set sink failed.",
 			});
+
+			// A ValidationError is about the stored task, not the agent's arguments.
+			if (
+				error instanceof APIError &&
+				error.isPublic &&
+				!(error instanceof ValidationError)
+			) {
+				return toToolError(error, req.payload.logger);
+			}
 		}
 
 		if (typeof id !== "string" || id === "") {

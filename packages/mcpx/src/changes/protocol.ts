@@ -211,7 +211,9 @@ export type McpxChangePhase =
 
 /**
  * Receives a valid change set and returns the id it is stored under, unique
- * per proposal. Called once, with the request of the tool call.
+ * per proposal. Called once, with the request of the tool call. Throw a public
+ * `APIError` other than a `ValidationError` to refuse the set: its message
+ * reaches the agent.
  */
 export type McpxOnPropose = (
 	changeSet: McpxChangeSet,

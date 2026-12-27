@@ -553,6 +553,8 @@ tool, so a prompt injected through its input can only produce a proposal. The fl
 - mcpx keeps no copy of a set. Apply trusts the `origin` of the set it is given, so the store your
   `onPropose` writes to is part of the trust boundary, and its raw sets may hold values a reviewer
   cannot read.
+- A public `APIError` that `onPropose` throws reaches the proposing agent with its message, except a
+  `ValidationError`. Keep anything the agent may not see out of that message.
 
 ## Known limitations
 
