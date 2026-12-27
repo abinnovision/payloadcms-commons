@@ -183,7 +183,13 @@ export type McpxAppliedOperation =
 			adminUrl?: string;
 	  }
 	| { tool: "deleteDocument"; id: DocumentId }
-	| { tool: "runAction" };
+	| {
+			tool: "runAction";
+			/**
+			 * The action's JSON answer, `null` for an empty one.
+			 */
+			result: unknown;
+	  };
 
 export type McpxApplyResult =
 	/**
@@ -192,7 +198,8 @@ export type McpxApplyResult =
 	| { status: "alreadyClaimed" }
 	| { status: "applied"; operations: readonly McpxAppliedOperation[] }
 	/**
-	 * Nothing was written.
+	 * The set did not complete. Writes in its transaction were rolled back; an
+	 * action that ran, or a write outside a transaction, may remain.
 	 */
 	| { status: "failed"; problems: readonly McpxChangeProblem[] };
 
@@ -205,7 +212,9 @@ export type McpxChangePhase =
 
 /**
  * Receives a valid change set and returns the id it is stored under, unique
- * per proposal. Called once, with the request of the tool call.
+ * per proposal. Called once, with the request of the tool call. Throw a public
+ * `APIError` other than a `ValidationError` to refuse the set: its message
+ * reaches the agent.
  */
 export type McpxOnPropose = (
 	changeSet: McpxChangeSet,

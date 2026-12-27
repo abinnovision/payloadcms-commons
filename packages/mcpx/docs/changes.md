@@ -29,6 +29,19 @@ mcpxPlugin({
 Payload's database KV, which holds the apply claim; startup fails without it.
 Return an id that is unique per proposal, never an email id.
 
+To refuse a set, throw a public Payload `APIError`. The agent gets its message
+and can propose again:
+
+```ts
+throw new APIError("This email is already handled.", 409);
+```
+
+An `APIError` is public unless its status is 500, which is the default; pass
+`isPublic` as the fourth argument to decide it yourself. Any other error, and a
+`ValidationError`, reaches the agent as "could not be submitted for review".
+Every error is logged. `dryRun` does not call `onPropose`, so a set it reports
+as valid may still be refused.
+
 `propose` implies `read`. A connection with `read` and `propose` sees
 `proposeChanges` and no write tool, so it cannot write directly. `write`
 alone does not show `proposeChanges`.
@@ -64,13 +77,13 @@ const description = await describeChangeSet(payload, {
   user: reviewer,
 });
 
-// Approve: runs once per id, in one transaction.
+// Approve: runs once per id, in one transaction where possible.
 const result = await applyChangeSet(payload, {
   id: task.id,
   changeSet,
   user: approver,
 });
-// result.status: "applied" | "failed" (nothing written) | "alreadyClaimed" (nothing ran)
+// result.status: "applied" | "failed" (see "Applying a set") | "alreadyClaimed" (nothing ran)
 ```
 
 App code without an agent can call `proposeChangeSet(payload, { user, scopes,
@@ -191,13 +204,18 @@ or HTML, with `source.url` as text. Values the reviewer may not read come as
 ## Applying a set
 
 `applyChangeSet` claims the id once in the KV, then runs every op through its
-tool's handler on one request and one transaction. `req.user` is the approver,
-so Payload access is the approver's; `req.context.mcpx` carries the
+tool's handler on one request, in one transaction where the database has them.
+`req.user` is the approver, so Payload access is the approver's; `req.context.mcpx` carries the
 proposer's principal and scopes, so connection rules still apply.
 `req.context.mcpx.change.phase` is `"propose"`, `"describe"` or `"apply"` on
 those requests, where `propose` also grants `write` and `delete`. `publish`
 is never added, and entity config still caps every op. Writes land as drafts
 where the entity has drafts.
+
+An applied `runAction` carries the action's JSON answer as `result`, up to
+1 MB. Save it at once if you need it, for example to undo the action: mcpx
+keeps no copy, and a second apply returns only `alreadyClaimed`. The action ran
+as the approver, so the answer may hold values the proposer cannot read.
 
 A proposing connection is checked again: without `propose`, or once its row
 is gone, the apply fails `forbidden`. A row is gone when it is trashed or
@@ -209,8 +227,18 @@ starts at `read`. A strategy principal or a local client falls back to
 the scopes stored in the set.
 
 The claim is taken before the set is parsed or checked, so a malformed,
-forbidden or stale apply uses up its id as well. Claims are never swept. On
-failure nothing is written and the claim stays: propose again for a new id.
+forbidden or stale apply uses up its id as well. Claims are never swept.
+
+On failure the claim stays and the writes in the set's transaction are rolled
+back. Three things may remain, so check the target before proposing again for a
+new id:
+
+- what an action did, since it commits on its own
+- a single write on a database without transactions, such as Payload's default
+  SQLite setup, when a later step fails
+- writes outside the transaction: by a hook that does not pass `req`, or after
+  the database lost it (`transactionLost`)
+
 Apply also refuses focal point changes and a document `runAction` without
 the `base` that propose captured. The transaction is checked after every op, so a rollback Payload made
 behind a successful result fails the set as `transactionLost`.

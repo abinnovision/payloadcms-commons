@@ -272,15 +272,15 @@ const runOperation = async (
 		case "deleteDocument":
 			return { tool: "deleteDocument", id: operation.args.id };
 		case "runAction":
-			return { tool: "runAction" };
+			return { tool: "runAction", result: data };
 	}
 };
 
 /**
  * Applies `changeSet` once per `id`, as `user`, the approver, with the
- * proposer's principal and proposal scopes on the request. Every op runs in
- * one transaction through its tool's handler; the first failure rolls all of
- * them back.
+ * proposer's principal and proposal scopes on the request. Every op runs
+ * through its tool's handler, in one transaction where the database has them.
+ * The first failure rolls that back; an action commits on its own.
  */
 export const applyWith = async (
 	payload: Payload,
