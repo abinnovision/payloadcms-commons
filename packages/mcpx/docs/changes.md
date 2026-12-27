@@ -199,6 +199,11 @@ those requests, where `propose` also grants `write` and `delete`. `publish`
 is never added, and entity config still caps every op. Writes land as drafts
 where the entity has drafts.
 
+An applied `runAction` carries the action's JSON answer as `result`, up to
+1 MB. Save it at once if you need it, for example to undo the action: mcpx
+keeps no copy, and a second apply returns only `alreadyClaimed`. The action ran
+as the approver, so the answer may hold values the proposer cannot read.
+
 A proposing connection is checked again: without `propose`, or once its row
 is gone, the apply fails `forbidden`. A row is gone when it is trashed or
 deleted, purged as an expired or unused OAuth connection, deleted for refresh

@@ -230,6 +230,49 @@ describe("change sets on the default adapter", () => {
 		});
 	});
 
+	it("returns the action's answer from apply", async () => {
+		const gadget = await booted.payload.create({
+			collection: "gadgets" as never,
+			data: { title: "Answering gadget" },
+			draft: true,
+			overrideAccess: true,
+		});
+		const proposed = await propose([
+			{
+				tool: "runAction",
+				summary: "Echo.",
+				args: {
+					collection: "gadgets",
+					id: gadget.id,
+					action: "echo",
+					args: { note: "hi" },
+				},
+			},
+		]);
+
+		expect(
+			await applyChangeSet(booted.payload, {
+				id: "answer-1",
+				changeSet: (proposed as { changeSet: McpxChangeSet }).changeSet,
+				user,
+			}),
+		).toEqual({
+			status: "applied",
+			operations: [
+				{
+					tool: "runAction",
+					result: {
+						userId: user.id,
+						mcpx: true,
+						locale: "en",
+						data: { note: "hi" },
+						routeParams: { id: String(gadget.id), collection: "gadgets" },
+					},
+				},
+			],
+		});
+	});
+
 	it("hides proposeChanges from a connection with write but not propose", async () => {
 		const writer = await seedConnection(booted.payload, { scopes: "write" });
 		const proposer = await seedConnection(booted.payload, {

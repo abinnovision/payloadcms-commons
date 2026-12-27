@@ -272,7 +272,7 @@ const runOperation = async (
 		case "deleteDocument":
 			return { tool: "deleteDocument", id: operation.args.id };
 		case "runAction":
-			return { tool: "runAction" };
+			return { tool: "runAction", result: data };
 	}
 };
 

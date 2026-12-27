@@ -183,7 +183,13 @@ export type McpxAppliedOperation =
 			adminUrl?: string;
 	  }
 	| { tool: "deleteDocument"; id: DocumentId }
-	| { tool: "runAction" };
+	| {
+			tool: "runAction";
+			/**
+			 * The action's JSON answer, `null` for an empty one.
+			 */
+			result: unknown;
+	  };
 
 export type McpxApplyResult =
 	/**
