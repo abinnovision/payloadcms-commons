@@ -304,7 +304,7 @@ describe("actionResult", () => {
 			);
 
 			expect(parseResult(result)).toEqual({
-				error: "Action returned a non-JSON response.",
+				error: "The action ran, but its response is not JSON.",
 				code: "internal",
 				status: 200,
 			});
@@ -318,8 +318,29 @@ describe("actionResult", () => {
 		);
 
 		expect(parseResult(result)).toMatchObject({
-			error: "Action response too large: the limit is 1 MB.",
+			error: "The action ran, but its response is over the 1 MB limit.",
 			code: "internal",
+		});
+	});
+
+	it("refuses invalid JSON", async () => {
+		const result = await actionResult(
+			new Response("{", { headers: { "content-type": "application/json" } }),
+		);
+
+		expect(parseResult(result)).toMatchObject({
+			error: "The action ran, but its response is invalid JSON.",
+			code: "internal",
+		});
+	});
+
+	it("does not say the action ran when a non-JSON response failed", async () => {
+		const result = await actionResult(new Response("Down", { status: 502 }));
+
+		expect(parseResult(result)).toEqual({
+			error: "Action returned a non-JSON response.",
+			code: "internal",
+			status: 502,
 		});
 	});
 });

@@ -162,25 +162,28 @@ export const actionResult = async (
 		throw new TypeError("The action handler did not return a Response.");
 	}
 
+	// The caller must not take an action that ran for one that did not.
+	const unreadable = (ran: string, otherwise: string): CallToolResult =>
+		toolError(
+			"internal",
+			response.ok ? `The action ran, but its response ${ran}.` : otherwise,
+			{ status: response.status },
+		);
+
 	const type = response.headers.get("content-type") ?? "";
 
 	if (type.split(";")[0]?.trim().toLowerCase() !== "application/json") {
 		await response.body?.cancel();
 
-		return toolError("internal", "Action returned a non-JSON response.", {
-			status: response.status,
-		});
+		return unreadable("is not JSON", "Action returned a non-JSON response.");
 	}
 
 	const text = await response.text();
 
 	if (text.length > RESPONSE_CHARS_LIMIT) {
-		return toolError(
-			"internal",
+		return unreadable(
+			"is over the 1 MB limit",
 			"Action response too large: the limit is 1 MB.",
-			{
-				status: response.status,
-			},
 		);
 	}
 
@@ -189,9 +192,7 @@ export const actionResult = async (
 	try {
 		body = text === "" ? null : JSON.parse(text);
 	} catch {
-		return toolError("internal", "Action returned invalid JSON.", {
-			status: response.status,
-		});
+		return unreadable("is invalid JSON", "Action returned invalid JSON.");
 	}
 
 	if (response.ok) {

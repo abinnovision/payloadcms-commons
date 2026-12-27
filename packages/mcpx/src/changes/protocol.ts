@@ -198,7 +198,8 @@ export type McpxApplyResult =
 	| { status: "alreadyClaimed" }
 	| { status: "applied"; operations: readonly McpxAppliedOperation[] }
 	/**
-	 * Nothing was written.
+	 * The set did not complete. Writes in its transaction were rolled back; an
+	 * action that ran, or a write outside a transaction, may remain.
 	 */
 	| { status: "failed"; problems: readonly McpxChangeProblem[] };
 

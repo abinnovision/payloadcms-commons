@@ -157,10 +157,12 @@ It must not rely on:
 ## Responses
 
 The handler must return JSON. Any other content type, including `text/event-stream`, is refused
-with "Action returned a non-JSON response". A body over about 1 MB (counted in characters) is an error. A 2xx response becomes the
-tool result. A non-2xx response becomes a tool error carrying the response's message. A thrown
+with "The action ran, but its response is not JSON." for a 2xx response and "Action returned a
+non-JSON response." for any other. A body over about 1 MB (counted in characters) is an error. A 2xx
+response becomes the tool result. A non-2xx response becomes a tool error carrying the response's message. A thrown
 public `APIError` keeps its message; any other error reaches the client as "Internal error" and is
-logged with the action and entity.
+logged with the action and entity. An error without "The action ran" does not prove that nothing ran:
+a handler may write and then fail.
 
 ## Drafts
 

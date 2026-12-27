@@ -273,6 +273,65 @@ describe("change sets on the default adapter", () => {
 		});
 	});
 
+	it("says that an action ran when its answer cannot be read", async () => {
+		const proposed = await propose([
+			{
+				tool: "runAction",
+				summary: "Stream.",
+				args: { collection: "gadgets", action: "stream" },
+			},
+		]);
+
+		expect(
+			await applyChangeSet(booted.payload, {
+				id: "stream-1",
+				changeSet: (proposed as { changeSet: McpxChangeSet }).changeSet,
+				user,
+			}),
+		).toEqual({
+			status: "failed",
+			problems: [
+				{
+					index: 0,
+					reason: "internal",
+					message: "The action ran, but its response is not JSON.",
+				},
+			],
+		});
+	});
+
+	it("fails a create whose hook throws, and leaves the document", async () => {
+		const proposed = await propose([
+			{
+				tool: "createDocument",
+				summary: "Create a gadget.",
+				args: {
+					collection: "gadgets",
+					locale: "en",
+					data: { title: "Explode" },
+				},
+			},
+		]);
+
+		expect(
+			await applyChangeSet(booted.payload, {
+				id: "explode-1",
+				changeSet: (proposed as { changeSet: McpxChangeSet }).changeSet,
+				user,
+			}),
+		).toMatchObject({ status: "failed", problems: [{ reason: "internal" }] });
+		expect(
+			(
+				await booted.payload.find({
+					collection: "gadgets" as never,
+					where: { title: { equals: "Explode" } },
+					draft: true,
+					overrideAccess: true,
+				})
+			).totalDocs,
+		).toBe(1);
+	});
+
 	it("hides proposeChanges from a connection with write but not propose", async () => {
 		const writer = await seedConnection(booted.payload, { scopes: "write" });
 		const proposer = await seedConnection(booted.payload, {

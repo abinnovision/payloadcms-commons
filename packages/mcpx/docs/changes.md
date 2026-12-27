@@ -77,13 +77,13 @@ const description = await describeChangeSet(payload, {
   user: reviewer,
 });
 
-// Approve: runs once per id, in one transaction.
+// Approve: runs once per id, in one transaction where possible.
 const result = await applyChangeSet(payload, {
   id: task.id,
   changeSet,
   user: approver,
 });
-// result.status: "applied" | "failed" (nothing written) | "alreadyClaimed" (nothing ran)
+// result.status: "applied" | "failed" (see "Applying a set") | "alreadyClaimed" (nothing ran)
 ```
 
 App code without an agent can call `proposeChangeSet(payload, { user, scopes,
@@ -204,8 +204,8 @@ or HTML, with `source.url` as text. Values the reviewer may not read come as
 ## Applying a set
 
 `applyChangeSet` claims the id once in the KV, then runs every op through its
-tool's handler on one request and one transaction. `req.user` is the approver,
-so Payload access is the approver's; `req.context.mcpx` carries the
+tool's handler on one request, in one transaction where the database has them.
+`req.user` is the approver, so Payload access is the approver's; `req.context.mcpx` carries the
 proposer's principal and scopes, so connection rules still apply.
 `req.context.mcpx.change.phase` is `"propose"`, `"describe"` or `"apply"` on
 those requests, where `propose` also grants `write` and `delete`. `publish`
@@ -227,8 +227,18 @@ starts at `read`. A strategy principal or a local client falls back to
 the scopes stored in the set.
 
 The claim is taken before the set is parsed or checked, so a malformed,
-forbidden or stale apply uses up its id as well. Claims are never swept. On
-failure nothing is written and the claim stays: propose again for a new id.
+forbidden or stale apply uses up its id as well. Claims are never swept.
+
+On failure the claim stays and the writes in the set's transaction are rolled
+back. Three things may remain, so check the target before proposing again for a
+new id:
+
+- what an action did, since it commits on its own
+- a single write on a database without transactions, such as Payload's default
+  SQLite setup, when a later step fails
+- writes outside the transaction: by a hook that does not pass `req`, or after
+  the database lost it (`transactionLost`)
+
 Apply also refuses focal point changes and a document `runAction` without
 the `base` that propose captured. The transaction is checked after every op, so a rollback Payload made
 behind a successful result fails the set as `transactionLost`.

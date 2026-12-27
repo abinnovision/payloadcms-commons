@@ -423,7 +423,7 @@ describe("endpoint actions", () => {
 
 			expect(result.data).toEqual({
 				code: "internal",
-				error: "Action returned a non-JSON response.",
+				error: "The action ran, but its response is not JSON.",
 				status: 200,
 			});
 		});
@@ -431,7 +431,9 @@ describe("endpoint actions", () => {
 		it("refuses a plain text response", async () => {
 			const result = await run("plain");
 
-			expect(result.data["error"]).toBe("Action returned a non-JSON response.");
+			expect(result.data["error"]).toBe(
+				"The action ran, but its response is not JSON.",
+			);
 		});
 
 		it("reports a handler reading form data as an internal error", async () => {
