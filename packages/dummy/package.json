@@ -62,7 +62,7 @@
 		"@internal/test-utils": "workspace:*",
 		"@payloadcms/db-sqlite": "3.90.2",
 		"@payloadcms/richtext-lexical": "3.90.2",
-		"@swc/core": "^1.16.31",
+		"@swc/core": "^1.16.32",
 		"@types/node": "^26.6.12",
 		"@vitest/coverage-v8": "^5.1.2",
 		"eslint": "^10.17.0",
