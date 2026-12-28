@@ -62,7 +62,7 @@
 		"@abinnovision/prettier-config": "^2.2.0",
 		"@arethetypeswrong/core": "^0.18.5",
 		"@payloadcms/db-sqlite": "4.0.0-beta.7",
-		"@swc/core": "^1.16.31",
+		"@swc/core": "^1.16.32",
 		"@testcontainers/postgresql": "^12.2.3",
 		"@types/node": "^26.6.12",
 		"@vitest/coverage-v8": "^5.1.2",
