@@ -88,6 +88,13 @@ export interface McpxCollectionAccess {
 ## McpxCollectionOptions (interface)
 export interface McpxCollectionOptions {
 	access?: McpxCollectionAccess;
+	/**
+	 * The file types MCP may send to an upload collection, e.g.
+	 * `["application/pdf"]`, for a collection that sets no `upload.mimeTypes`
+	 * or a longer list. mcpx checks the content against them, so only types it
+	 * can recognize from the bytes are accepted.
+	 */
+	mimeTypes?: string[];
 }
 
 ## McpxDocumentId (type)
@@ -353,6 +360,7 @@ export type McpxToolExtra = RequestHandlerExtra<
 ## McpxToolSlugs (interface)
 export interface McpxToolSlugs<S extends string = string> {
 	readable: S[];
+	creatable: S[];
 	writable: S[];
 	publishable: S[];
 	deletable: S[];

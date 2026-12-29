@@ -189,6 +189,7 @@ export interface McpxToolHandler<Args, Env extends McpxToolEnv = McpxToolEnv> {
 ## McpxToolSlugs (interface)
 export interface McpxToolSlugs<S extends string = string> {
 	readable: S[];
+	creatable: S[];
 	writable: S[];
 	publishable: S[];
 	deletable: S[];

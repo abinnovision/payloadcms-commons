@@ -139,7 +139,8 @@ const serverInstructions = (env: McpxBuiltinEnv): string => {
 			(tool) => tool.name,
 		),
 	);
-	const uploads = fileSlugs(env).length > 0;
+	const { creatable, writable } = env.collections;
+	const uploads = fileSlugs(env, [...creatable, ...writable]).length > 0;
 	const steps = WORKFLOW.flatMap((step) => {
 		const present = step.tools.filter((name) => enabled.has(name));
 

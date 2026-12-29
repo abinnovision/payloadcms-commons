@@ -73,6 +73,7 @@ export const createDocument = defineBuiltinTool({
 			.describe('Field values by name, e.g. {"title":"Home","slug":"home"}.'),
 		...fileShape(
 			env,
+			env.collections.creatable,
 			(slugs) =>
 				`Required in ${slugs}. The call returns an "upload" for the bytes instead of writing.`,
 		),
@@ -85,7 +86,7 @@ export const createDocument = defineBuiltinTool({
 		const { file } = args;
 
 		if (file !== undefined) {
-			assertAcceptsFile(env, target, file);
+			await assertAcceptsFile(env, target, file);
 		} else if (
 			env.exposure.collections.some(
 				(entity) => entity.slug === target.slug && entity.isUpload,

@@ -62,9 +62,13 @@ export const slugsWhere = (
  * files MCP does not accept. Nothing creates a global either way.
  */
 export const patchOnlySlugs = (env: McpxBuiltinEnv): string[] => {
-	const creatable = slugsFor(env, "create").collections;
+	const { collections } = slugsWhere(
+		env,
+		(entity) => entity.isUpload && !acceptsFiles(env, entity.slug),
+		slugsOf(env, "writable"),
+	);
 
-	return env.collections.writable.filter((slug) => !creatable.includes(slug));
+	return collections;
 };
 
 /*
@@ -114,9 +118,8 @@ export const slugsFor = (
 			// A global always exists, so nothing creates one.
 			return slugsWhere(
 				env,
-				(entity) =>
-					entity.write && (!entity.isUpload || acceptsFiles(env, entity.slug)),
-				{ collections: env.collections.writable, globals: [] },
+				(entity) => !entity.isUpload || acceptsFiles(env, entity.slug),
+				{ collections: env.collections.creatable, globals: [] },
 			);
 		case "delete":
 			// Globals are never deletable.
@@ -149,7 +152,7 @@ export const reaches = (env: McpxBuiltinEnv, operation: Operation): boolean => {
 // The slug list that holds the entities a request may use for each operation.
 const SLUGS_OF = {
 	read: "readable",
-	create: "writable",
+	create: "creatable",
 	update: "writable",
 	delete: "deletable",
 } as const satisfies Record<McpxAction["requires"], keyof McpxToolSlugs>;
