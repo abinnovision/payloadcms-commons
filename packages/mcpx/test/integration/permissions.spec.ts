@@ -19,6 +19,13 @@ const memos: CollectionConfig = {
 	fields: [{ name: "title", type: "text" }],
 };
 
+// Anyone signed in adds a suggestion, and nobody changes one.
+const suggestions: CollectionConfig = {
+	slug: "suggestions",
+	access: { create: ({ req }) => Boolean(req.user), update: () => false },
+	fields: [{ name: "title", type: "text" }],
+};
+
 const WRITE_TOOLS = [
 	"createDocument",
 	"duplicateDocument",
@@ -34,8 +41,8 @@ describe("listCapabilities narrowed to Payload permissions", () => {
 	beforeAll(async () => {
 		booted = await bootPayload({
 			key: "mcpx-integration-permissions",
-			collections: [memos],
-			plugin: { collections: { memos: true } },
+			collections: [memos, suggestions],
+			plugin: { collections: { memos: true, suggestions: true } },
 		});
 
 		const clientFor = async (email: string): Promise<McpClient> => {
@@ -69,7 +76,24 @@ describe("listCapabilities narrowed to Payload permissions", () => {
 		const names = await viewer.names();
 
 		expect(names).toContain("findDocuments");
-		expect(names.filter((name) => WRITE_TOOLS.includes(name))).toEqual([]);
+		expect(names).not.toContain("patchDocument");
+		expect(names).not.toContain("validateDocument");
+	});
+
+	it("creates where access allows only the create", async () => {
+		const create = (await viewer.list()).find(
+			(tool) => tool.name === "createDocument",
+		);
+
+		expect(collectionEnumOf(create)).toEqual(["suggestions"]);
+
+		const result = await viewer.call("createDocument", {
+			collection: "suggestions",
+			locale: "en",
+			data: { title: "New" },
+		});
+
+		expect(result.isError).toBe(false);
 	});
 
 	it("reports the narrowed listCapabilities", async () => {

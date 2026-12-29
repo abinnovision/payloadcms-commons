@@ -180,7 +180,7 @@ export const patchDocument = defineBuiltinTool({
 			description: "Localized fields are written in this locale only.",
 		}),
 		patches:
-			fileSlugs(env).length === 0
+			fileSlugs(env, env.collections.writable).length === 0
 				? z.array(PATCH_OPERATION_SCHEMA).min(1).max(PATCHES_LIMIT)
 				: z
 						.array(PATCH_OPERATION_SCHEMA)
@@ -189,6 +189,7 @@ export const patchDocument = defineBuiltinTool({
 		...expectedUpdatedAtShape,
 		...fileShape(
 			env,
+			env.collections.writable,
 			(slugs) =>
 				`Replaces the file of a document in ${slugs}. The call returns an "upload" for the bytes instead of writing.`,
 		),
@@ -207,7 +208,7 @@ export const patchDocument = defineBuiltinTool({
 		const bytes = uploadedFile(env.req);
 
 		if (file !== undefined) {
-			assertAcceptsFile(env, target, file);
+			await assertAcceptsFile(env, target, file);
 		}
 
 		if (patches.length === 0 && file === undefined) {

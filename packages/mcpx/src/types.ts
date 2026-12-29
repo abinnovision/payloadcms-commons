@@ -74,6 +74,13 @@ export interface McpxCollectionAccess {
  */
 export interface McpxCollectionOptions {
 	access?: McpxCollectionAccess;
+	/**
+	 * The file types MCP may send to an upload collection, e.g.
+	 * `["application/pdf"]`, for a collection that sets no `upload.mimeTypes`
+	 * or a longer list. mcpx checks the content against them, so only types it
+	 * can recognize from the bytes are accepted.
+	 */
+	mimeTypes?: string[];
 }
 
 /**
@@ -110,6 +117,10 @@ export interface McpxExposedEntity extends McpxEntityCapabilities {
 	 */
 	isUpload: boolean;
 	/**
+	 * The option of the same name; unset, `upload.mimeTypes` decides.
+	 */
+	mimeTypes?: string[];
+	/**
 	 * The access added for MCP requests, defaults filled in. `create` and
 	 * `delete` are `false` on a global.
 	 */
@@ -141,10 +152,12 @@ export interface McpxSharpImage {
 export type McpxSharp = (input: Buffer) => McpxSharpImage;
 
 /**
- * The slugs a request may read, write, publish and delete.
+ * The slugs a request may read, create in, write, publish and delete. `writable`
+ * covers existing documents; no global is creatable.
  */
 export interface McpxToolSlugs<S extends string = string> {
 	readable: S[];
+	creatable: S[];
 	writable: S[];
 	publishable: S[];
 	deletable: S[];

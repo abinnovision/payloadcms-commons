@@ -59,10 +59,10 @@ const isPermitted = (permission: unknown): boolean =>
 	permission === true || propOf(permission, "permission") === true;
 
 /**
- * The slugs a request may read, write, publish and delete: an operation the
+ * The slugs a request may read, create in, write, publish and delete: an operation the
  * config does not deny on the entity, the scope of the same name, and, where
  * `permissions` is given, Payload's access for the MCP request, which mcpx
- * wraps with both, must all allow it.
+ * wraps with both, must all allow it. Creating takes the `write` scope.
  */
 const slugsOf = (
 	entities: McpxExposedEntity[],
@@ -72,6 +72,7 @@ const slugsOf = (
 ): McpxToolSlugs => {
 	const slugs: McpxToolSlugs = {
 		readable: [],
+		creatable: [],
 		writable: [],
 		publishable: [],
 		deletable: [],
@@ -97,6 +98,15 @@ const slugsOf = (
 				granted.add(id);
 				listOf[id].push(entity.slug);
 			}
+		}
+
+		if (
+			entity.access.create !== false &&
+			scopes.has("write") &&
+			granted.has("read") &&
+			(!checked || isPermitted(propOf(permitted, "create")))
+		) {
+			slugs.creatable.push(entity.slug);
 		}
 	}
 

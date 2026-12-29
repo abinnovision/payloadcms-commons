@@ -50,7 +50,12 @@ describe("slugsFor and patchOnlySlugs", () => {
 			collections: [
 				entity("pages"),
 				entity("media", { isUpload: true }),
-				entity("tags", { write: false, hasDrafts: false }),
+				entity("tags", {
+					write: false,
+					hasDrafts: false,
+					access: { ...entity("tags").access, create: false, update: false },
+				}),
+				entity("notes", { write: false }),
 			],
 			globals: [entity("banner")],
 		},
@@ -59,12 +64,12 @@ describe("slugsFor and patchOnlySlugs", () => {
 
 	it("leaves upload collections and every global out of create", () => {
 		expect(slugsFor(env, "create")).toEqual({
-			collections: ["pages"],
+			collections: ["pages", "notes"],
 			globals: [],
 		});
 	});
 
-	it("names the writable slugs that cannot be created in", () => {
+	it("names the writable slugs whose files MCP does not accept", () => {
 		expect(patchOnlySlugs(env)).toEqual(["media"]);
 	});
 });

@@ -39,6 +39,11 @@ const ATTACHMENTS_DIR = join(
 	`mcpx-fixture-attachments-v${String(payloadMajor())}`,
 );
 
+const RECEIPTS_DIR = join(
+	tmpdir(),
+	`mcpx-fixture-receipts-v${String(payloadMajor())}`,
+);
+
 /*
  * An upload collection without drafts: every write is live. Its users read
  * every document except those with the alt "Hidden".
@@ -80,6 +85,15 @@ const attachments: CollectionConfig = {
 	],
 };
 
+/*
+ * An upload collection that stores any type but takes only PDFs through MCP.
+ */
+const receipts: CollectionConfig = {
+	slug: "receipts",
+	upload: { staticDir: RECEIPTS_DIR },
+	fields: [{ name: "note", type: "text" }],
+};
+
 const PDF = Buffer.from("%PDF-1.7\n%%EOF\n");
 
 interface Upload {
@@ -118,13 +132,14 @@ describe("uploads through MCP", () => {
 	beforeAll(async () => {
 		booted = await bootPayload({
 			key: CACHE_KEY,
-			collections: [files, attachments],
+			collections: [files, attachments, receipts],
 			plugin: {
 				collections: {
 					pages: { access: { publish: false } },
 					media: true,
 					files: true,
 					attachments: true,
+					receipts: { mimeTypes: ["application/pdf"] },
 				},
 			},
 		});
@@ -139,7 +154,7 @@ describe("uploads through MCP", () => {
 		await booted.payload.destroy();
 
 		await Promise.all(
-			[MEDIA_DIR, FILES_DIR, ATTACHMENTS_DIR].map((dir) =>
+			[MEDIA_DIR, FILES_DIR, ATTACHMENTS_DIR, RECEIPTS_DIR].map((dir) =>
 				rm(dir, { recursive: true, force: true }),
 			),
 		);
@@ -266,6 +281,7 @@ describe("uploads through MCP", () => {
 					write: true,
 					create: false,
 				}),
+				expect.objectContaining({ slug: "receipts", create: true }),
 			]);
 		});
 
@@ -277,6 +293,7 @@ describe("uploads through MCP", () => {
 				"pages",
 				"media",
 				"files",
+				"receipts",
 			]);
 			expect(collectionEnumOf(find("patchDocument"))).toContain("attachments");
 			expect(find("createDocument")?.description).toContain(
@@ -854,6 +871,61 @@ describe("uploads through MCP", () => {
 			expect(status).toBe(422);
 			expect(JSON.stringify(data)).toContain("application/pdf");
 			expect(await snapshot()).toEqual(before);
+		});
+
+		describe("under the mimeTypes option", () => {
+			const receipt = (mimeType: string, body: Buffer) => ({
+				collection: "receipts",
+				locale: "en",
+				data: { note: "n" },
+				file: { filename: "receipt.pdf", mimeType, size: body.length },
+			});
+
+			const countReceipts = async () =>
+				(
+					await booted.payload.count({
+						collection: "receipts" as never,
+						overrideAccess: true,
+					})
+				).totalDocs;
+
+			it("stores a file whose content is of a listed type", async () => {
+				const upload = await issue(
+					"createDocument",
+					receipt("application/pdf", PDF),
+				);
+				const before = await countReceipts();
+				const { status } = await send(upload, { body: PDF });
+
+				expect(status).toBe(200);
+				expect(await countReceipts()).toBe(before + 1);
+			});
+
+			it.each([
+				["another type", PIXEL, "image/png"],
+				["an unknown type", Buffer.from("<html></html>"), "unknown type"],
+			])("refuses content of %s", async (_label, body, message) => {
+				const upload = await issue(
+					"createDocument",
+					receipt("application/pdf", body),
+				);
+				const before = await countReceipts();
+				const { status, data } = await send(upload, { body });
+
+				expect(status).toBe(422);
+				expect(JSON.stringify(data)).toContain(message);
+				expect(await countReceipts()).toBe(before);
+			});
+
+			it("refuses a declared type outside the list", async () => {
+				const result = await mcp.call(
+					"createDocument",
+					receipt("image/png", PIXEL),
+				);
+
+				expect(result.isError).toBe(true);
+				expect(result.text).toContain("accepts only application/pdf, not");
+			});
 		});
 
 		it("refuses a document changed since the grant was issued", async () => {

@@ -407,7 +407,7 @@ of shared transcripts. The plugin never logs it, but APM tools may record custom
   the PUT, with the scopes attached then. `?locale` and `?uploadEdits` on the URL are ignored,
   so the locale is the one of the tool call.
 - The body must have exactly the size the call declared. The request's `Content-Type` is ignored:
-  the file carries the declared `mimeType`, which must match `upload.mimeTypes`.
+  the file carries the declared `mimeType`, which must match the accepted types.
 - A patch is pinned to the `updatedAt` it was checked against. A change in between refuses the
   PUT as stale.
 - A connection or strategy principal may have 10 grants waiting at a time.
@@ -435,10 +435,11 @@ It scales a copy in memory and never stores it. On Payload 4, a file request tha
 sharp one may act on it.
 
 Uploads and downloads need all of the following, and no tool offers `file` or `download`
-otherwise. `upload.mimeTypes` applies to uploads only:
+otherwise. The file types apply to uploads only:
 
-- `upload.mimeTypes` on the collection. Payload checks the file content against it only where it
-  is set; without it any type is stored, HTML and SVG included.
+- `upload.mimeTypes` on the collection, or the `mimeTypes` option. Payload checks the file content
+  only against `upload.mimeTypes`; without it any type is stored, HTML and SVG included. Under the
+  `mimeTypes` option, mcpx checks that the content is of the declared type itself.
 - Payload's database KV adapter, the default. The claim relies on its unique `key`.
 
 Serve uploaded files so a browser does not run them: set `upload.modifyResponseHeaders` to add

@@ -198,9 +198,9 @@ const readAccess = (
 			);
 		}
 
-		if (key !== "access") {
+		if (key !== "access" && (key !== "mimeTypes" || kind === "Global")) {
 			fail(
-				`${kind} "${slug}" has the unknown option "${key}". The only option is access.`,
+				`${kind} "${slug}" has the unknown option "${key}". ${kind === "Global" ? "The only option is access." : "The options are access and mimeTypes."}`,
 			);
 		}
 	}
@@ -280,6 +280,7 @@ const normalizeAccess = (
 		delete: kind === "Global" ? false : (access.delete ?? false),
 	};
 	const write = filled.update !== false;
+	const create = filled.create !== false;
 
 	return {
 		access: filled,
@@ -287,11 +288,42 @@ const normalizeAccess = (
 		write,
 		// Without drafts there is nothing to publish and every write goes live.
 		publish: write && filled.publish !== false && hasDrafts,
-		liveWrite: write && !hasDrafts,
+		liveWrite: (write || create) && !hasDrafts,
 		hasDrafts,
 		hasVersions: read !== false && Boolean(config.versions),
 		delete: filled.delete !== false,
 	};
+};
+
+// The `mimeTypes` of an entity value, checked at runtime like its `access`.
+const readMimeTypes = (
+	slug: string,
+	raw: unknown,
+	isUpload: boolean,
+): string[] | undefined => {
+	const given = isPlainObject(raw) ? raw["mimeTypes"] : undefined;
+
+	if (given === undefined) {
+		return undefined;
+	}
+
+	if (!isUpload) {
+		return fail(
+			`Collection "${slug}" has mimeTypes but is not an upload collection.`,
+		);
+	}
+
+	if (
+		!Array.isArray(given) ||
+		given.length === 0 ||
+		!given.every((type) => typeof type === "string" && type.includes("/"))
+	) {
+		return fail(
+			`Collection "${slug}" has mimeTypes: ${JSON.stringify(given)}. Use a list such as ["application/pdf", "image/*"].`,
+		);
+	}
+
+	return given as string[];
 };
 
 type ConfigBySlug = Map<string, CollectionConfig | GlobalConfig>;
@@ -339,10 +371,13 @@ const normalizeEntities = (
 
 		assertExposable(kind, config, pluginSlugs, foldersSlug);
 
+		const isUpload = "upload" in config && Boolean(config.upload);
+		const mimeTypes = readMimeTypes(slug, raw, isUpload);
 		const normalized: McpxExposedEntity = {
 			slug,
 			...normalizeAccess(kind, config, raw),
-			isUpload: "upload" in config && Boolean(config.upload),
+			isUpload,
+			...(mimeTypes && { mimeTypes }),
 		};
 
 		if (slug === foldersSlug && normalized.delete) {
@@ -351,7 +386,7 @@ const normalizeEntities = (
 			);
 		}
 
-		if (normalized.write) {
+		if (normalized.write || normalized.access.create !== false) {
 			if (timestampsOff(config)) {
 				fail(
 					`Collection "${slug}" has timestamps disabled, which write tools need for concurrency checks.`,

@@ -288,7 +288,8 @@ entities and tools without such a rule stay open to it. See
 - The request body is limited to 4 MB, a JSON-RPC batch to 10 messages, `patchDocument` to 500
   operations and `describeSchema` to 400 paths.
 - A file is sent in a second step, a `PUT`, and downloaded with a `GET`, each with a short-lived,
-  single-use grant. Only collections with `upload.mimeTypes` take files. Downloads go through the
+  single-use grant. Only collections with `upload.mimeTypes` or the `mimeTypes` option take files.
+  Downloads go through the
   collection's own file access. Payload 4 may store a file under another name, and the plugin
   reports the stored `filename`. See [uploads](./docs/security.md#uploads).
 - A delete runs without human approval. Only the connection's `delete` scope, the config's `access.delete`

@@ -1,3 +1,4 @@
+import { fileTypeFromBuffer } from "file-type";
 import { APIError } from "payload";
 import {
 	hasDraftsEnabled,
@@ -57,45 +58,47 @@ export const uploadMaxBytes = (config: SanitizedConfig): number =>
 	Math.min(config.upload.limits?.fileSize ?? MAX_BYTES, MAX_BYTES);
 
 /*
- * The `upload.mimeTypes` of a collection this connection may send files to, or none.
- * Payload checks the content against them only where they are set.
+ * The file types `slug` accepts, or none: the `mimeTypes` option, else the
+ * collection's `upload.mimeTypes`.
  */
 const allowedMimeTypes = (env: McpxBuiltinEnv, slug: string): string[] => {
-	if (!env.uploads || !env.collections.writable.includes(slug)) {
+	if (!env.uploads) {
 		return [];
 	}
 
 	const entity = env.exposure.collections.find(
 		(candidate) => candidate.slug === slug,
 	);
-	const config = env.req.payload.collections[slug]?.config;
 
-	return entity?.isUpload === true && Array.isArray(config?.upload.mimeTypes)
-		? config.upload.mimeTypes
+	return entity?.isUpload === true
+		? (entity.mimeTypes ??
+				env.req.payload.collections[slug]?.config.upload.mimeTypes ??
+				[])
 		: [];
 };
 
 /**
- * Whether this connection may send a file to `slug`: a writable upload collection
- * that sets `upload.mimeTypes`.
+ * Whether `slug` takes files through MCP: an upload collection with
+ * `upload.mimeTypes` or the `mimeTypes` option.
  */
 export const acceptsFiles = (env: McpxBuiltinEnv, slug: string): boolean =>
 	allowedMimeTypes(env, slug).length > 0;
 
 /**
- * The collections this connection may send files to.
+ * The collections among `slugs` that take files through MCP.
  */
-export const fileSlugs = (env: McpxBuiltinEnv): string[] =>
-	env.collections.writable.filter((slug) => acceptsFiles(env, slug));
+export const fileSlugs = (env: McpxBuiltinEnv, slugs: string[]): string[] =>
+	slugs.filter((slug) => acceptsFiles(env, slug));
 
 /**
- * The `file` argument, present only when the connection may send a file somewhere.
+ * The `file` argument, present only when one of `collections` takes files.
  */
 export const fileShape = (
 	env: McpxBuiltinEnv,
+	collections: string[],
 	description: (slugs: string) => string,
 ): FileShape => {
-	const slugs = fileSlugs(env);
+	const slugs = fileSlugs(env, collections);
 
 	// Unchecked because the runtime shape varies, as with `widen`.
 	return (
@@ -111,20 +114,22 @@ export const fileShape = (
 
 /**
  * Throws for a `file` sent to an entity that does not accept one, or declared
- * with a type outside its `upload.mimeTypes`. Payload stores the declared
- * type, so it is held to the same list as the content.
+ * with a type it does not accept. Payload stores the declared type, so it is
+ * held to the same list as the content. Payload checks the content only
+ * against the collection's own `upload.mimeTypes`, so under the `mimeTypes`
+ * option the bytes must be of the declared type.
  */
-export const assertAcceptsFile = (
+export const assertAcceptsFile = async (
 	env: McpxBuiltinEnv,
 	target: ResolvedEntity,
 	file: { mimeType: string },
-): void => {
+): Promise<void> => {
 	const mimeTypes =
 		target.kind === "global" ? [] : allowedMimeTypes(env, target.slug);
 
 	if (mimeTypes.length === 0) {
 		throw new APIError(
-			`"${target.slug}" does not accept files through MCP: it is not an upload collection, or it sets no upload.mimeTypes.`,
+			`"${target.slug}" does not accept files through MCP: it is not an upload collection, or it sets no upload.mimeTypes and no mimeTypes option.`,
 			400,
 		);
 	}
@@ -132,6 +137,25 @@ export const assertAcceptsFile = (
 	if (!validateMimeType(file.mimeType, mimeTypes)) {
 		throw new APIError(
 			`"${target.slug}" accepts only ${mimeTypes.join(", ")}, not "${file.mimeType}".`,
+			400,
+		);
+	}
+
+	const bytes = uploadedFile(env.req)?.data;
+	const checkedHere = env.exposure.collections.some(
+		(entity) => entity.slug === target.slug && entity.mimeTypes,
+	);
+
+	if (!bytes || !checkedHere) {
+		return;
+	}
+
+	// Throws on some truncated files, which are refused like any unknown type.
+	const content = await fileTypeFromBuffer(bytes).catch(() => undefined);
+
+	if (content?.mime !== file.mimeType) {
+		throw new APIError(
+			`The content of the file is ${content?.mime ?? "of an unknown type"}, not "${file.mimeType}".`,
 			400,
 		);
 	}

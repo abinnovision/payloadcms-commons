@@ -50,8 +50,8 @@ mcpxPlugin({
 principal is `connection:<id>` for a connection, or the principal a [Payload auth
 strategy](./integration.md#scopes-from-a-payload-auth-strategy) attached.
 
-`env` describes what the connection may touch: the slugs it may read, write, publish and delete,
-for `collections` and for `globals` (`readable`, `writable`, `publishable`, `deletable` in each,
+`env` describes what the connection may touch: the slugs it may read, create in, write, publish and delete,
+for `collections` and for `globals` (`readable`, `creatable`, `writable`, `publishable`, `deletable` in each,
 typed `McpxToolSlugs`), the configured `localization` (`locales` and `defaultLocale`, or `null` when
 localization is off), the `limits` in force, and whether file `uploads` are available.
 

@@ -192,7 +192,8 @@ can edit the fields the collection declares, such as `alt` or a credit.
 The base fields Payload adds (`filename`, `url`, `filesize`, `sizes`) are neither described nor
 writable. The focal point is the exception, see [Focal point](#focal-point).
 
-Files go through MCP where the collection sets `upload.mimeTypes`. There, `createDocument` takes
+Files go through MCP where the collection sets `upload.mimeTypes`, or where the `mimeTypes` option
+names the types MCP may send, see [below](#file-types-for-mcp-only). There, `createDocument` takes
 the collection and requires `file`, and `patchDocument` takes `file` to replace the file of an
 existing document, keeping its id, so every relation to it shows the new file. `file` is
 `{ filename, mimeType, size }`. With it, `patches` may be empty.
@@ -255,7 +256,25 @@ of at most 3.75 MB, which is 5 MB once encoded, and refuses the call otherwise. 
 its EXIF orientation then, so a phone photo can show sideways. The option does not combine with
 `path`, `versionId` or `diffFrom`.
 
-An upload collection without `upload.mimeTypes` stays patch-only: `createDocument` leaves it out
+### File types for MCP only
+
+A collection that stores any type, or more types than a client should send, names the types for MCP
+in the plugin options:
+
+```ts
+mcpxPlugin({
+  collections: {
+    receipts: { mimeTypes: ["application/pdf", "image/jpeg", "image/png"] },
+  },
+});
+```
+
+The admin panel and the collection's other writers are not affected. mcpx reads the type from the
+bytes and refuses a file whose content is not of the declared type, so types without a signature,
+such as text, CSV and SVG, are always refused. Where the collection also sets `upload.mimeTypes`,
+Payload still checks the file against that list.
+
+An upload collection with neither stays patch-only: `createDocument` leaves it out
 of its `collection` enum and says why in its description. The requirements and refusals are in
 [security.md](./security.md#uploads).
 
@@ -269,6 +288,9 @@ entity, `access.update` and `access.publish` set how far MCP writes reach. Both 
 | `false`         | any              | no write tool reaches it                                | no write tool reaches it        |
 | allowed         | `false`          | writes land as drafts, nothing is published             | refused at startup              |
 | allowed         | allowed          | writes land as drafts, and `publishDocument` is exposed | writes change the live document |
+
+`access.create` follows `access.update` unless it is set. `{ create: true, update: false }` lets a
+client add documents and change none, as does an entity whose own access allows only the create.
 
 Writing needs reading. `access.read: false` together with a declared `create`, `update` or `delete`
 is refused at startup, and the `write` and `delete` scopes imply `read`. A write-only client could

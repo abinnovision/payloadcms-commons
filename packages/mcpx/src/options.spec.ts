@@ -252,6 +252,18 @@ describe("normalizeOptions", () => {
 			).toMatchObject({ write: false, access: { create: false } });
 		});
 
+		it("keeps a create declared next to update: false", () => {
+			expect(
+				normalize({
+					collections: { tags: { access: { create: true, update: false } } },
+				}).collections[0],
+			).toMatchObject({
+				write: false,
+				liveWrite: true,
+				access: { create: true },
+			});
+		});
+
 		it("keeps an access function and counts it as allowed", () => {
 			const update = () => ({ title: { equals: "a" } });
 			const entry = normalize({
@@ -375,11 +387,47 @@ describe("normalizeOptions", () => {
 			const unknown: Record<string, unknown> = { nope: true };
 
 			expect(() => normalize({ collections: { pages: typo } })).toThrow(
-				/unknown option "acess". The only option is access/,
+				/unknown option "acess". The options are access and mimeTypes/,
 			);
 			expect(() =>
 				normalize({ collections: {}, globals: { banner: unknown } }),
-			).toThrow(/Global "banner" has the unknown option "nope"/);
+			).toThrow(
+				/Global "banner" has the unknown option "nope". The only option is access/,
+			);
+		});
+
+		describe("mimeTypes", () => {
+			const receipts: CollectionConfig = {
+				slug: "receipts",
+				upload: true,
+				fields: [],
+			};
+			const withTypes = (slug: string, mimeTypes: unknown) =>
+				normalize(
+					{ collections: { [slug]: { mimeTypes: mimeTypes as string[] } } },
+					rawConfig([users, pages, receipts]),
+				);
+
+			it("keeps the types of an upload collection", () => {
+				expect(
+					withTypes("receipts", ["application/pdf"]).collections[0],
+				).toMatchObject({ isUpload: true, mimeTypes: ["application/pdf"] });
+			});
+
+			it("refuses them on another collection", () => {
+				expect(() => withTypes("pages", ["application/pdf"])).toThrow(
+					/"pages" has mimeTypes but is not an upload collection/,
+				);
+			});
+
+			it.each([[[]], ["application/pdf"], [["pdf"]], [[1]]])(
+				"refuses %j",
+				(mimeTypes) => {
+					expect(() => withTypes("receipts", mimeTypes)).toThrow(
+						/"receipts" has mimeTypes: .*Use a list/,
+					);
+				},
+			);
 		});
 
 		it.each(["read", "write", "publish", "delete"])(

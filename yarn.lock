@@ -152,6 +152,7 @@ __metadata:
     "@vitest/coverage-v8": "npm:^5.1.2"
     authlet: "npm:0.1.0-beta.8"
     eslint: "npm:^10.17.0"
+    file-type: "npm:^21.3.4"
     ipaddr.js: "npm:2.2.0"
     payload: "npm:3.90.2"
     prettier: "npm:^3.10.3"
@@ -6911,7 +6912,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"file-type@npm:21.3.4":
+"file-type@npm:21.3.4, file-type@npm:^21.3.4":
   version: 21.3.4
   resolution: "file-type@npm:21.3.4"
   dependencies:
